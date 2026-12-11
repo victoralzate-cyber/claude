@@ -186,7 +186,7 @@ export default async function api(app) {
       loan: withMetrics(loan),
       borrower: b(loan.borrower_id), coBorrower: b(loan.co_borrower_id), realtor: p(loan.realtor_id), title: p(loan.title_partner_id),
       items: db.prepare('SELECT * FROM items WHERE loan_id = ? ORDER BY kind, sort, id').all(loan.id),
-      files: db.prepare('SELECT id, item_id, name, mime, size, uploaded_by, uploader_name, created_at FROM files WHERE loan_id = ? ORDER BY id DESC').all(loan.id),
+      files: db.prepare('SELECT id, item_id, name, mime, size, uploaded_by, uploader_name, created_at, ai_json, ai_at FROM files WHERE loan_id = ? ORDER BY id DESC').all(loan.id),
       tasks: db.prepare('SELECT t.*, u.name AS assignee FROM tasks t LEFT JOIN users u ON u.id = t.assigned_to WHERE loan_id = ? ORDER BY done_at IS NOT NULL, due_date').all(loan.id),
       activities: db.prepare('SELECT a.*, u.name AS user_name FROM activities a LEFT JOIN users u ON u.id = a.user_id WHERE loan_id = ? ORDER BY a.id DESC LIMIT 300').all(loan.id),
       history: db.prepare('SELECT * FROM stage_history WHERE loan_id = ? ORDER BY id').all(loan.id),

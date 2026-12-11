@@ -31,6 +31,11 @@ const Funnel = lazy(() => import('./public/Funnel'));
 const Agendar = lazy(() => import('./public/Agendar'));
 const Funnels = lazy(() => import('./pages/Funnels'));
 const Site = lazy(() => import('./pages/Site'));
+const Growth = lazy(() => import('./pages/Growth'));
+const Flyer = lazy(() => import('./pages/Flyer'));
+const Guide = lazy(() => import('./public/Guide'));
+const RateAlert = lazy(() => import('./public/RateAlert'));
+const Referral = lazy(() => import('./public/Referral'));
 
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true, staleTime: 15e3 } } });
 
@@ -69,6 +74,8 @@ function Staff() {
           <Route path="/inbox" element={<Inbox />} />
           <Route path="/funnels" element={<Funnels />} />
           <Route path="/sitio" element={<Site />} />
+          <Route path="/crecimiento" element={<Growth />} />
+          <Route path="/partners/:id/flyer" element={<Flyer />} />
           <Route path="/settings/*" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
@@ -91,6 +98,10 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/f/:slug" element={<Funnel />} />
                 <Route path="/calculadora" element={<PublicCalculator />} />
                 <Route path="/agendar" element={<Agendar />} />
+                <Route path="/guia" element={<Guide />} />
+                <Route path="/guia/:slug" element={<Guide />} />
+                <Route path="/alerta-tasa" element={<RateAlert />} />
+                <Route path="/ref/:code" element={<Referral />} />
                 <Route path="/*" element={<SessionProvider><Staff /></SessionProvider>} />
               </Routes>
             </Suspense>

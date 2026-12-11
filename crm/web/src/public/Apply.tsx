@@ -26,6 +26,8 @@ export function LeadQuiz({ lang, company, preset = {}, className }: { lang: 'es'
   const stored = (() => { try { return JSON.parse(sessionStorage.getItem('tvl-utm') || '{}'); } catch { return {}; } })();
   const utm = Object.fromEntries(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].map((k) => [k, params.get(k) || stored[k] || undefined]));
   const from = /^web-[a-z-]{2,30}$/.test(params.get('from') || '') ? params.get('from')! : undefined;
+  // Realtor flyer / co-branded link: signed reference so the lead is attributed to that Realtor.
+  const rp = (() => { const v = params.get('rp') || sessionStorage.getItem('tvl-rp') || ''; if (/^\d+\.[\w-]{16}$/.test(v)) { sessionStorage.setItem('tvl-rp', v); return v; } return undefined; })();
   const first = preset.goal ? 1 : 0;
   const [step, setStep] = useState(first);
   const [f, setF] = useState<any>({ source: params.get('source') || undefined, consent: false, goal: preset.goal || params.get('goal') || undefined, employment: preset.employment, price: Number(params.get('price')) || undefined, down_payment: Number(params.get('down')) || undefined, monthly_income: Number(params.get('income')) || undefined });
@@ -47,7 +49,7 @@ export function LeadQuiz({ lang, company, preset = {}, className }: { lang: 'es'
   async function submit() {
     setErr(''); setBusy(true);
     try {
-      const r = await api.post('/api/public/lead', { ...f, ...utm, funnel: preset.funnel || from || 'apply', page: from ? `Llegó desde la página web (${from.slice(4)})` : undefined, program, purpose: goal?.purpose, occupancy: goal?.occupancy, language: lang });
+      const r = await api.post('/api/public/lead', { ...f, ...utm, rp, funnel: preset.funnel || from || 'apply', page: from ? `Llegó desde la página web (${from.slice(4)})` : undefined, program, purpose: goal?.purpose, occupancy: goal?.occupancy, language: lang });
       if (r.ref) try { sessionStorage.setItem('tvl-ref', JSON.stringify({ ref: r.ref, name: [f.first_name, f.last_name].filter(Boolean).join(' '), email: f.email || '', phone: f.phone || '' })); } catch { /* private mode */ }
       setDone(r.portal || '');
     } catch (e: any) { setErr(e.message); } finally { setBusy(false); }

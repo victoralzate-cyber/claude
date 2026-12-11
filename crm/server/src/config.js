@@ -61,5 +61,14 @@ export const config = {
     waToken: env.WHATSAPP_CLOUD_TOKEN || null,
     waPhoneId: env.WHATSAPP_PHONE_ID || null,
   },
+  ai: { enabled: !!env.ANTHROPIC_API_KEY, model: env.AI_MODEL || 'claude-opus-5-5' },
+  webHost: (env.WEB_HOST || '').toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, ''),
+  backup: {
+    keepDays: Number(env.BACKUP_KEEP_DAYS || 14),
+    s3: env.BACKUP_S3_BUCKET && env.BACKUP_S3_KEY && env.BACKUP_S3_SECRET ? {
+      endpoint: (env.BACKUP_S3_ENDPOINT || `https://s3.${env.BACKUP_S3_REGION || 'us-east-1'}.amazonaws.com`).replace(/\/$/, ''),
+      region: env.BACKUP_S3_REGION || 'us-east-1', bucket: env.BACKUP_S3_BUCKET, key: env.BACKUP_S3_KEY, secret: env.BACKUP_S3_SECRET, prefix: env.BACKUP_S3_PREFIX || 'tvl-crm/',
+    } : null,
+  },
   webDist: path.resolve(root, '..', 'web', 'dist'),
 };

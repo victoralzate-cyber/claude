@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Route, Routes, Navigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { User, Shield, Building2, Users, MessageSquareText, Zap, Globe, ScrollText, Plus, Trash2, Copy, KeyRound, CheckCircle2, Sparkles } from 'lucide-react';
+import { User, Shield, Building2, Users, MessageSquareText, Zap, Globe, ScrollText, Plus, Trash2, Copy, KeyRound, CheckCircle2, Sparkles, DatabaseBackup, Download, Bot } from 'lucide-react';
 import { api } from '../lib/api';
 import { useMeta, useSession, stageName } from '../lib/session';
 import { fdatetime, relTime } from '../lib/format';
@@ -23,6 +23,7 @@ export default function Settings() {
     { to: 'templates', label: 'Plantillas', icon: MessageSquareText, show: staff },
     { to: 'automations', label: 'Automatizaciones', icon: Zap, show: staff },
     { to: 'leadform', label: 'Formulario web', icon: Globe, show: staff },
+    { to: 'system', label: 'IA y respaldos', icon: DatabaseBackup, show: admin },
     { to: 'audit', label: 'Auditoría', icon: ScrollText, show: admin },
   ].filter((n) => n.show);
   return (
@@ -46,6 +47,7 @@ export default function Settings() {
             {staff && <Route path="templates" element={<Templates canEdit={manager} />} />}
             {staff && <Route path="automations" element={<Automations canEdit={manager} />} />}
             {staff && <Route path="leadform" element={<LeadForm />} />}
+            {admin && <Route path="system" element={<SystemTab />} />}
             {admin && <Route path="audit" element={<Audit />} />}
             <Route path="*" element={<Navigate to="profile" replace />} />
           </Routes>
@@ -493,5 +495,47 @@ function Audit() {
         </tbody>
       </table></div>
     </Card>
+  );
+}
+
+type Backups = { backups: { name: string; size: number; at: string }[]; last: { name: string; at: string; remote: string | null } | null; keepDays: number; s3: { bucket: string; endpoint: string } | null };
+function SystemTab() {
+  const { data, refetch } = useQuery({ queryKey: ['backups'], queryFn: () => api.get<Backups>('/api/backups') });
+  const ai = useQuery({ queryKey: ['ai-status'], queryFn: () => api.get<{ enabled: boolean; model: string }>('/api/ai/status') }).data;
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  if (!data) return <PageLoader />;
+  const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;
+  return (
+    <div className="space-y-5">
+      <Card>
+        <CardHeader title={<span className="flex items-center gap-2"><Bot className="size-5 text-gold-600" />Inteligencia artificial</span>} />
+        <div className="space-y-2 px-5 pb-5 text-sm text-stone-600">
+          {ai?.enabled
+            ? <p className="flex items-center gap-2 font-semibold text-emerald-700"><CheckCircle2 className="size-4" />Conectada (Claude · {ai.model})</p>
+            : <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900">No conectada. Agrega <code>ANTHROPIC_API_KEY</code> en Easypanel → servicio tvl-crm → Entorno y dale Implementar. La clave se crea en console.anthropic.com → API Keys. Nunca la pegues en un chat.</p>}
+          <ul className="list-disc space-y-1 pl-5">
+            <li><strong>Chat de la web</strong>: responde 24/7 y crea el lead solo si el visitante acepta ser contactado (Sitio web → Contacto, agenda y conexiones).</li>
+            <li><strong>Analizar con IA</strong>: en los documentos del préstamo (PDF o foto) extrae ingreso, periodo y depósitos grandes.</li>
+            <li><strong>Sugerir con IA</strong>: en Conversaciones te deja un borrador; nunca envía nada solo.</li>
+          </ul>
+          <p className="text-xs text-stone-500">Si el modelo principal rechaza una solicitud, la API la reintenta con un modelo de respaldo automáticamente.</p>
+        </div>
+      </Card>
+      <Card>
+        <CardHeader title={<span className="flex items-center gap-2"><DatabaseBackup className="size-5 text-gold-600" />Respaldos de la base de datos</span>}
+          subtitle={`Copia diaria automática; se guardan ${data.keepDays} días.`}
+          action={<Button size="sm" variant="primary" loading={busy} onClick={async () => { setBusy(true); try { const r = await api.post('/api/backups', {}); toast(`Respaldo creado: ${r.name}${r.remote === 'ok' ? ' · subido a la nube ✓' : ''}`); refetch(); } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); } }}>Respaldar ahora</Button>} />
+        <div className="space-y-3 px-5 pb-5 text-sm text-stone-600">
+          {data.s3
+            ? <p className="flex items-center gap-2"><CheckCircle2 className="size-4 text-emerald-600" />Copia fuera del servidor: <strong className="text-ink-900">{data.s3.bucket}</strong> en {data.s3.endpoint}{data.last?.remote && data.last.remote !== 'ok' ? <Badge tone="red" className="ml-2">Último envío falló</Badge> : null}</p>
+            : <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900">Los respaldos están en el mismo servidor (volumen <code>/data/backups</code>). Para tener una copia fuera del VPS, agrega en Entorno: <code>BACKUP_S3_BUCKET</code>, <code>BACKUP_S3_KEY</code>, <code>BACKUP_S3_SECRET</code>, <code>BACKUP_S3_REGION</code> y, si no es AWS, <code>BACKUP_S3_ENDPOINT</code> (Backblaze B2, Cloudflare R2, Wasabi).</p>}
+          <p className="text-xs text-stone-500">El respaldo incluye clientes, préstamos, mensajes y ajustes (los datos sensibles van cifrados). Los documentos subidos ya están cifrados en el volumen <code>/data/files</code>: inclúyelo en los respaldos del VPS de Easypanel. Descargar un respaldo queda registrado en la auditoría.</p>
+          {data.backups.length ? <ul className="divide-y divide-stone-100 rounded-xl ring-1 ring-stone-200">{data.backups.map((b) => (
+            <li key={b.name} className="flex items-center gap-3 px-4 py-2.5"><span className="flex-1 font-medium">{b.name}</span><span className="text-xs text-stone-500">{mb(b.size)} · {fdatetime(b.at)}</span><a href={`/api/backups/${b.name}`}><Button size="sm" variant="ghost" icon={<Download className="size-4" />}>Descargar</Button></a></li>
+          ))}</ul> : <p>Aún no hay respaldos: el primero se crea unos minutos después de arrancar.</p>}
+        </div>
+      </Card>
+    </div>
   );
 }

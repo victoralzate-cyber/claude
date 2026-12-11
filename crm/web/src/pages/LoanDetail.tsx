@@ -11,6 +11,7 @@ import { money, pct, fdate, fdatetime, relTime, daysUntil, fullName, fileSize, w
 import { ConversationPanel, DocRequest } from '../components/Conversation';
 import { Button, Card, CardHeader, Field, Input, MoneyInput, Modal, PageLoader, Select, Tabs, Textarea, Badge, Avatar, Empty, Progress, useToast, useConfirm, copyText } from '../components/ui';
 import { StageBadge, LockBadge, KV } from '../components/bits';
+import { AiFileButton, MismoButton } from '../components/ai';
 import type { Loan, Item, FileRec, Task, Activity, Partner, Template, Borrower } from '../lib/types';
 
 type Sig = { id: number; title: string; status: string; signer_name?: string; signed_at?: string; created_at: string };
@@ -84,6 +85,7 @@ export default function LoanDetail() {
             {waLink(b.phone) && <a href={waLink(b.phone)!} target="_blank" rel="noreferrer"><Button icon={<MessageCircle className="size-4" />} size="sm">WhatsApp</Button></a>}
             <Button size="sm" icon={<Link2 className="size-4" />} onClick={() => copyText(data.portalUrl, toast)}>Link del portal</Button>
             <Link to={`/loans/${l.id}/letter`}><Button size="sm" variant="gold" icon={<FileText className="size-4" />}>Carta pre-aprobación</Button></Link>
+            {['admin', 'lo', 'processor'].includes(user!.role) && <MismoButton loanId={l.id} canPii />}
             <div className="relative">
               <Button size="sm" variant="ghost" onClick={() => setMenu(!menu)} aria-label="Más acciones"><MoreHorizontal className="size-4" /></Button>
               {menu && (
@@ -458,6 +460,7 @@ function Docs({ data, refresh, goMsg }: { data: Detail; refresh: () => void; goM
                             <a href={`/api/files/${f.id}?inline=1`} target="_blank" rel="noreferrer" className="max-w-[180px] truncate hover:underline">{f.name}</a>
                             <span className="text-stone-400">{fileSize(f.size)}{f.uploaded_by === 'borrower' ? ' · cliente' : ''}</span>
                             <a href={`/api/files/${f.id}`} className="text-stone-500 hover:text-ink-900" aria-label="Descargar"><Download className="size-3" /></a>
+                            <AiFileButton file={f} onDone={refresh} />
                           </span>
                         ))}
                         {!it.borrower_visible && <Badge tone="gray"><EyeOff className="size-3" />Interno</Badge>}
@@ -487,6 +490,7 @@ function Docs({ data, refresh, goMsg }: { data: Detail; refresh: () => void; goM
                 <FileText className="size-4 text-stone-400" />
                 <a href={`/api/files/${f.id}?inline=1`} target="_blank" rel="noreferrer" className="flex-1 truncate font-medium hover:underline">{f.name}</a>
                 <span className="text-xs text-stone-500">{fileSize(f.size)} · {f.uploader_name} · {relTime(f.created_at)}</span>
+                <AiFileButton file={f} onDone={refresh} />
                 <a href={`/api/files/${f.id}`}><Button size="sm" variant="ghost"><Download className="size-4" /></Button></a>
                 <Button size="sm" variant="ghost" onClick={async () => { if (await confirm({ title: 'Eliminar archivo', text: f.name, danger: true, confirm: 'Eliminar' })) { await api.del(`/api/files/${f.id}`); refresh(); } }}><Trash2 className="size-4" /></Button>
               </li>

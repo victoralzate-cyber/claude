@@ -13,7 +13,7 @@ import { Segmented, TrendChart, fmtInt } from '../components/charts';
 type Lang = 'es' | 'en' | 'pt';
 type PageRow = { page: string; label: string; url: string; visits7: number; visits30: number; leads30: number; conv30: number; edits: number; last_edit: string | null; texts: number; clicks: Record<string, number> };
 type Contact = { key: string; label: string; type: string; original: string; value: string };
-type Overview = { pages: PageRow[]; daily: { day: string; visits: number }[]; dailyLeads: { day: string; n: number }[]; changes: { page: string; key: string; lang: string; updated_at: string; by_name: string }[]; recentLeads: { id: number; funnel: string; program: string; lead_score: number; created_at: string; name: string }[]; contact: Contact[]; tools: boolean; booking: { provider: string; leads30: number; visits30: number }; totalsClicks: Record<string, number> };
+type Overview = { pages: PageRow[]; daily: { day: string; visits: number }[]; dailyLeads: { day: string; n: number }[]; changes: { page: string; key: string; lang: string; updated_at: string; by_name: string }[]; recentLeads: { id: number; funnel: string; program: string; lead_score: number; created_at: string; name: string }[]; contact: Contact[]; tools: boolean; analytics: { pixel: string; ga4: string }; chat: { enabled: boolean; ai: boolean }; domain: { webHost: string; publicUrl: string }; booking: { provider: string; leads30: number; visits30: number }; totalsClicks: Record<string, number> };
 type Item = { key: string; kind: 'seo' | 'html' | 'option' | 'alt' | 'aria' | 'error' | 'legal'; section: string; original: Record<Lang, string>; value: Record<Lang, string | null>; preview: string };
 type Img = { name: string; pages: string[]; size: number; replaced: boolean; replaced_size?: number; updated_at?: string; by?: string; url: string };
 
@@ -222,7 +222,7 @@ function TextRow({ it, lang, page, onSaved }: { it: Item; lang: Lang; page: stri
 function ContactTab({ data, onSaved }: { data: Overview; onSaved: () => void }) {
   const toast = useToast();
   const contact = data.contact;
-  const [f, setF] = useState<Record<string, any>>({ ...Object.fromEntries(contact.map((c) => [c.key, c.value])), site_tools: data.tools });
+  const [f, setF] = useState<Record<string, any>>({ ...Object.fromEntries(contact.map((c) => [c.key, c.value])), site_tools: data.tools, ai_chat_enabled: data.chat.enabled, site_pixel_id: data.analytics.pixel, site_ga4_id: data.analytics.ga4 });
   const [busy, setBusy] = useState(false);
   async function save() {
     setBusy(true);
@@ -275,6 +275,34 @@ function ContactTab({ data, onSaved }: { data: Overview; onSaved: () => void }) 
               <li key={x} className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />{x}</li>
             ))}
           </ul>
+        </div>
+      </Card>
+      <Card>
+        <CardHeader title="Chat con IA en la web" subtitle="Un asistente virtual responde preguntas 24/7, se presenta como IA y convierte la conversación en lead solo si el visitante acepta ser contactado." />
+        <div className="space-y-3 px-5 pb-5 text-sm text-stone-600">
+          {!data.chat.ai && <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900">Para activarlo agrega la variable <code>ANTHROPIC_API_KEY</code> en Easypanel → Entorno (la clave nunca se pega en el chat ni aquí) y dale Implementar.</p>}
+          <label className="flex items-start gap-3"><input type="checkbox" checked={!!f.ai_chat_enabled} onChange={(e) => setF({ ...f, ai_chat_enabled: e.target.checked })} className="mt-0.5 size-4 accent-[#03002e]" />
+            <span><span className="font-semibold text-ink-900">Mostrar el chat en la web</span>{data.chat.ai ? ' · IA conectada ✓' : ' · se mostrará cuando la IA esté conectada'}. No pide datos sensibles, no promete tasas ni aprobaciones, y la conversación queda en la ficha del lead.</span></label>
+        </div>
+      </Card>
+      <Card>
+        <CardHeader title="Meta Pixel y Google Analytics 4" subtitle="Mide qué anuncios traen leads. Solo se cargan después de que el visitante acepta las cookies; cada formulario enviado cuenta como “Lead”." />
+        <div className="grid gap-4 px-5 pb-5 md:grid-cols-2">
+          <Field label="ID de Meta Pixel" hint="Administrador de eventos de Meta → Orígenes de datos. Solo números."><Input value={f.site_pixel_id || ''} onChange={(e) => setF({ ...f, site_pixel_id: e.target.value.replace(/\D/g, '') })} placeholder="123456789012345" /></Field>
+          <Field label="ID de Google Analytics 4" hint="Analytics → Administrar → Flujos de datos → ID de medición."><Input value={f.site_ga4_id || ''} onChange={(e) => setF({ ...f, site_ga4_id: e.target.value.toUpperCase() })} placeholder="G-XXXXXXXXXX" /></Field>
+        </div>
+      </Card>
+      <Card>
+        <CardHeader title="Dominio propio" />
+        <div className="space-y-2 px-5 pb-5 text-sm text-stone-600">
+          {data.domain.webHost
+            ? <p className="flex items-center gap-2"><Check className="size-4 text-emerald-600" />La web se muestra en <strong className="text-ink-900">https://{data.domain.webHost}</strong> y el CRM sigue en <strong className="text-ink-900">{data.domain.publicUrl}</strong>.</p>
+            : <p>Hoy la web está en <strong className="text-ink-900">{data.domain.publicUrl}/web</strong>. Cuando conectes tu dominio:</p>}
+          {!data.domain.webHost && <ol className="list-decimal space-y-1 pl-5">
+            <li>En tu proveedor de dominio crea un registro <strong>A</strong> de <code>@</code> (y de <code>www</code>) hacia la IP de tu VPS.</li>
+            <li>En Easypanel → servicio <code>tvl-crm</code> → Dominios, agrega <code>tonyvaldesloans.com</code> y <code>www.tonyvaldesloans.com</code> (puerto 3000).</li>
+            <li>En Entorno agrega <code>WEB_HOST=tonyvaldesloans.com</code> y dale Implementar.</li>
+          </ol>}
         </div>
       </Card>
       <div className="flex justify-end"><Button variant="primary" icon={<Save className="size-4" />} loading={busy} onClick={save}>Guardar y publicar</Button></div>

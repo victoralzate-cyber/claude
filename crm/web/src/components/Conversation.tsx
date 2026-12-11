@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { AlertTriangle, Check, CheckCheck, Copy, ExternalLink, FileUp, Globe, Mail, MessageCircle, MessageSquare, Phone, Plus, Send, Smartphone, X, Zap } from 'lucide-react';
+import { AlertTriangle, Check, CheckCheck, Copy, ExternalLink, FileUp, Globe, Mail, MessageCircle, MessageSquare, Phone, Plus, Send, Smartphone, Sparkles, X, Zap } from 'lucide-react';
 import { api } from '../lib/api';
 import { useMeta, stageName } from '../lib/session';
 import { fdate, formatPhone, waLink } from '../lib/format';
 import { Avatar, Badge, Button, Input, Modal, Spinner, copyText, useToast } from './ui';
 import type { Template } from '../lib/types';
+import { useAi } from './ai';
 
 export type Channel = 'portal' | 'whatsapp' | 'whatsapp_link' | 'sms' | 'email' | 'messenger' | 'instagram';
 type Msg = { id: number | string; channel: Channel; subject?: string; body: string; status: string; error?: string; direction: 'in' | 'out'; sender?: string; created_at: string; author?: string };
@@ -60,6 +61,8 @@ export function ConversationPanel({ loanId, showLoanLink = false, className }: {
   const [busy, setBusy] = useState(false);
   const [quick, setQuick] = useState(false);
   const [docs, setDocs] = useState(false);
+  const ai = useAi();
+  const [suggesting, setSuggesting] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
 
@@ -205,6 +208,13 @@ export function ConversationPanel({ loanId, showLoanLink = false, className }: {
                 </>
               )}
             </div>
+            {ai?.enabled && <Button size="sm" loading={suggesting} icon={<Sparkles className="size-4" />} title="La IA lee la conversación y te deja un borrador. Tú lo revisas y lo envías." onClick={async () => {
+              setSuggesting(true);
+              try {
+                const r = await api.post(`/api/loans/${loanId}/suggest-reply`, { channel: ch === 'whatsapp_link' ? 'whatsapp' : ch, intent: body.trim() || undefined });
+                setBody(r.draft); if (r.notes) toast(`IA: ${r.notes}`); setTimeout(() => taRef.current?.focus(), 50);
+              } catch (e: any) { toast(e.message, 'error'); } finally { setSuggesting(false); }
+            }}>Sugerir con IA</Button>}
             <Button size="sm" variant="gold" icon={<FileUp className="size-4" />} onClick={() => setDocs(true)}>Pedir documentos</Button>
           </div>
         </div>

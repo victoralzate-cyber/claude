@@ -16,12 +16,30 @@ import { validMetaSignature, handleMetaWebhook } from './meta.js';
 import api from './routes/api.js';
 import publicRoutes from './routes/public.js';
 import siteRoutes from './routes/site.js';
-import { SITE_DIR, renderPage, renderScript, imageOverride } from './site.js';
+import growthRoutes from './routes/growth.js';
+import aiRoutes from './routes/ai.js';
+import opsRoutes from './routes/ops.js';
+import { startBackupScheduler } from './backup.js';
+import { startGrowthScheduler } from './growth.js';
+import { SITE_DIR, renderPage, renderScript, imageOverride, sitePages } from './site.js';
+import { getSettings } from './db.js';
 
 export async function build() {
+  // Own domain (WEB_HOST=tonyvaldesloans.com): the website is served at the root of that host;
+  // the CRM keeps working on its own domain (PUBLIC_URL).
+  const sitePageSet = new Set(fs.existsSync(SITE_DIR) ? sitePages() : []);
   const app = Fastify({
     logger: { level: config.production ? 'info' : 'warn', redact: ['req.headers.cookie', 'req.headers.authorization'] },
     trustProxy: true,
+    rewriteUrl(req) {
+      if (!config.webHost) return req.url;
+      const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().toLowerCase().replace(/:\d+$/, '');
+      if (host !== config.webHost && host !== 'www.' + config.webHost) return req.url;
+      const [p, q] = req.url.split('?');
+      if (p === '/' || p === '/index.html') return '/web' + (q ? '?' + q : '');
+      const name = p.slice(1).replace(/\.html$/, '');
+      return sitePageSet.has(name) ? `/web/${name}${q ? '?' + q : ''}` : req.url;
+    },
     bodyLimit: 2 * 1024 * 1024,
   });
 
@@ -54,6 +72,9 @@ export async function build() {
   await app.register(api);
   await app.register(publicRoutes);
   await app.register(siteRoutes);
+  await app.register(growthRoutes);
+  await app.register(aiRoutes);
+  await app.register(opsRoutes);
   // Meta webhooks need the raw body to verify the signature, so they live in their own scope.
   await app.register(async (scope) => {
     scope.addContentTypeParser('application/json', { parseAs: 'buffer', bodyLimit: 1024 * 1024 }, (req, body, done) => done(null, body));
@@ -95,9 +116,25 @@ export async function build() {
       return reply.header('Cache-Control', 'public, max-age=86400').type(ext === 'svg' ? 'image/svg+xml' : `image/${ext === 'jpg' ? 'jpeg' : ext}`).send(fs.createReadStream(f));
     });
     await app.register(fstatic, { root: path.join(SITE_DIR, 'assets'), prefix: '/web/assets/', decorateReply: false, maxAge: '1d' });
+    // With Meta Pixel / Google Analytics configured, website pages allow their scripts (loaded only after cookie consent).
+    const webCsp = () => {
+      const s = getSettings();
+      if (!s.site_pixel_id && !s.site_ga4_id) return null;
+      const fb = s.site_pixel_id ? ['https://connect.facebook.net', 'https://www.facebook.com'] : [];
+      const ga = s.site_ga4_id ? ['https://www.googletagmanager.com', 'https://*.google-analytics.com', 'https://*.analytics.google.com'] : [];
+      return [
+        "default-src 'self'", `img-src 'self' data: blob: ${[...fb, ...ga].join(' ')}`, "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com", `script-src 'self' ${[...fb.slice(0, 1), ...ga.slice(0, 1)].join(' ')}`, `connect-src 'self' ${[...fb, ...ga].join(' ')}`,
+        "frame-ancestors 'self'", "frame-src 'self' https://calendly.com https://*.calendly.com https://calendar.google.com", "object-src 'none'", "base-uri 'self'", "form-action 'self'",
+        ...(config.production ? ['upgrade-insecure-requests'] : []),
+      ].join('; ');
+    };
     const sendPage = (name, reply) => {
       const html = renderPage(name);
-      return html == null ? reply.redirect('/web') : reply.header('Cache-Control', 'no-cache').type('text/html; charset=utf-8').send(html);
+      if (html == null) return reply.redirect('/web');
+      const csp = webCsp();
+      if (csp) reply.header('Content-Security-Policy', csp);
+      return reply.header('Cache-Control', 'no-cache').type('text/html; charset=utf-8').send(html);
     };
     app.get('/web', async (req, reply) => sendPage('inicio', reply));
     app.get('/web/', async (req, reply) => sendPage('inicio', reply));
@@ -123,6 +160,8 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   startReminderScheduler();
   startImapPoller();
   startSequenceScheduler();
+  startGrowthScheduler();
+  startBackupScheduler();
   const users = db.prepare('SELECT COUNT(*) n FROM users').get().n;
   console.log(`TVL CRM escuchando en ${config.publicUrl} (puerto ${config.port})`);
   if (!users) console.log('⚠️  No hay usuarios. Crea el administrador con: npm run create-admin');

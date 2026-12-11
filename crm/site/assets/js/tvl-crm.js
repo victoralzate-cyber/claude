@@ -57,6 +57,119 @@
     box.appendChild(a);
   }
 
+  // ---------- configuration from the CRM: AI chat and analytics (only after cookie consent) ----------
+  var CFG = {};
+  fetch('/api/public/site-config').then(function (r) { return r.json(); }).then(function (c) {
+    CFG = c || {};
+    if (CFG.chat) chatWidget();
+    if (CFG.pixel || CFG.ga4) consentBanner();
+  }).catch(function () {});
+
+  var CK = {
+    es: ['Usamos cookies para medir nuestras campañas y mejorar tu experiencia. Tú decides.', 'Aceptar', 'Solo necesarias', 'Privacidad'],
+    en: ['We use cookies to measure our campaigns and improve your experience. Your choice.', 'Accept', 'Only necessary', 'Privacy'],
+    pt: ['Usamos cookies para medir nossas campanhas e melhorar sua experiência. Você decide.', 'Aceitar', 'Só necessários', 'Privacidade']
+  };
+  function consentBanner() {
+    var v = null; try { v = localStorage.getItem('tvl-cookies'); } catch (e) {}
+    if (v === 'yes') return loadAnalytics();
+    if (v === 'no') return;
+    var t = CK[lang()];
+    var b = document.createElement('div');
+    b.className = 'tvlx-ck'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', 'Cookies');
+    b.innerHTML = '<p></p><div><a href="/web/privacidad"></a><button type="button" class="tvlx-ck-no"></button><button type="button" class="tvlx-ck-yes"></button></div>';
+    b.querySelector('p').textContent = t[0]; b.querySelector('a').textContent = t[3];
+    b.querySelector('.tvlx-ck-no').textContent = t[2]; b.querySelector('.tvlx-ck-yes').textContent = t[1];
+    b.querySelector('.tvlx-ck-yes').onclick = function () { try { localStorage.setItem('tvl-cookies', 'yes'); } catch (e) {} b.remove(); loadAnalytics(); };
+    b.querySelector('.tvlx-ck-no').onclick = function () { try { localStorage.setItem('tvl-cookies', 'no'); } catch (e) {} b.remove(); };
+    document.body.appendChild(b);
+  }
+  var analytics = false;
+  function addScript(src) { var s = document.createElement('script'); s.async = true; s.src = src; document.head.appendChild(s); }
+  function loadAnalytics() {
+    if (analytics) return; analytics = true;
+    if (CFG.pixel && !window.fbq) {
+      var f = window.fbq = function () { f.callMethod ? f.callMethod.apply(f, arguments) : f.queue.push(arguments); };
+      if (!window._fbq) window._fbq = f; f.push = f; f.loaded = true; f.version = '2.0'; f.queue = [];
+      addScript('https://connect.facebook.net/en_US/fbevents.js');
+      window.fbq('init', CFG.pixel); window.fbq('track', 'PageView');
+    }
+    if (CFG.ga4 && !window.gtag) {
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () { window.dataLayer.push(arguments); };
+      addScript('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(CFG.ga4));
+      window.gtag('js', new Date()); window.gtag('config', CFG.ga4);
+    }
+  }
+  function conversion(kind) {
+    try { if (window.fbq) window.fbq('track', kind === 'chat' ? 'Contact' : 'Lead', { content_name: page }); } catch (e) {}
+    try { if (window.gtag) window.gtag('event', 'generate_lead', { page_name: page, method: kind || 'form' }); } catch (e) {}
+  }
+
+  // ---------- AI chat assistant ----------
+  var CH = {
+    es: { open: 'Chatea con nosotros', title: 'Asistente de Tony Valdes Loans', ai: 'Asistente virtual con IA · Tony revisa tu caso', hello: '¡Hola! 👋 Soy el asistente virtual (IA) de Tony Valdes Loans. ¿Quieres comprar casa, refinanciar o invertir? Cuéntame y te oriento.', ph: 'Escribe tu pregunta…', send: 'Enviar', err: 'No pude responder. Intenta otra vez o escríbenos por WhatsApp.', consent: 'Acepto que Tony Valdes Loans me contacte por llamada, SMS (pueden ser automatizados), WhatsApp o correo sobre mi consulta. No es condición de compra. Pueden aplicar tarifas de mensajes y datos. Responde STOP para cancelar.', ok: 'Sí, que me contacten', thanks: '¡Listo! Tony o su equipo te contactarán muy pronto. ✅', apply: 'Pre-calificarme', calculator: 'Calcular mi pago', booking: 'Agendar cita', guide: 'Guía gratis', rate_alert: 'Alerta de tasa', close: 'Cerrar chat', privacy: 'No compartas datos sensibles (Seguro Social, cuentas) por el chat.' },
+    en: { open: 'Chat with us', title: 'Tony Valdes Loans assistant', ai: 'AI virtual assistant · Tony reviews your case', hello: 'Hi! 👋 I am the AI virtual assistant of Tony Valdes Loans. Buying, refinancing or investing? Tell me and I will guide you.', ph: 'Type your question…', send: 'Send', err: 'I could not reply. Try again or message us on WhatsApp.', consent: 'I agree that Tony Valdes Loans may contact me by call, SMS (may be automated), WhatsApp or email about my inquiry. Not a condition of purchase. Message and data rates may apply. Reply STOP to opt out.', ok: 'Yes, contact me', thanks: 'Done! Tony or his team will reach out very soon. ✅', apply: 'Pre-qualify', calculator: 'Calculate my payment', booking: 'Book a call', guide: 'Free guide', rate_alert: 'Rate alert', close: 'Close chat', privacy: 'Do not share sensitive data (SSN, accounts) in the chat.' }
+  };
+  CH.pt = CH.es;
+  function chatWidget() {
+    var t = function () { return CH[lang()] || CH.es; };
+    var sid = null; try { sid = sessionStorage.getItem('tvl-chat'); } catch (e) {}
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'tvlx-cb'; btn.setAttribute('aria-label', t().open);
+    btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>';
+    var box = document.createElement('section');
+    box.className = 'tvlx-chat'; box.hidden = true; box.setAttribute('aria-label', t().title);
+    box.innerHTML = '<header><div><strong></strong><span></span></div><button type="button" class="tvlx-x">×</button></header><div class="tvlx-log" aria-live="polite"></div><p class="tvlx-pv"></p><form><input maxlength="800" autocomplete="off"><button type="submit"></button></form>';
+    document.body.appendChild(btn); document.body.appendChild(box);
+    var log = box.querySelector('.tvlx-log'), form = box.querySelector('form'), input = form.querySelector('input');
+    function labels() {
+      box.querySelector('strong').textContent = t().title; box.querySelector('header span').textContent = t().ai;
+      box.querySelector('.tvlx-x').setAttribute('aria-label', t().close); box.querySelector('.tvlx-pv').textContent = t().privacy;
+      input.placeholder = t().ph; input.setAttribute('aria-label', t().ph); form.querySelector('button').textContent = t().send;
+    }
+    function bubble(text, who) { var d = document.createElement('div'); d.className = 'tvlx-m tvlx-' + who; d.textContent = text; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
+    function action(kind) {
+      var href = { apply: '/apply?from=' + page, calculator: '/calculadora?from=' + page, booking: '/agendar?from=' + page, guide: '/guia?from=' + page, rate_alert: '/alerta-tasa?from=' + page }[kind];
+      if (!href) return;
+      var a = document.createElement('a'); a.className = 'tvlx-act'; a.href = href; a.textContent = t()[kind] + ' →'; a.setAttribute('data-ev', kind === 'calculator' ? 'calculator' : kind === 'rate_alert' ? 'alert' : kind);
+      log.appendChild(a); log.scrollTop = log.scrollHeight;
+    }
+    function consent() {
+      if (log.querySelector('.tvlx-cs')) return;
+      var c = document.createElement('div'); c.className = 'tvlx-cs';
+      c.innerHTML = '<label><input type="checkbox"> <span></span></label><button type="button" disabled></button>';
+      c.querySelector('span').textContent = t().consent; var b = c.querySelector('button'); b.textContent = t().ok;
+      var chk = c.querySelector('input'); chk.onchange = function () { b.disabled = !chk.checked; };
+      b.onclick = function () {
+        b.disabled = true;
+        fetch('/api/public/chat/consent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sid: sid, consent: true }) })
+          .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error); return j; }); })
+          .then(function (j) { c.remove(); bubble(t().thanks, 'bot'); conversion('chat'); try { if (j.ref) sessionStorage.setItem('tvl-ref', JSON.stringify({ ref: j.ref, name: '', email: '', phone: '' })); } catch (e) {} })
+          .catch(function (e) { b.disabled = false; bubble((e && e.message) || t().err, 'bot'); });
+      };
+      log.appendChild(c); log.scrollTop = log.scrollHeight;
+    }
+    btn.onclick = function () {
+      box.hidden = !box.hidden; btn.setAttribute('aria-expanded', String(!box.hidden));
+      if (!box.hidden) { labels(); if (!log.childNodes.length) bubble(t().hello, 'bot'); input.focus(); track('chat'); }
+    };
+    box.querySelector('.tvlx-x').onclick = function () { box.hidden = true; btn.focus(); };
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      var text = input.value.trim(); if (!text) return;
+      input.value = ''; bubble(text, 'me');
+      var wait = bubble('…', 'bot'); wait.classList.add('tvlx-wait');
+      fetch('/api/public/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sid: sid, message: text, page: page, lang: lang() }) })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error); return j; }); })
+        .then(function (j) {
+          wait.remove(); sid = j.sid; try { sessionStorage.setItem('tvl-chat', sid); } catch (e) {}
+          bubble(j.reply, 'bot'); if (j.suggest && j.suggest !== 'none') action(j.suggest); if (j.needs_consent) consent();
+        })
+        .catch(function (e) { wait.remove(); bubble((e && e.message) || t().err, 'bot'); });
+    };
+  }
+
   window.TVLCRM = {
     send: function (payload, onOk, form) {
       var btn = form && form.querySelector('button[type=submit]');
@@ -68,6 +181,7 @@
         .then(function (j) {
           try { if (j && j.ref) sessionStorage.setItem('tvl-ref', JSON.stringify({ ref: j.ref, name: body.nombre || '', email: body.email || '', phone: body.telefono || '' })); } catch (e) {}
           onOk();
+          conversion('form');
           if (j && j.ref) offerBooking();
         })
         .catch(function (e) {

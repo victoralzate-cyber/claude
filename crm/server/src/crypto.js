@@ -72,3 +72,14 @@ export function verifyTotp(secret, code) {
   return [-1, 0, 1].some((w) => crypto.timingSafeEqual(Buffer.from(hotp(secret, step + w)), Buffer.from(c)));
 }
 export { hotp as _hotp };
+
+/** Short signed reference "<id>.<mac>" for public links (unsubscribe, Realtor attribution…). `kind` keeps purposes apart. */
+export function signRef(kind, id, len = 16) {
+  return `${id}.${crypto.createHmac('sha256', config.key).update(`${kind}:${id}`).digest('base64url').slice(0, len)}`;
+}
+export function checkRef(kind, ref, len = 16) {
+  const m = new RegExp(`^(\\d{1,9})\\.([\\w-]{${len}})$`).exec(String(ref || ''));
+  if (!m) return null;
+  const want = signRef(kind, Number(m[1]), len).split('.')[1];
+  return crypto.timingSafeEqual(Buffer.from(want), Buffer.from(m[2])) ? Number(m[1]) : null;
+}

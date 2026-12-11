@@ -230,6 +230,27 @@ const PROGRAM_LABELS = {
   refinanciamiento: ['Refinanciar', 'Refinance', 'Refinanciar'], credito: ['Mejorar mi crédito', 'Improve my credit', 'Melhorar meu crédito'],
   realtors: ['Programa para Realtors', 'Realtor program', 'Programa para Realtors'],
 };
+const PAGE_GUIDE = { inicio: 'primera-casa', inversionistas: 'inversionista-dscr', 'primeros-compradores': 'primera-casa', realtors: 'primera-casa' };
+const GUIDE_TEASER = {
+  'primera-casa': ['Inicial, costos de cierre y documentos: todo en una guía.', 'Down payment, closing costs and documents in one guide.', 'Entrada, custos de fechamento e documentos em um guia.'],
+  'inversionista-dscr': ['Califica con la renta de la propiedad, no con tus taxes.', 'Qualify with the property’s rent, not your tax returns.', 'Qualifique com o aluguel do imóvel, não com seus impostos.'],
+};
+const escHtml = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+/** Published reviews (Crecimiento → Reseñas) as a section, with a button to leave one on Google. */
+function reviewsBlock() {
+  const s = getSettings();
+  if (s.site_reviews === '0') return '';
+  const rows = db.prepare('SELECT name, city, rating, body, source FROM reviews WHERE published = 1 ORDER BY sort, id DESC LIMIT 6').all();
+  if (!rows.length) return '';
+  const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+  return `<section class="tvlx tvlx-rv" aria-labelledby="tvlx-rvh"><div class="tvlx-in">
+<p class="tvlx-k">${T3('Lo que dicen nuestros clientes', 'What our clients say', 'O que nossos clientes dizem')}</p>
+<h2 id="tvlx-rvh">${T3('Familias e inversionistas que ya lo lograron', 'Families and investors who made it', 'Famílias e investidores que conseguiram')}</h2>
+<div class="tvlx-rvg">${rows.map((r) => `<figure class="tvlx-rvc"><div class="tvlx-st" aria-label="${r.rating} de 5">${stars(r.rating)}</div><blockquote>${escHtml(r.body)}</blockquote><figcaption><strong>${escHtml(r.name)}</strong>${r.city ? ` · ${escHtml(r.city)}` : ''}<span>${escHtml(r.source)}</span></figcaption></figure>`).join('')}</div>
+${/^https:\/\//.test(s.review_url || '') ? `<p class="tvlx-p"><a href="${escHtml(s.review_url)}" target="_blank" rel="noopener" data-ev="review">${T3('Ver todas o dejar una reseña en Google', 'See all or leave a Google review', 'Ver todas ou deixar uma avaliação no Google')}</a></p>` : ''}
+</div></section>
+`;
+}
 const T3 = (es, en, pt) => `<span data-tl="es">${es}</span><span data-tl="en">${en}</span><span data-tl="pt">${pt}</span>`;
 function injectTools(html, page) {
   const progs = PAGE_PROGRAMS[page];
@@ -243,11 +264,13 @@ function injectTools(html, page) {
 ${card(`/apply?from=${from}`, 'apply', '✓', T3('Pre-calificación en 2 minutos', 'Pre-qualify in 2 minutes', 'Pré-qualificação em 2 minutos'), T3('Sin afectar tu crédito. Recibes tu portal seguro y la lista de documentos.', 'No impact on your credit. Get your secure portal and document checklist.', 'Sem afetar seu crédito. Receba seu portal seguro e a lista de documentos.'), T3('Empezar', 'Start', 'Começar'))}
 ${card(`/calculadora?from=${from}`, 'calculator', '$', T3('Calculadora de pagos', 'Payment calculator', 'Calculadora de pagamentos'), T3('Calcula tu pago mensual, inicial y cuánto puedes comprar.', 'Estimate your monthly payment, down payment and buying power.', 'Calcule sua parcela mensal, entrada e quanto pode comprar.'), T3('Calcular', 'Calculate', 'Calcular'))}
 ${card(bookingHref(page), 'booking', '📅', T3('Agenda tu cita', 'Book your appointment', 'Agende sua consulta'), T3('Escoge el día y la hora que mejor te funcionen.', 'Pick the day and time that work best for you.', 'Escolha o dia e o horário que funcionam melhor.'), T3('Agendar', 'Book', 'Agendar'))}
+${card(`/guia/${PAGE_GUIDE[page] || 'primera-casa'}?from=${from}`, 'guide', '📘', T3('Guía gratis', 'Free guide', 'Guia grátis'), T3(...GUIDE_TEASER[PAGE_GUIDE[page] || 'primera-casa']), T3('Descargar', 'Download', 'Baixar'))}
+${card(`/alerta-tasa?from=${from}`, 'alert', '📉', T3('Alerta de tasa', 'Rate alert', 'Alerta de taxa'), T3('Te avisamos cuando bajen las tasas y te convenga refinanciar.', 'We let you know when rates drop and refinancing makes sense.', 'Avisamos quando as taxas caírem e valer a pena refinanciar.'), T3('Activar', 'Turn on', 'Ativar'))}
 </div>
 <p class="tvlx-p">${T3('Programas especializados:', 'Specialized programs:', 'Programas especializados:')} ${progs.map((p) => `<a href="/f/${p}?from=${from}" data-ev="program">${T3(...PROGRAM_LABELS[p])}</a>`).join('')}</p>
 </div></section>
 `;
-  return html.replace('<footer', block + '<footer');
+  return html.replace('<footer', reviewsBlock() + block + '<footer');
 }
 
 // ---------- images ----------

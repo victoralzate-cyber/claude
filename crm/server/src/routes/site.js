@@ -2,6 +2,8 @@
 import { db, audit, getSettings } from '../db.js';
 import { requireUser } from '../auth.js';
 import { bookingProvider } from './public.js';
+import { aiStatus } from '../ai.js';
+import { config } from '../config.js';
 import { sitePages, pageTexts, PAGE_LABELS, LANGS, CONTACT_FIELDS, sanitizeHtml, plainText, invalidateSite, siteImages, sniffImage, saveImage, removeImage } from '../site.js';
 
 const EDITORS = requireUser(['admin', 'web']);
@@ -29,7 +31,8 @@ export default async function siteRoutes(app) {
     return {
       pages, daily, dailyLeads, changes, recentLeads: req.user.role === 'admin' ? recentLeads : [],
       contact: CONTACT_FIELDS.map((f) => ({ ...f, value: s[f.key] || '' })),
-      tools: s.site_tools !== '0', booking: { provider: bookingProvider(s.site_booking_url || ''), leads30: leads.get('web-agendar', '-30 days').n, visits30: visits.get('web-agendar', since(30)).n },
+      tools: s.site_tools !== '0', analytics: { pixel: s.site_pixel_id || '', ga4: s.site_ga4_id || '' }, chat: { enabled: s.ai_chat_enabled !== '0', ai: aiStatus().enabled },
+      domain: { webHost: config.webHost || '', publicUrl: config.publicUrl }, booking: { provider: bookingProvider(s.site_booking_url || ''), leads30: leads.get('web-agendar', '-30 days').n, visits30: visits.get('web-agendar', since(30)).n },
       totalsClicks: Object.values(clicks).reduce((a, o) => { for (const [k, v] of Object.entries(o)) a[k] = (a[k] || 0) + v; return a; }, {}),
     };
   });
@@ -72,13 +75,25 @@ export default async function siteRoutes(app) {
       if (v && f.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return reply.code(400).send({ error: `${f.label}: correo no válido.` });
       if (v && f.type === 'url' && !/^https:\/\/[^\s"'<>]+$/.test(v)) return reply.code(400).send({ error: `${f.label}: el enlace debe empezar con https://` });
     }
+    if (b.site_pixel_id && !/^\d{10,20}$/.test(String(b.site_pixel_id).trim())) return reply.code(400).send({ error: 'Meta Pixel: el ID son solo números (10 a 20 dígitos).' });
+    if (b.site_ga4_id && !/^G-[A-Z0-9]{4,15}$/.test(String(b.site_ga4_id).trim().toUpperCase())) return reply.code(400).send({ error: 'Google Analytics 4: el ID empieza con G- (por ejemplo G-ABC123XYZ).' });
     db.transaction(() => {
       for (const f of CONTACT_FIELDS) if (f.key in b) up.run(f.key, String(b[f.key] ?? '').trim());
       if ('site_tools' in b) up.run('site_tools', b.site_tools ? '1' : '0');
+      if ('ai_chat_enabled' in b) up.run('ai_chat_enabled', b.ai_chat_enabled ? '1' : '0');
+      if ('site_pixel_id' in b) up.run('site_pixel_id', String(b.site_pixel_id || '').trim());
+      if ('site_ga4_id' in b) up.run('site_ga4_id', String(b.site_ga4_id || '').trim().toUpperCase());
     })();
     invalidateSite();
     audit(req, 'update', 'site_contact', null, { fields: CONTACT_FIELDS.filter((f) => f.key in b).map((f) => f.key) });
     return { ok: true };
+  });
+
+  // Website script settings (chat and analytics IDs are public by nature: they are embedded in every page).
+  app.get('/api/public/site-config', async (req, reply) => {
+    const s = getSettings();
+    reply.header('Cache-Control', 'no-cache');
+    return { chat: aiStatus().enabled && s.ai_chat_enabled !== '0', pixel: s.site_pixel_id || '', ga4: s.site_ga4_id || '' };
   });
 
   app.get('/api/site/images', { preHandler: EDITORS }, async () => siteImages());

@@ -129,3 +129,13 @@ export async function sendNotice(channel, to, subject, body) {
   } catch (e) { console.error('notice:', e.message); }
   return false;
 }
+
+/** Newsletter email: branded, with List-Unsubscribe headers (one-click). Never stored in a client's conversation. */
+export async function sendBulkEmail({ to, subject, body, unsubscribe }) {
+  if (!transport) return { ok: false, error: 'Email (SMTP) no configurado' };
+  try {
+    const headers = unsubscribe ? { 'List-Unsubscribe': `<${unsubscribe}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } : {};
+    await transport.sendMail({ from: config.smtp.from, to, subject, text: body, html: brandedEmail(subject, body), headers });
+    return { ok: true };
+  } catch (e) { return { ok: false, error: e.message.slice(0, 300) }; }
+}

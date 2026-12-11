@@ -7,7 +7,8 @@ import { sendNotice } from '../notify.js';
 import { config } from '../config.js';
 import { recordInbound, validTwilioSignature, matchSender } from '../inbox.js';
 import { funnelBySlug, publicFunnel, trackVisit, scoreLead, scoreLabel, enroll, stopEnrollments } from '../funnels.js';
-import { token } from '../crypto.js';
+import { token, checkRef } from '../crypto.js';
+import { referrerByCode, creditReferral, ensureRefCode, referralUrl } from '../growth.js';
 
 const ALLOWED_MIME = /^(application\/pdf|image\/(jpeg|png|heic|heif|webp)|application\/(msword|vnd\.openxmlformats-officedocument\.[\w.]+|vnd\.ms-excel)|text\/csv)$/;
 const companyInfo = () => {
@@ -31,6 +32,7 @@ export default async function publicRoutes(app) {
     return {
       company: companyInfo(),
       borrower: b, lo, realtor,
+      referral: referralUrl(ensureRefCode(l.borrower_id)), referral_reward: getSettings().referral_reward || '',
       loan: {
         number: l.number, program: PROGRAMS[l.program]?.name, purpose: l.purpose, status: l.status,
         stage: stage?.name, stage_en: stage?.en, milestone: stage?.portal ?? 0,
@@ -248,7 +250,7 @@ export default async function publicRoutes(app) {
   });
 
   // ---------- website: clicks on call / WhatsApp / booking / tools ----------
-  const EVENT_TYPES = new Set(['call', 'whatsapp', 'email', 'booking', 'apply', 'calculator', 'program']);
+  const EVENT_TYPES = new Set(['call', 'whatsapp', 'email', 'booking', 'apply', 'calculator', 'program', 'guide', 'alert', 'review', 'chat']);
   app.post('/api/public/web-event', { config: { rateLimit: { max: 40, timeWindow: '1 minute' } }, bodyLimit: 1024 }, async (req) => {
     const page = String(req.body?.page || ''); const type = String(req.body?.type || '');
     if (/^web-[a-z-]{2,30}$/.test(page) && EVENT_TYPES.has(type)) {
@@ -295,6 +297,10 @@ function checkBookingRef(ref) {
 }
 export const bookingProvider = (url) => (/^https:\/\/([\w-]+\.)?calendly\.com\//i.test(url) ? 'calendly' : /^https:\/\/(calendar\.google\.com|calendar\.app\.google)\//i.test(url) ? 'google' : url ? 'link' : '');
 
+// Lead sources owned by the CRM itself (besides the /f/ funnels): the website, guides, rate alerts, referrals, chat.
+const OWN_FUNNEL = /^(apply|alerta-tasa|referido|chat-web|newsletter|(web|guia)-[a-z-]{2,30})$/;
+const OWN_FUNNEL_LABEL = (f) => (/^guia-/.test(f || '') ? `la guía "${f.slice(5)}"` : { 'alerta-tasa': 'la alerta de tasa', referido: 'un link de referido', 'chat-web': 'el chat de la web', newsletter: 'el newsletter' }[f]);
+
 export function createPublicLead(d, ip) {
   if (d.website) return { ok: true }; // honeypot: bots fill hidden field
   const first = String(d.first_name || '').trim().slice(0, 80), last = String(d.last_name || '').trim().slice(0, 80);
@@ -315,7 +321,10 @@ export function createPublicLead(d, ip) {
   const funnel = funnelBySlug(d.funnel) && !funnelBySlug(d.funnel).partner ? funnelBySlug(d.funnel) : null;
   const utm = Object.fromEntries(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].filter((k) => d[k]).map((k) => [k, String(d[k]).slice(0, 80)]));
   const score = scoreLead({ ...d, phone, email });
-  const source = LEAD_SOURCES.includes(d.source) ? d.source : 'Web / Formulario';
+  const referrer = d.ref ? referrerByCode(String(d.ref)) : null;
+  const realtorId = d.rp ? checkRef('rp', d.rp) : null;
+  const realtor = realtorId ? db.prepare('SELECT id, name FROM partners WHERE id = ?').get(realtorId) : null;
+  const source = referrer ? 'Referido de cliente' : realtor ? 'Realtor' : LEAD_SOURCES.includes(d.source) ? d.source : 'Web / Formulario';
   const lo = db.prepare("SELECT id FROM users WHERE active = 1 AND role IN ('lo','admin') ORDER BY role = 'lo' DESC, id LIMIT 1").get();
   const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
   const id = db.transaction(() => {
@@ -325,10 +334,12 @@ export function createPublicLead(d, ip) {
       borrower_id: bid, program, purpose: d.purpose === 'refi' ? 'refi' : 'purchase', occupancy: ['primary', 'investment', 'second'].includes(d.occupancy) ? d.occupancy : 'primary',
       purchase_price: num(d.price), down_payment: num(d.down_payment), amount: num(d.price) && num(d.down_payment) != null ? num(d.price) - num(d.down_payment) : num(d.amount),
       credit_score: num(d.credit_score), monthly_income: num(d.monthly_income), property_state: d.state || null, source, lo_id: lo?.id ?? null,
-      priority: scoreLabel(score) === 'hot' ? 'high' : 'normal',
+      priority: scoreLabel(score) === 'hot' ? 'high' : 'normal', realtor_id: realtor?.id,
     }, null);
-    db.prepare('UPDATE loans SET funnel = ?, lead_score = ?, utm = ? WHERE id = ?').run(funnel?.slug || (d.funnel === 'apply' || /^web-[a-z-]{2,30}$/.test(d.funnel || '') ? d.funnel : null), score, Object.keys(utm).length ? JSON.stringify(utm) : null, loanId);
+    db.prepare('UPDATE loans SET funnel = ?, lead_score = ?, utm = ? WHERE id = ?').run(funnel?.slug || (OWN_FUNNEL.test(d.funnel || '') ? d.funnel : null), score, Object.keys(utm).length ? JSON.stringify(utm) : null, loanId);
     if (scoreLabel(score) === 'hot') db.prepare("UPDATE tasks SET title = ?, priority = 'high' WHERE loan_id = ? AND automated = 1 AND title LIKE 'Contactar al lead%'").run(`🔥 Lead caliente (${score}/100): llamar en menos de 5 minutos`, loanId);
+    if (referrer) creditReferral(loanId, referrer.id);
+    if (realtor) db.prepare('UPDATE borrowers SET referred_by_partner_id = ? WHERE id = ?').run(realtor.id, bid);
     if (funnel?.sequence) { stopEnrollments(loanId, `embudo ${funnel.name}`, (x) => x.key === 'nuevo_lead'); enroll(loanId, funnel.sequence); }
     const answers = [
       d.timeline && `Plazo para comprar: ${d.timeline}`, d.first_time && `Comprador primerizo: ${d.first_time}`,
@@ -337,7 +348,7 @@ export function createPublicLead(d, ip) {
       d.has_realtor && `¿Tiene Realtor?: ${d.has_realtor}`, d.message && `Mensaje: ${String(d.message).slice(0, 1000)}`,
     ].filter(Boolean).join('\n');
     const label = { hot: '🔥 Caliente', warm: 'Tibio', cold: 'Frío' }[scoreLabel(score)];
-    logActivity(loanId, 'portal', `Nuevo lead desde ${funnel ? `el embudo "${funnel.name}"` : /^web-/.test(d.funnel || '') ? `la página web (${d.funnel.slice(4)})` : 'el formulario web'} · Puntaje ${score}/100 (${label})${utm.utm_source ? ` · Origen: ${utm.utm_source}${utm.utm_campaign ? ' / ' + utm.utm_campaign : ''}` : ''}\n${answers}`, { actor: funnel ? 'Embudo' : 'Formulario web' });
+    logActivity(loanId, 'portal', `Nuevo lead desde ${funnel ? `el embudo "${funnel.name}"` : /^web-/.test(d.funnel || '') ? `la página web (${d.funnel.slice(4)})` : OWN_FUNNEL_LABEL(d.funnel) || 'el formulario web'}${realtor ? ` · Flyer / link de ${realtor.name}` : ''} · Puntaje ${score}/100 (${label})${utm.utm_source ? ` · Origen: ${utm.utm_source}${utm.utm_campaign ? ' / ' + utm.utm_campaign : ''}` : ''}\n${answers}`, { actor: funnel ? 'Embudo' : 'Formulario web' });
     return loanId;
   })();
   audit({ ip, actor: 'lead-form' }, 'lead_created', 'loan', id);

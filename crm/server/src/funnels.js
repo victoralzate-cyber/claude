@@ -367,7 +367,7 @@ export function funnelOverview() {
 }
 
 export function trackVisit(slug) {
-  if (!funnelBySlug(slug) && slug !== 'apply' && slug !== 'calculadora' && !/^web-[a-z-]{2,30}$/.test(slug)) return;
+  if (!funnelBySlug(slug) && slug !== 'apply' && slug !== 'calculadora' && !/^(web|guia)-[a-z-]{2,30}$|^(alerta-tasa|referido)$/.test(slug)) return;
   db.prepare("INSERT INTO funnel_stats (funnel, day, visits) VALUES (?, date('now'), 1) ON CONFLICT(funnel, day) DO UPDATE SET visits = visits + 1").run(slug);
 }
 

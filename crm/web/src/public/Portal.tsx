@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { Send, Check, Upload, Phone, Mail, ShieldCheck, Loader2, FileCheck2, Clock, AlertCircle, Home, MessageCircle, PenLine, X } from 'lucide-react';
+import { Send, Check, Upload, Phone, Mail, ShieldCheck, Loader2, FileCheck2, Clock, AlertCircle, Home, MessageCircle, PenLine, X, Gift, Copy } from 'lucide-react';
 import { SignaturePad } from '../components/SignaturePad';
 import { Linkify } from '../components/Conversation';
 import { api } from '../lib/api';
@@ -143,6 +143,7 @@ export default function Portal() {
             {realtor && <div className="mt-4 border-t border-stone-100 pt-3 text-sm"><span className="text-stone-500">Realtor:</span> <span className="font-medium">{realtor.name}</span>{realtor.company && <span className="text-stone-500"> · {realtor.company}</span>}</div>}
           </div>
         </section>
+        {data.referral && <ReferCard token={token!} url={data.referral} reward={data.referral_reward} lang={L} />}
         <footer className="pt-4 text-center text-xs leading-relaxed text-stone-400">
           <p className="font-semibold text-stone-500">{company.name}{company.nmls ? ` · NMLS #${company.nmls}` : ''}</p>
           {company.disclaimer && <p className="mx-auto mt-1 max-w-xl">{company.disclaimer}</p>}
@@ -223,6 +224,46 @@ function PortalChat({ token, t, messages, onSent }: { token: string; t: Record<s
         <button onClick={send} disabled={!text.trim() || busy} className="flex h-12 items-center gap-2 rounded-xl bg-brand-gold px-4 font-bold text-ink-950 disabled:opacity-50">{busy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}<span className="hidden sm:inline">{t.send}</span></button>
       </div>
       {err && <p className="px-4 pb-3 text-sm text-red-600">{err}</p>}
+    </section>
+  );
+}
+
+/** Clients recommend friends: share their personal link, or leave the friend's details for a personal call
+ *  (the friend has not consented yet, so nothing automated is sent to them). */
+function ReferCard({ token, url, reward, lang }: { token: string; url: string; reward?: string; lang: 'es' | 'en' }) {
+  const es = lang === 'es';
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ name: '', phone: '', email: '', note: '' });
+  const [state, setState] = useState<'idle' | 'busy' | 'ok' | string>('idle');
+  const [copied, setCopied] = useState(false);
+  const share = es ? `Te recomiendo a mi Loan Officer, me ayudó muchísimo con mi préstamo. Aquí puedes pedir tu asesoría gratis: ${url}` : `I recommend my Loan Officer, they helped me a lot with my loan. Get your free consultation here: ${url}`;
+  async function send(e: React.FormEvent) {
+    e.preventDefault(); setState('busy');
+    try { await api.post(`/api/portal/${token}/referral`, f); setState('ok'); setF({ name: '', phone: '', email: '', note: '' }); }
+    catch (err: any) { setState(err.message); }
+  }
+  const inp = 'h-11 w-full rounded-lg border border-stone-300 px-3 text-[15px] outline-none focus:border-gold-500';
+  return (
+    <section className="rounded-2xl bg-brand-navy p-5 text-white shadow-sm">
+      <h2 className="flex items-center gap-2 text-lg font-bold"><Gift className="size-5 text-gold-300" />{es ? '¿Conoces a alguien que quiera comprar o refinanciar?' : 'Know someone who wants to buy or refinance?'}</h2>
+      <p className="mt-1 text-sm text-stone-300">{es ? 'Compártele tu link personal. Lo atendemos con el mismo cuidado que a ti.' : 'Share your personal link. We will take care of them like we did with you.'}{reward ? ` ${reward}` : ''}</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <a href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer" className="flex h-10 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-sm font-semibold"><MessageCircle className="size-4" />WhatsApp</a>
+        <a href={`sms:?&body=${encodeURIComponent(share)}`} className="flex h-10 items-center gap-1.5 rounded-lg bg-white/10 px-3 text-sm font-semibold">SMS</a>
+        <button onClick={() => { navigator.clipboard?.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); }} className="flex h-10 items-center gap-1.5 rounded-lg bg-white/10 px-3 text-sm font-semibold"><Copy className="size-4" />{copied ? (es ? '¡Copiado!' : 'Copied!') : (es ? 'Copiar link' : 'Copy link')}</button>
+        <button onClick={() => setOpen(!open)} className="flex h-10 items-center gap-1.5 rounded-lg bg-brand-gold px-3 text-sm font-bold text-ink-950">{es ? 'Que me llamen a mi amigo' : 'Have them call my friend'}</button>
+      </div>
+      {open && (state === 'ok'
+        ? <p className="mt-4 rounded-lg bg-white/10 p-3 text-sm">✅ {es ? '¡Gracias! Lo llamaremos personalmente. Avísale que lo vamos a contactar.' : 'Thank you! We will call them personally. Let them know we will reach out.'}</p>
+        : <form onSubmit={send} className="mt-4 grid gap-3 rounded-xl bg-white p-4 text-ink-950 sm:grid-cols-2">
+          <input className={inp} placeholder={es ? 'Nombre de tu amigo(a)' : "Friend's name"} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+          <input className={inp} type="tel" placeholder={es ? 'Teléfono' : 'Phone'} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+          <input className={inp} type="email" placeholder={es ? 'Correo (opcional)' : 'Email (optional)'} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+          <input className={inp} placeholder={es ? '¿Qué necesita? (opcional)' : 'What do they need? (optional)'} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+          <p className="text-xs text-stone-500 sm:col-span-2">{es ? 'Confirma que tu amigo(a) está de acuerdo en recibir una llamada. Solo lo contactará tu Loan Officer, sin mensajes automáticos.' : 'Please confirm your friend is OK with a call. Only your Loan Officer will contact them, with no automated messages.'}</p>
+          {state !== 'idle' && state !== 'busy' && <p className="text-sm text-red-600 sm:col-span-2">{state}</p>}
+          <button disabled={state === 'busy'} className="h-11 rounded-lg bg-ink-950 font-semibold text-white sm:col-span-2">{state === 'busy' ? '…' : es ? 'Enviar referido' : 'Send referral'}</button>
+        </form>)}
     </section>
   );
 }

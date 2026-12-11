@@ -172,6 +172,41 @@ const MIGRATIONS = [
   `
   CREATE TABLE site_events (page TEXT NOT NULL, type TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (page, type, day));
   `,
+  `
+  ALTER TABLE borrowers ADD COLUMN ref_code TEXT;
+  ALTER TABLE borrowers ADD COLUMN referred_by_borrower_id INTEGER REFERENCES borrowers(id) ON DELETE SET NULL;
+  CREATE UNIQUE INDEX borrowers_ref_code ON borrowers(ref_code);
+  ALTER TABLE partners ADD COLUMN opt_out INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE rate_watch (
+    id INTEGER PRIMARY KEY, loan_id INTEGER REFERENCES loans(id) ON DELETE CASCADE, name TEXT, email TEXT, phone TEXT,
+    current_rate REAL, balance REAL, target_rate REAL, active INTEGER NOT NULL DEFAULT 1, last_alert_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE refi_flags (loan_id INTEGER PRIMARY KEY REFERENCES loans(id) ON DELETE CASCADE, flagged_at TEXT NOT NULL, market_rate REAL, savings REAL);
+  CREATE TABLE reviews (
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL, city TEXT, rating INTEGER NOT NULL DEFAULT 5, body TEXT NOT NULL, lang TEXT NOT NULL DEFAULT 'es',
+    source TEXT NOT NULL DEFAULT 'Google', published INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE campaigns (
+    id INTEGER PRIMARY KEY, subject TEXT NOT NULL, body TEXT NOT NULL, segment TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft',
+    total INTEGER NOT NULL DEFAULT 0, sent INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), sent_at TEXT
+  );
+  CREATE TABLE campaign_recipients (
+    id INTEGER PRIMARY KEY, campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE, kind TEXT NOT NULL, ref_id INTEGER NOT NULL,
+    email TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', error TEXT, sent_at TEXT
+  );
+  CREATE INDEX campaign_rcpt ON campaign_recipients(campaign_id, status);
+  CREATE TABLE chat_sessions (
+    id TEXT PRIMARY KEY, page TEXT, lang TEXT NOT NULL DEFAULT 'es', messages TEXT NOT NULL DEFAULT '[]', contact TEXT, loan_id INTEGER REFERENCES loans(id) ON DELETE SET NULL,
+    ip TEXT, turns INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE celebrations (kind TEXT NOT NULL, ref_id INTEGER NOT NULL, year INTEGER NOT NULL, status TEXT, at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (kind, ref_id, year));
+  `,
+  `
+  ALTER TABLE files ADD COLUMN ai_json TEXT;
+  ALTER TABLE files ADD COLUMN ai_at TEXT;
+  `,
 ];
 
 function migrate() {
@@ -199,6 +234,7 @@ function migrate() {
     disclaimer: 'Esto no es un compromiso de préstamo. Sujeto a aprobación de crédito, verificación y evaluación de la propiedad. Equal Housing Opportunity.',
     stale_days: '14', lock_warning_days: '7', goal_monthly_volume: '', goal_monthly_units: '',
     reminders_enabled: '0', reminder_channels: 'email,sms', reminder_docs_days: '3', reminder_closing_days: '3', reminder_hour: '10', reminder_tz: 'America/New_York', inbox_notify_lo: '1', social_autolead: '1', sequences_enabled: '1', review_url: '', site_tools: '1',
+    market_rate_30y: '', refi_threshold: '0.75', refi_alerts_auto: '0', referral_reward: '', celebrations_enabled: '0', celebration_channels: 'email,sms', site_pixel_id: '', site_ga4_id: '', site_reviews: '1', ai_chat_enabled: '1',
   };
   const ins = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(defaults)) ins.run(k, v);

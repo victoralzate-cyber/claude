@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Phone, Mail, MessageCircle, Pencil, Plus, Trash2, Cake, MapPin } from 'lucide-react';
+import { ArrowLeft, Phone, Mail, MessageCircle, Pencil, Plus, Trash2, Cake, MapPin, Gift, Copy } from 'lucide-react';
 import { api } from '../lib/api';
 import { useMeta, programName, useSession } from '../lib/session';
 import { money, fdate, formatPhone, waLink } from '../lib/format';
-import { Avatar, Badge, Button, Card, CardHeader, Empty, PageLoader, Stat, useConfirm, useToast } from '../components/ui';
+import { Avatar, Badge, Button, Card, CardHeader, Empty, PageLoader, Stat, copyText, useConfirm, useToast } from '../components/ui';
 import { StageBadge } from '../components/bits';
 import { BorrowerModal } from './Contacts';
 import NewLoanModal from '../components/NewLoanModal';
@@ -55,6 +55,7 @@ export default function ContactDetail() {
         <Stat label="Volumen cerrado" value={money(closed.reduce((a, l) => a + (l.amount || 0), 0), true)} />
         <Stat label="Cliente desde" value={<span className="text-lg">{fdate(b.created_at, { month: 'short', year: 'numeric' })}</span>} />
       </div>
+      <ReferralCard id={Number(id)} />
       <Card className="mt-6">
         <CardHeader title="Préstamos" />
         {!loans.length ? <Empty title="Sin préstamos" /> : (
@@ -80,5 +81,23 @@ export default function ContactDetail() {
       {edit && <BorrowerModal open onClose={() => setEdit(false)} initial={b} />}
       <NewLoanModal open={newLoan} onClose={() => setNewLoan(false)} borrowerId={b.id} />
     </div>
+  );
+}
+
+function ReferralCard({ id }: { id: number }) {
+  const { data } = useQuery({ queryKey: ['referral', id], queryFn: () => api.get<{ url: string; referred: { id: number; first_name: string; last_name: string; loan_id?: number; status?: string }[] }>(`/api/borrowers/${id}/referral`) });
+  const toast = useToast();
+  if (!data) return null;
+  const msg = `Gracias por confiar en nosotros 🙏 Si conoces a alguien que quiera comprar, refinanciar o invertir, compártele tu link personal: ${data.url}`;
+  return (
+    <Card className="mt-6 p-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="flex size-10 items-center justify-center rounded-full bg-gold-50 text-gold-700"><Gift className="size-5" /></span>
+        <div className="min-w-0 flex-1"><div className="font-bold">Link de referidos</div><code className="block truncate text-sm text-stone-600">{data.url}</code></div>
+        <Button size="sm" icon={<Copy className="size-3.5" />} onClick={() => copyText(data.url, toast)}>Copiar link</Button>
+        <Button size="sm" icon={<Copy className="size-3.5" />} onClick={() => copyText(msg, toast)}>Copiar mensaje</Button>
+      </div>
+      {data.referred.length > 0 && <div className="mt-3 flex flex-wrap gap-2 text-sm"><span className="text-stone-500">Ha referido a:</span>{data.referred.map((r) => <Link key={r.id} to={r.loan_id ? `/loans/${r.loan_id}` : `/contacts/${r.id}`} className="rounded-full bg-stone-100 px-2.5 py-0.5 font-medium hover:bg-gold-50">{r.first_name} {r.last_name}{r.status === 'closed' ? ' ✅' : ''}</Link>)}</div>}
+    </Card>
   );
 }
