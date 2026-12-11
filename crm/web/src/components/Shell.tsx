@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { MessagesSquare, LayoutDashboard, KanbanSquare, Users, Handshake, CheckSquare, BarChart3, Calculator, Settings, Search, Plus, LogOut, Menu, X, FileText, Building2, Funnel } from 'lucide-react';
+import { MessagesSquare, LayoutDashboard, KanbanSquare, Users, Handshake, CheckSquare, BarChart3, Calculator, Settings, Search, Plus, LogOut, Menu, X, FileText, Building2, Funnel, Globe } from 'lucide-react';
 import { useSession, useMeta, stageName } from '../lib/session';
 import { api, qs } from '../lib/api';
 import { money } from '../lib/format';
@@ -17,6 +17,7 @@ const NAV = [
   { to: '/tasks', label: 'Tareas', icon: CheckSquare, badge: 'tasks' },
   { to: '/contacts', label: 'Clientes', icon: Users },
   { to: '/funnels', label: 'Embudos', icon: Funnel },
+  { to: '/sitio', label: 'Sitio web', icon: Globe },
   { to: '/partners', label: 'Aliados', icon: Handshake },
   { to: '/reports', label: 'Reportes', icon: BarChart3 },
   { to: '/calculators', label: 'Calculadoras', icon: Calculator },
@@ -30,15 +31,18 @@ export default function Shell({ children }: { children: ReactNode }) {
   const [newLoan, setNewLoan] = useState(false);
   const [search, setSearch] = useState(false);
   const loc = useLocation();
-  const { data: tasks } = useQuery({ queryKey: ['tasks', 'mine', 'open'], queryFn: () => api.get('/api/tasks' + qs({ scope: 'mine', status: 'open' })) });
+  const webOnly = user!.role === 'web';
+  const navItems = webOnly ? NAV.filter((n) => ['/sitio', '/settings'].includes(n.to)) : NAV;
+  const { data: tasks } = useQuery({ queryKey: ['tasks', 'mine', 'open'], queryFn: () => api.get('/api/tasks' + qs({ scope: 'mine', status: 'open' })), enabled: !webOnly });
   const today = new Date(); const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  const { data: inbox } = useQuery<{ unread: number }>({ queryKey: ['inbox-count'], queryFn: () => api.get('/api/inbox/count'), refetchInterval: 20_000 });
+  const { data: inbox } = useQuery<{ unread: number }>({ queryKey: ['inbox-count'], queryFn: () => api.get('/api/inbox/count'), refetchInterval: 20_000, enabled: !webOnly });
   const unread = inbox?.unread ?? 0;
   const due = (tasks || []).filter((x: any) => x.due_date && x.due_date <= t).length;
 
   useEffect(() => setMobile(false), [loc.pathname]);
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
+      if (webOnly) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearch(true); }
       if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement).tagName)) { e.preventDefault(); setSearch(true); }
     };
@@ -50,9 +54,9 @@ export default function Shell({ children }: { children: ReactNode }) {
     <div className="relative flex h-full flex-col overflow-hidden bg-brand-navy px-3 py-5 text-stone-300">
       <img src="/brand/mark.png" alt="" aria-hidden className="pointer-events-none absolute -bottom-10 -left-16 w-[300px] opacity-[0.05]" />
       <div className="relative flex justify-center pt-1 pb-1"><Logo size="md" /></div>
-      <Button variant="gold" className="mx-1 mt-6" icon={<Plus className="size-4" />} onClick={() => setNewLoan(true)}>Nuevo préstamo</Button>
+      {!webOnly && <Button variant="gold" className="mx-1 mt-6" icon={<Plus className="size-4" />} onClick={() => setNewLoan(true)}>Nuevo préstamo</Button>}
       <nav className="mt-6 flex flex-1 flex-col gap-0.5">
-        {NAV.map((n) => (
+        {navItems.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end}
             className={({ isActive }) => clsx('group flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-medium transition-colors',
               isActive ? 'bg-white/[0.08] text-white shadow-[inset_3px_0_0_#dfbd45]' : 'text-indigo-100/60 hover:bg-white/[0.05] hover:text-white')}>
@@ -91,12 +95,12 @@ export default function Shell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-stone-200 bg-canvas/85 px-4 backdrop-blur sm:px-6">
           <button className="rounded-lg p-2 text-stone-600 hover:bg-stone-200 lg:hidden" onClick={() => setMobile(true)} aria-label="Menú"><Menu className="size-5" /></button>
           <Mark className="w-8 lg:hidden" />
-          <button onClick={() => setSearch(true)} className="flex h-10 w-full max-w-md items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-400 hover:border-stone-400">
+          {webOnly ? <div className="font-display text-sm font-semibold text-ink-900">Panel del sitio web</div> : <button onClick={() => setSearch(true)} className="flex h-10 w-full max-w-md items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-400 hover:border-stone-400">
             <Search className="size-4" /><span className="flex-1 text-left">Buscar cliente, préstamo, dirección…</span>
             <kbd className="hidden rounded border border-stone-200 bg-stone-50 px-1.5 text-[11px] text-stone-500 sm:block">Ctrl K</kbd>
-          </button>
+          </button>}
           <div className="flex-1" />
-          <Button variant="primary" className="lg:hidden" size="sm" icon={<Plus className="size-4" />} onClick={() => setNewLoan(true)}>Nuevo</Button>
+          {!webOnly && <Button variant="primary" className="lg:hidden" size="sm" icon={<Plus className="size-4" />} onClick={() => setNewLoan(true)}>Nuevo</Button>}
         </header>
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>

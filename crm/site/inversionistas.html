@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tony Valdes Loans</title>
+<meta name="description" content="Tony Valdes Loans: préstamos hipotecarios para comprar, refinanciar e invertir en Estados Unidos.">
+<meta property="og:title" content="Tony Valdes Loans">
+<meta property="og:description" content="Tony Valdes Loans: préstamos hipotecarios para comprar, refinanciar e invertir en Estados Unidos.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="/brand/logo.png">
+<meta name="theme-color" content="#03002E">
+<link rel="icon" type="image/png" href="/brand/favicon-64.png">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<style>html,body{margin:0;padding:0}</style>
+</head>
+<body data-page="web-inversionistas">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* ============ TOKENS (Brandbook Tony Valdes Loans) ============ */#tvl{
+  --blue:#03002E;          /* Cetacean Blue */
+  --blue-2:#0A0745;
+  --blue-3:#14105C;
+  --gold:#B07908;          /* Philippine Gold */
+  --jasmine:#F4E478;       /* Jasmine */
+  --gold-grad:linear-gradient(90deg,#B07908 0%,#D9B23F 50%,#F4E478 100%);
+  --cobalt:#083FB0;        /* Secundario: Cobalt Blue */
+  --cornflower:#7888F4;    /* Secundario: Cornflower Blue */
+  --white:#FFFFFF;
+  --paper:#F7F6F1;
+  --ink:#03002E;
+  --ink-soft:#3D3B5C;
+  --line:rgba(176,121,8,.35);
+  --font:"Montserrat",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --radius:14px;
+  --max:1200px;
+  --shadow:0 18px 50px rgba(3,0,46,.18);
+}
+#tvl *,#tvl *::before,#tvl *::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+#tvl{margin:0;overflow-x:clip;font-family:var(--font);color:var(--ink);background:var(--white);line-height:1.6;-webkit-font-smoothing:antialiased}
+#tvl img{max-width:100%;display:block}
+#tvl a{color:inherit}
+#tvl h1,#tvl h2,#tvl h3,#tvl h4{line-height:1.15;margin:0 0 .5em;font-weight:800}
+#tvl p{margin:0 0 1em}
+#tvl .container{width:100%;max-width:var(--max);margin:0 auto;padding:0 20px}
+#tvl .skip{position:absolute;left:-999px;top:0;background:var(--jasmine);color:var(--blue);padding:10px 16px;z-index:999;font-weight:700}
+#tvl .skip:focus{left:10px;top:10px}
+#tvl :focus-visible{outline:3px solid var(--jasmine);outline-offset:3px;border-radius:4px}
+#tvl .section-light :focus-visible{outline-color:var(--cobalt)}
+/* Gold text */#tvl .gold-text{background:var(--gold-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* Eyebrow */#tvl .eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:.78rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--jasmine);margin-bottom:14px}
+#tvl .eyebrow::before{content:"";width:34px;height:2px;background:var(--gold-grad)}
+#tvl .section-light .eyebrow,#tvl .section-paper .eyebrow,#tvl .form-card .eyebrow{color:#8A5E05}
+/* Buttons */#tvl .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:15px 28px;border-radius:999px;font-weight:800;font-size:.95rem;text-decoration:none;border:2px solid transparent;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease,background .2s ease;position:relative;overflow:hidden;font-family:inherit}
+#tvl .btn-gold{background:var(--gold-grad);color:var(--blue);box-shadow:0 10px 30px rgba(176,121,8,.35)}
+#tvl .btn-gold:hover{transform:translateY(-2px);box-shadow:0 16px 40px rgba(176,121,8,.5)}
+#tvl .btn-gold::after{content:"";position:absolute;top:0;left:-120%;width:60%;height:100%;background:linear-gradient(120deg,transparent,rgba(255,255,255,.55),transparent);transition:left .6s ease}
+#tvl .btn-gold:hover::after{left:140%}
+#tvl .btn-outline{border-color:var(--jasmine);color:var(--jasmine);background:transparent}
+#tvl .btn-outline:hover{background:rgba(244,228,120,.1);transform:translateY(-2px)}
+#tvl .btn-blue{background:var(--blue);color:var(--white)}
+#tvl .btn-blue:hover{background:var(--blue-3);transform:translateY(-2px)}
+#tvl .btn svg{width:20px;height:20px;flex:none}
+/* ============ HEADER ============ */#tvl .topbar{background:#020022;color:#CFCDE6;font-size:.8rem}
+#tvl .topbar .container{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:8px;padding-bottom:8px;flex-wrap:wrap}
+#tvl .topbar a{text-decoration:none;color:#E9E7F7}
+#tvl .topbar a:hover{color:var(--jasmine)}
+#tvl .topbar-contact{display:flex;gap:18px;flex-wrap:wrap}
+#tvl header.site{position:sticky;top:0;z-index:50;background:rgba(3,0,46,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(244,228,120,.15);transition:padding .25s ease}
+#tvl header.site .container{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-top:12px;padding-bottom:12px}
+#tvl .brand img{height:58px;width:auto;transition:height .25s ease}
+#tvl header.site.shrink .brand img{height:44px}
+#tvl nav.main ul{list-style:none;display:flex;gap:26px;margin:0;padding:0}
+#tvl nav.main a{color:#E9E7F7;text-decoration:none;font-weight:600;font-size:.9rem;position:relative;padding:6px 0}
+#tvl nav.main a::after{content:"";position:absolute;left:0;bottom:0;width:0;height:2px;background:var(--gold-grad);transition:width .25s ease}
+#tvl nav.main a:hover::after{width:100%}
+#tvl .header-cta{display:flex;align-items:center;gap:12px}
+#tvl .header-cta .btn{padding:11px 20px;font-size:.85rem}
+#tvl .menu-toggle{display:none;background:none;border:1px solid rgba(244,228,120,.4);color:var(--jasmine);border-radius:10px;padding:8px 10px;cursor:pointer}
+#tvl .menu-toggle svg{width:24px;height:24px;display:block}
+/* ============ HERO ============ */#tvl .hero{position:relative;background:radial-gradient(1200px 600px at 75% 30%,#1A1570 0%,var(--blue) 60%);color:var(--white);overflow:hidden}
+#tvl .hero .watermark{position:absolute;right:-6%;top:6%;width:62%;max-width:820px;height:auto;aspect-ratio:100/80;opacity:.07;pointer-events:none}
+#tvl .wm{display:block;height:auto;aspect-ratio:100/80;pointer-events:none}
+#tvl .hero .container{display:grid;grid-template-columns:1.1fr .9fr;align-items:end;gap:30px;min-height:640px;padding-top:60px}
+#tvl .hero-copy{padding-bottom:80px;position:relative;z-index:2}
+#tvl .hero h1{font-size:clamp(2.3rem,5.2vw,4.1rem);font-weight:900;letter-spacing:-.01em;margin-bottom:22px}
+#tvl .hero h1 .line2{display:block}
+#tvl .hero-sub{font-size:1.12rem;color:#D9D7EE;max-width:560px;margin-bottom:30px}
+#tvl .hero-ctas{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:40px}
+#tvl .hero-stats{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:40px;border-top:1px solid rgba(244,228,120,.2);padding-top:24px}
+#tvl .hero-stats strong{display:block;font-size:1.9rem;font-weight:900}
+#tvl .hero-stats span{font-size:.82rem;color:#B9B6D6;text-transform:uppercase;letter-spacing:.08em}
+#tvl .hero-photo{position:relative;align-self:end;display:flex;justify-content:center;z-index:1}
+#tvl .hero-photo .ring{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);width:88%;aspect-ratio:1;border-radius:50%;border:2px solid var(--line);background:radial-gradient(circle,rgba(176,121,8,.25) 0%,rgba(3,0,46,0) 65%)}
+#tvl .hero-photo .ring::after{content:"";position:absolute;inset:18px;border-radius:50%;border:1px solid rgba(244,228,120,.18)}
+#tvl .hero-photo img{position:relative;max-height:600px;width:auto;filter:drop-shadow(0 30px 40px rgba(0,0,0,.45))}
+#tvl .seal{position:absolute;z-index:3;width:132px;height:132px;border-radius:50%;background:var(--blue);border:3px solid transparent;background-image:linear-gradient(var(--blue),var(--blue)),var(--gold-grad);background-origin:border-box;background-clip:padding-box,border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.4)}
+#tvl .seal strong{font-size:1.9rem;font-weight:900;line-height:1}
+#tvl .seal span{font-size:.62rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#E9E7F7;margin-top:4px;padding:0 10px}
+#tvl .hero .seal{left:2%;bottom:150px;animation:float 6s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+/* Gold divider band (like the business card) */#tvl .gold-band{height:6px;background:var(--gold-grad)}
+/* ============ SECTIONS ============ */#tvl section{padding:96px 0}
+#tvl .section-light{background:var(--white)}
+#tvl .section-paper{background:var(--paper)}
+#tvl .section-dark{background:var(--blue);color:var(--white);position:relative;overflow:hidden}
+#tvl .section-head{max-width:760px;margin-bottom:54px}
+#tvl .section-head.center{text-align:center;margin-left:auto;margin-right:auto}
+#tvl .section-head.center .eyebrow{justify-content:center}
+#tvl .section-head h2{font-size:clamp(1.8rem,3.6vw,2.7rem)}
+#tvl .section-head p{font-size:1.06rem;color:var(--ink-soft)}
+#tvl .section-dark .section-head p{color:#CFCDE6}
+/* Paths selector */#tvl .paths{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+#tvl .path-card{position:relative;background:var(--white);border-radius:var(--radius);padding:34px 28px 30px;box-shadow:var(--shadow);border-top:5px solid transparent;border-image:var(--gold-grad) 1;text-decoration:none;display:flex;flex-direction:column;transition:transform .25s ease,box-shadow .25s ease}
+#tvl .path-card:hover{transform:translateY(-6px);box-shadow:0 26px 60px rgba(3,0,46,.25)}
+#tvl .path-icon{width:58px;height:58px;border-radius:50%;background:var(--blue);display:grid;place-items:center;margin-bottom:20px}
+#tvl .path-icon svg{width:28px;height:28px;stroke:var(--jasmine)}
+#tvl .path-card h3{font-size:1.3rem}
+#tvl .path-card p{color:var(--ink-soft);font-size:.96rem;flex:1}
+#tvl .path-card ul{list-style:none;padding:0;margin:0 0 22px}
+#tvl .path-card li{padding-left:26px;position:relative;font-size:.92rem;margin-bottom:8px;color:var(--ink)}
+#tvl .path-card li::before{content:"";position:absolute;left:0;top:7px;width:14px;height:8px;border-left:2.5px solid var(--gold);border-bottom:2.5px solid var(--gold);transform:rotate(-45deg)}
+#tvl .path-link{font-weight:800;color:var(--blue);display:inline-flex;align-items:center;gap:8px}
+#tvl .path-link::after{content:"→";transition:transform .2s ease}
+#tvl .path-card:hover .path-link::after{transform:translateX(5px)}
+/* Rent hook */#tvl .hook{background:var(--blue);color:var(--white);position:relative;overflow:hidden;padding:84px 0}
+#tvl .hook .container{display:grid;grid-template-columns:1.2fr .8fr;gap:50px;align-items:center}
+#tvl .hook blockquote{margin:0;font-size:clamp(1.6rem,3.4vw,2.5rem);font-weight:900;line-height:1.2}
+#tvl .hook-list{list-style:none;padding:0;margin:0}
+#tvl .hook-list li{display:flex;gap:16px;margin-bottom:22px;align-items:flex-start}
+#tvl .hook-list .num{flex:none;width:40px;height:40px;border-radius:50%;border:2px solid var(--gold);display:grid;place-items:center;font-weight:900;color:var(--jasmine)}
+#tvl .hook-list strong{display:block;color:var(--jasmine)}
+#tvl .hook-list span{color:#CFCDE6;font-size:.95rem}
+/* About */#tvl .about .container{display:grid;grid-template-columns:.85fr 1.15fr;gap:60px;align-items:center}
+#tvl .about-photo{position:relative;display:flex;justify-content:center}
+#tvl .about-photo::before{content:"";position:absolute;inset:40px 10% 0;background:linear-gradient(180deg,#F4F1E4 0%,#E9E2C6 100%);border-radius:200px 200px 20px 20px}
+#tvl .about-photo::after{content:"";position:absolute;inset:24px calc(10% - 16px) -16px;border:2px solid var(--gold);border-radius:216px 216px 28px 28px;pointer-events:none}
+#tvl .about-photo img{position:relative;max-height:560px;width:auto;z-index:1}
+#tvl .about-photo .seal{right:0;bottom:30px;z-index:2;color:var(--white)}
+#tvl .about h2{font-size:clamp(1.8rem,3.4vw,2.6rem)}
+#tvl .creds{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin:28px 0 30px}
+#tvl .cred{background:var(--paper);border-left:4px solid var(--gold);border-radius:10px;padding:16px 18px}
+#tvl .cred strong{display:block;font-size:.98rem}
+#tvl .cred span{font-size:.86rem;color:var(--ink-soft)}
+#tvl .signature{font-weight:900;font-size:1.05rem;color:var(--blue)}
+#tvl .signature small{display:block;font-weight:600;color:var(--ink-soft);font-size:.82rem;letter-spacing:.06em;text-transform:uppercase}
+/* Cases */#tvl .cases{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+#tvl .case{background:var(--blue-2);border:1px solid rgba(244,228,120,.18);border-radius:var(--radius);padding:30px 26px;position:relative;overflow:hidden;transition:transform .25s ease,border-color .25s ease}
+#tvl .case:hover{transform:translateY(-5px);border-color:rgba(244,228,120,.5)}
+#tvl .case::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;background:var(--gold-grad)}
+#tvl .case-tag{display:inline-block;font-size:.7rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--blue);background:var(--jasmine);padding:5px 10px;border-radius:999px;margin-bottom:16px}
+#tvl .case h3{font-size:1.2rem;color:var(--white)}
+#tvl .case p{color:#CFCDE6;font-size:.93rem}
+#tvl .case-metric{display:flex;align-items:baseline;gap:10px;margin-top:18px;padding-top:18px;border-top:1px dashed rgba(244,228,120,.25)}
+#tvl .case-metric strong{font-size:1.9rem;font-weight:900}
+#tvl .case-metric span{font-size:.8rem;color:#B9B6D6;text-transform:uppercase;letter-spacing:.06em}
+#tvl .case-feature{grid-column:span 3;display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;align-items:center;background:linear-gradient(135deg,#120E5A,var(--blue-2))}
+#tvl .case-feature .before-after{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#tvl .ba-step{background:rgba(255,255,255,.06);border-radius:12px;padding:14px 18px;text-align:center;flex:1;min-width:120px}
+#tvl .ba-step span{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;color:#B9B6D6}
+#tvl .ba-step strong{font-size:1.5rem;font-weight:900}
+#tvl .ba-arrow{color:var(--jasmine);font-size:1.6rem;font-weight:900}
+#tvl .disclaimer-small{font-size:.78rem;color:#9C99BE;margin-top:28px;text-align:center}
+/* Programs */#tvl .programs{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+#tvl .program-col{background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+#tvl .program-col header{background:var(--blue);color:var(--white);padding:26px 30px;position:relative}
+#tvl .program-col header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--gold-grad)}
+#tvl .program-col header h3{margin:0;font-size:1.25rem}
+#tvl .program-col header p{margin:6px 0 0;color:#CFCDE6;font-size:.9rem}
+#tvl .program-list{list-style:none;margin:0;padding:12px 30px 26px}
+#tvl .program-list li{padding:16px 0;border-bottom:1px solid #ECEAF3}
+#tvl .program-list li:last-child{border-bottom:0}
+#tvl .program-list strong{display:block;font-size:1rem}
+#tvl .program-list span{font-size:.9rem;color:var(--ink-soft)}
+/* Strategies */#tvl .strategies{display:grid;grid-template-columns:repeat(5,1fr);gap:18px}
+#tvl .strategy{background:var(--white);border-radius:var(--radius);padding:26px 20px;border:1px solid #E7E4D8;text-align:left;transition:transform .25s ease,box-shadow .25s ease}
+#tvl .strategy:hover{transform:translateY(-5px);box-shadow:var(--shadow)}
+#tvl .strategy .n{font-size:2.4rem;font-weight:900;line-height:1;margin-bottom:12px}
+#tvl .strategy h3{font-size:1.02rem}
+#tvl .strategy p{font-size:.86rem;color:var(--ink-soft);margin:0}
+#tvl .center-cta{text-align:center;margin-top:44px}
+/* Realtors */#tvl .realtors .container{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+#tvl .compare{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+#tvl .compare-card{border-radius:var(--radius);padding:28px 22px;text-align:center}
+#tvl .compare-card.a{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15)}
+#tvl .compare-card.b{background:var(--gold-grad);color:var(--blue);box-shadow:0 20px 50px rgba(176,121,8,.35)}
+#tvl .compare-card span{display:block;font-size:.78rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;margin-bottom:10px}
+#tvl .compare-card strong{display:block;font-size:2.6rem;font-weight:900;line-height:1}
+#tvl .compare-card small{display:block;margin-top:8px;font-weight:600}
+#tvl .realtor-quote{margin:28px 0 0;padding:22px 24px;border-left:4px solid var(--jasmine);background:rgba(255,255,255,.05);border-radius:0 12px 12px 0;font-style:italic;color:#E9E7F7}
+#tvl .realtor-points{list-style:none;padding:0;margin:0 0 28px}
+#tvl .realtor-points li{display:flex;gap:12px;margin-bottom:14px;color:#E1DFF2}
+#tvl .realtor-points li::before{content:"✦";color:var(--jasmine);flex:none}
+/* Process */#tvl .process{display:grid;grid-template-columns:repeat(6,1fr);gap:0;position:relative;counter-reset:step}
+#tvl .process::before{content:"";position:absolute;top:31px;left:8%;right:8%;height:2px;background:var(--gold-grad);opacity:.6}
+#tvl .step{text-align:center;padding:0 10px;position:relative}
+#tvl .step .dot{width:62px;height:62px;border-radius:50%;background:var(--blue);color:var(--jasmine);display:grid;place-items:center;margin:0 auto 16px;font-weight:900;font-size:1.3rem;border:3px solid var(--white);box-shadow:0 0 0 2px var(--gold);position:relative;z-index:1}
+#tvl .step h3{font-size:.98rem;margin-bottom:6px}
+#tvl .step p{font-size:.84rem;color:var(--ink-soft);margin:0}
+/* Credit tips */#tvl .tips{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:64px}
+#tvl .tip-box{border-radius:var(--radius);padding:30px;background:var(--paper)}
+#tvl .tip-box h3{font-size:1.15rem;display:flex;align-items:center;gap:10px}
+#tvl .tip-box ul{margin:0;padding-left:20px}
+#tvl .tip-box li{margin-bottom:8px;font-size:.94rem;color:var(--ink-soft)}
+#tvl .tip-box.do{border-top:4px solid var(--gold)}
+#tvl .tip-box.dont{border-top:4px solid var(--blue)}
+/* FAQ */#tvl .faq{max-width:860px;margin:0 auto}
+#tvl .faq details{background:var(--white);border-radius:12px;margin-bottom:12px;box-shadow:0 6px 20px rgba(3,0,46,.07);border:1px solid #ECEAF3}
+#tvl .faq summary{cursor:pointer;list-style:none;padding:20px 56px 20px 24px;font-weight:700;position:relative}
+#tvl .faq summary::-webkit-details-marker{display:none}
+#tvl .faq summary::after{content:"+";position:absolute;right:22px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;background:var(--blue);color:var(--jasmine);display:grid;place-items:center;font-weight:800;transition:transform .25s ease}
+#tvl .faq details[open] summary::after{content:"–"}
+#tvl .faq details p{padding:0 24px 20px;margin:0;color:var(--ink-soft)}
+/* Contact / Form */#tvl .contact .container{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:stretch}
+#tvl .contact-photo{position:relative;display:flex;justify-content:center;align-items:flex-end;align-self:stretch;min-height:560px}
+#tvl .contact-photo img{position:relative;z-index:2;height:90%;max-height:none;width:auto;max-width:100%;object-fit:contain;object-position:bottom;filter:drop-shadow(0 30px 40px rgba(0,0,0,.45))}
+#tvl .contact-photo .contact-house{position:absolute;z-index:1;left:-6%;top:0;width:58%;max-width:none;color:#D9B23F;opacity:.13}
+#tvl .contact-photo .glow{position:absolute;z-index:0;left:50%;bottom:10%;width:90%;aspect-ratio:1;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle,rgba(176,121,8,.28),transparent 65%)}
+#tvl .form-card{min-width:0;background:var(--white);color:var(--ink);border-radius:20px;padding:40px 36px;box-shadow:0 30px 70px rgba(0,0,0,.35);position:relative;margin-bottom:96px;border-top:6px solid transparent;border-image:var(--gold-grad) 1}
+#tvl .form-card h2{font-size:1.75rem}
+#tvl .form-card > p{color:var(--ink-soft)}
+#tvl .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#tvl .field{display:flex;flex-direction:column;gap:6px;min-width:0}
+#tvl .field.full{grid-column:1/-1}
+#tvl .field label{font-size:.84rem;font-weight:700}
+#tvl .field input,#tvl .field select{width:100%;min-width:0;font-family:inherit;font-size:1rem;padding:13px 14px;border-radius:10px;border:1.5px solid #D8D5E6;background:#FBFAFE;color:var(--ink);transition:border-color .2s ease,box-shadow .2s ease}
+#tvl .field input:focus,#tvl .field select:focus{outline:none;border-color:var(--cobalt);box-shadow:0 0 0 3px rgba(8,63,176,.15)}
+#tvl .field.invalid input,#tvl .field.invalid select{border-color:#C0262D}
+#tvl .err{font-size:.78rem;color:#C0262D;min-height:1em}
+#tvl .consent{display:flex;gap:10px;align-items:flex-start;font-size:.78rem;color:var(--ink-soft);margin:18px 0 6px;line-height:1.5}
+#tvl .consent input{margin-top:3px;width:18px;height:18px;flex:none;accent-color:var(--blue)}
+#tvl .form-card .btn{width:100%;margin-top:14px}
+#tvl .form-success{display:none;text-align:center;padding:30px 10px}
+#tvl .form-success.show{display:block}
+#tvl .form-success .check{width:70px;height:70px;border-radius:50%;background:var(--gold-grad);display:grid;place-items:center;margin:0 auto 18px;font-size:2rem;color:var(--blue);font-weight:900}
+#tvl .contact-direct{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px;justify-content:center}
+#tvl .contact-direct a{font-size:.85rem;font-weight:700;color:var(--blue);text-decoration:none;display:inline-flex;gap:6px;align-items:center}
+#tvl .contact-direct a:hover{color:var(--gold)}
+/* ============ FOOTER ============ */#tvl footer.site{background:#020022;color:#BDBAD8;padding:70px 0 30px;font-size:.88rem}
+#tvl .footer-grid{display:grid;grid-template-columns:1.3fr 1fr 1fr 1.1fr;gap:40px;margin-bottom:46px}
+#tvl footer.site h4{color:var(--white);font-size:.85rem;letter-spacing:.14em;text-transform:uppercase;margin-bottom:18px}
+#tvl footer.site ul{list-style:none;padding:0;margin:0}
+#tvl footer.site li{margin-bottom:10px}
+#tvl footer.site a{text-decoration:none;color:#D9D7EE}
+#tvl footer.site a:hover{color:var(--jasmine)}
+#tvl .footer-logo{height:80px;width:auto;margin-bottom:18px}
+#tvl .socials{display:flex;gap:10px;margin-top:16px}
+#tvl .socials a{width:40px;height:40px;border-radius:50%;border:1px solid rgba(244,228,120,.35);display:grid;place-items:center}
+#tvl .socials a:hover{background:rgba(244,228,120,.1)}
+#tvl .socials svg{width:18px;height:18px;fill:var(--jasmine)}
+#tvl .legal{border-top:1px solid rgba(255,255,255,.1);padding-top:26px;display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:start}
+#tvl .ehl{display:flex;flex-direction:column;align-items:center;gap:4px;color:#D9D7EE;font-size:.62rem;font-weight:700;letter-spacing:.06em;text-align:center;line-height:1.2}
+#tvl .ehl svg{width:48px;height:48px}
+#tvl .legal p{font-size:.76rem;color:#8F8CB2;margin-bottom:8px;line-height:1.55}
+#tvl .legal strong{color:#D9D7EE}
+#tvl .copy{text-align:center;font-size:.76rem;color:#77749A;margin-top:24px}
+/* Floating WhatsApp */#tvl .wa-float{position:fixed;right:20px;bottom:20px;z-index:60;width:60px;height:60px;border-radius:50%;background:#25D366;display:grid;place-items:center;box-shadow:0 10px 30px rgba(0,0,0,.3);transition:transform .2s ease}
+#tvl .wa-float:hover{transform:scale(1.08)}
+#tvl .wa-float svg{width:32px;height:32px;fill:#fff}
+#tvl .wa-float::before{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #25D366;animation:pulse 2.2s ease-out infinite}
+@keyframes pulse{0%{transform:scale(1);opacity:.8}100%{transform:scale(1.6);opacity:0}}
+/* Language switcher */#tvl .lang-switch{display:inline-flex;border:1px solid rgba(244,228,120,.45);border-radius:999px;padding:3px;gap:2px;background:rgba(255,255,255,.04)}
+#tvl .lang-switch button{font-family:inherit;font-size:.74rem;font-weight:800;letter-spacing:.06em;color:#E9E7F7;background:transparent;border:0;border-radius:999px;padding:6px 10px;cursor:pointer;line-height:1;transition:background .2s ease,color .2s ease}
+#tvl .lang-switch button:hover{color:var(--jasmine)}
+#tvl .lang-switch button[aria-pressed="true"]{background:var(--gold-grad);color:var(--blue)}
+/* Reveal */#tvl .reveal{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .7s ease}
+#tvl .reveal.in{opacity:1;transform:none}
+/* ============ RESPONSIVE ============ */@media (max-width:1080px){#tvl nav.main ul{gap:18px}
+#tvl .strategies{grid-template-columns:repeat(3,1fr)}
+#tvl .process{grid-template-columns:repeat(3,1fr);row-gap:36px}
+#tvl .process::before{display:none}
+#tvl .footer-grid{grid-template-columns:1fr 1fr}
+
+}
+@media (max-width:920px){#tvl nav.main{position:fixed;inset:0 0 0 auto;width:min(320px,85vw);background:var(--blue);padding:90px 28px 28px;display:none;z-index:70;box-shadow:-20px 0 50px rgba(0,0,0,.4)}
+#tvl nav.main.open{display:block;animation:slideIn .3s ease}
+@keyframes slideIn{from{transform:translateX(100%)}to{transform:none}}
+#tvl nav.main ul{flex-direction:column;gap:6px}
+#tvl nav.main a{display:block;padding:12px 0;font-size:1.05rem;border-bottom:1px solid rgba(255,255,255,.08)}
+#tvl .menu-toggle{display:block;position:relative;z-index:80}
+#tvl .header-cta .btn{display:none}
+#tvl .hero .container,#tvl .about .container,#tvl .hook .container,#tvl .realtors .container,#tvl .contact .container{grid-template-columns:1fr}
+#tvl .hero .container{min-height:auto;padding-top:40px}
+#tvl .hero-copy{padding-bottom:10px}
+#tvl .hero-photo img{max-height:440px}
+#tvl .hero .seal{left:0;bottom:60px;width:110px;height:110px}
+#tvl .paths,#tvl .cases,#tvl .programs,#tvl .tips{grid-template-columns:1fr}
+#tvl .case-feature{grid-column:auto;grid-template-columns:1fr}
+#tvl .about-photo{order:-1}
+#tvl .about-photo img{max-height:440px}
+#tvl .contact-photo{display:none}
+#tvl .form-card{margin-bottom:0}
+#tvl section{padding:72px 0}
+
+}
+@media (max-width:600px){#tvl .container{padding:0 16px}
+#tvl .topbar .container{justify-content:center}
+#tvl .topbar-hours{display:none}
+#tvl .brand img{height:46px}
+#tvl .hero-stats{gap:18px}
+#tvl .hero-stats strong{font-size:1.5rem}
+#tvl .creds,#tvl .form-grid,#tvl .compare{grid-template-columns:1fr}
+#tvl .strategies{grid-template-columns:1fr 1fr}
+#tvl .process{grid-template-columns:1fr 1fr}
+#tvl .footer-grid{grid-template-columns:1fr}
+#tvl .legal{grid-template-columns:1fr}
+#tvl .form-card{padding:30px 20px}
+#tvl .btn{padding:14px 22px}
+#tvl .hero-ctas .btn{width:100%}
+
+}
+@media (prefers-reduced-motion:reduce){#tvl{scroll-behavior:auto}
+#tvl *,#tvl *::before,#tvl *::after{animation:none!important;transition:none!important}
+#tvl .reveal{opacity:1;transform:none}
+
+}
+/* ================= INVERSIONISTAS · ESTILO EJECUTIVO ================= */
+/* Marco dorado doble (inspirado en las tarjetas de presentación) */#tvl .frame{position:relative;background:var(--blue-2);border:1px solid rgba(244,228,120,.55);border-radius:4px;color:var(--white)}
+#tvl .frame::after{content:"";position:absolute;inset:7px;border:1px solid rgba(244,228,120,.22);border-radius:2px;pointer-events:none}
+#tvl .frame-light{position:relative;background:var(--white);border:1px solid rgba(176,121,8,.55);border-radius:4px}
+#tvl .frame-light::after{content:"";position:absolute;inset:7px;border:1px solid rgba(176,121,8,.2);border-radius:2px;pointer-events:none}
+#tvl .eyebrow.num{gap:12px}
+#tvl .rule{width:64px;height:3px;background:var(--gold-grad);margin:0 0 22px}
+#tvl .center .rule{margin-left:auto;margin-right:auto}
+/* HERO con franjas diagonales del membrete */#tvl .x-hero{position:relative;background:var(--blue);color:var(--white);overflow:hidden}
+#tvl .x-hero::before{content:"";position:absolute;right:-12%;top:-30%;width:62%;height:160%;background:#0A0745;transform:skewX(-18deg);transform-origin:top}
+#tvl .x-hero .band{position:absolute;pointer-events:none;transform:skewX(-18deg)}
+#tvl .x-hero .band.b1{right:46%;top:-10%;width:14px;height:130%;background:var(--gold-grad);opacity:.9}
+#tvl .x-hero .band.b2{right:42%;top:-10%;width:4px;height:130%;background:var(--gold-grad);opacity:.6}
+#tvl .x-hero .band.b3{right:-6%;bottom:0;width:38%;height:10px;transform:none;background:var(--gold-grad)}
+#tvl .x-hero .container{position:relative;z-index:2;display:grid;grid-template-columns:1.1fr .9fr;gap:30px;align-items:end;min-height:680px;padding-top:60px}
+#tvl .x-copy{padding-bottom:70px}
+#tvl .x-copy h1{font-size:clamp(2.3rem,4.9vw,4rem);font-weight:900;line-height:1.08;margin-bottom:22px}
+#tvl .x-copy .sub{font-size:1.08rem;color:#D9D7EE;max-width:560px;margin-bottom:30px}
+#tvl .x-photo{position:relative;display:flex;justify-content:center;align-self:end}
+#tvl .x-photo img{position:relative;z-index:2;max-height:660px;width:auto;filter:drop-shadow(0 30px 45px rgba(0,0,0,.5))}
+#tvl .x-photo .house{position:absolute;z-index:1;left:-14%;top:4%;width:70%;height:auto;aspect-ratio:100/80;color:#D9B23F;opacity:.12}
+#tvl .x-photo .tag-nmls{position:absolute;z-index:3;right:-4%;top:34%;padding:16px 20px;min-width:170px}
+#tvl .x-photo .tag-nmls strong{display:block;font-size:1.5rem;font-weight:900;line-height:1.1}
+#tvl .x-photo .tag-nmls span{font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:#CFCDE6}
+/* Panel de métricas tipo tablero */#tvl .ticker{display:grid;grid-template-columns:repeat(4,1fr);margin-top:6px}
+#tvl .ticker > div{padding:16px 18px;border-right:1px solid rgba(244,228,120,.18)}
+#tvl .ticker > div:last-child{border-right:0}
+#tvl .ticker strong{display:block;font-size:1.55rem;font-weight:900;line-height:1.1}
+#tvl .ticker span{font-size:.7rem;color:#B9B6D6;text-transform:uppercase;letter-spacing:.07em}
+/* POR QUÉ: tarjetas enmarcadas sobre fondo claro */#tvl .x-why{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+#tvl .x-why .frame{padding:34px 26px 30px}
+#tvl .x-why .n{font-size:.78rem;font-weight:800;letter-spacing:.16em;color:var(--jasmine);margin-bottom:14px;display:block}
+#tvl .x-why h3{font-size:1.12rem;color:var(--white)}
+#tvl .x-why p{font-size:.9rem;color:#CFCDE6;margin:0}
+/* ESTRATEGIAS EN PESTAÑAS */#tvl .s-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border-bottom:2px solid #E7E4D8;margin-bottom:34px}
+#tvl .s-tabs button{font-family:inherit;background:none;border:0;border-bottom:4px solid transparent;margin-bottom:-2px;padding:16px 10px 18px;cursor:pointer;text-align:left;color:var(--ink-soft);transition:color .2s ease,border-color .2s ease}
+#tvl .s-tabs button .k{display:block;font-size:1.6rem;font-weight:900;line-height:1;color:#C9C4B0;margin-bottom:6px;transition:color .2s ease}
+#tvl .s-tabs button .t{font-size:.92rem;font-weight:800}
+#tvl .s-tabs button:hover{color:var(--ink)}
+#tvl .s-tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--gold)}
+#tvl .s-tabs button[aria-selected="true"] .k{background:var(--gold-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+#tvl .s-panel{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:start}
+#tvl .s-panel[hidden]{display:none}
+#tvl .s-panel .tag{display:inline-block;font-size:.7rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--blue);background:var(--jasmine);padding:5px 12px;border-radius:999px;margin-bottom:14px}
+#tvl .s-panel h3{font-size:clamp(1.6rem,3vw,2.2rem);margin-bottom:12px}
+#tvl .s-panel .lead{font-size:1.04rem;color:var(--ink-soft)}
+#tvl .s-panel .box{padding:28px 28px 24px}
+#tvl .s-panel h4{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:#8A5E05;margin:0 0 12px}
+#tvl .s-panel ul{margin:0 0 18px;padding-left:0;list-style:none}
+#tvl .s-panel li{position:relative;padding-left:26px;font-size:.94rem;color:var(--ink-soft);margin-bottom:10px}
+#tvl .s-panel li::before{content:"";position:absolute;left:0;top:7px;width:14px;height:8px;border-left:2.5px solid var(--gold);border-bottom:2.5px solid var(--gold);transform:rotate(-45deg)}
+#tvl .s-panel .fin{background:var(--paper);border-left:4px solid var(--gold);padding:14px 16px;font-size:.92rem;color:var(--ink)}
+/* CALCULADORA con Tony señalando */#tvl .x-calc{display:grid;grid-template-columns:.42fr 1fr;gap:10px;align-items:end}
+#tvl .x-calc .calc-photo{position:relative;align-self:end;display:flex;justify-content:center}
+#tvl .x-calc .calc-photo img{position:relative;z-index:2;max-height:640px;width:auto;filter:drop-shadow(0 30px 40px rgba(0,0,0,.5))}
+#tvl .x-calc .calc-photo .glow{position:absolute;z-index:0;left:50%;bottom:40px;width:150%;aspect-ratio:1;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle,rgba(176,121,8,.28),transparent 62%)}
+#tvl .calc-wrap{display:grid;grid-template-columns:1.05fr .95fr;border-radius:6px;overflow:hidden;border:1px solid rgba(244,228,120,.55);box-shadow:0 30px 70px rgba(0,0,0,.35);margin-bottom:60px}
+#tvl .calc-tabs{display:flex;gap:8px;margin-bottom:22px;flex-wrap:wrap}
+#tvl .calc-tabs button{font-family:inherit;font-weight:800;font-size:.88rem;padding:11px 18px;border-radius:999px;border:2px solid #D8D5E6;background:#fff;color:var(--ink);cursor:pointer}
+#tvl .calc-tabs button[aria-selected="true"]{background:var(--blue);border-color:var(--blue);color:var(--jasmine)}
+#tvl .calc-in{padding:34px 32px;color:var(--ink);background:var(--white)}
+#tvl .calc-in h3{font-size:1.3rem}
+#tvl .calc-in > p{color:var(--ink-soft);font-size:.92rem}
+#tvl .calc-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#tvl .calc-grid .field.full{grid-column:1/-1}
+#tvl .calc-grid .money{position:relative}
+#tvl .calc-grid .money::before{content:"$";position:absolute;left:13px;top:50%;transform:translateY(-50%);font-weight:700;color:var(--ink-soft)}
+#tvl .calc-grid .money input{padding-left:26px}
+#tvl .calc-grid .pct{position:relative}
+#tvl .calc-grid .pct::after{content:"%";position:absolute;right:14px;top:50%;transform:translateY(-50%);font-weight:700;color:var(--ink-soft)}
+#tvl .calc-out{background:#0A0745;color:var(--white);padding:34px 32px;position:relative;display:flex;flex-direction:column;justify-content:center}
+#tvl .calc-out::after{content:"";position:absolute;inset:8px;border:1px solid rgba(244,228,120,.2);pointer-events:none}
+#tvl .calc-out .big{font-size:clamp(2.2rem,4vw,3rem);font-weight:900;line-height:1.05;margin:4px 0 6px}
+#tvl .calc-out .lbl{font-size:.76rem;letter-spacing:.12em;text-transform:uppercase;color:#B9B6D6}
+#tvl .calc-rows{list-style:none;padding:0;margin:22px 0 18px}
+#tvl .calc-rows li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px dashed rgba(244,228,120,.2);font-size:.94rem;color:#E1DFF2}
+#tvl .calc-rows li strong{color:var(--white)}
+#tvl .verdict{padding:14px 16px;font-size:.92rem;font-weight:600;margin-bottom:18px;background:rgba(255,255,255,.07);border-left:4px solid var(--jasmine)}
+#tvl .verdict.good{border-left-color:#4CC38A}
+#tvl .verdict.mid{border-left-color:var(--jasmine)}
+#tvl .verdict.low{border-left-color:#E5735C}
+#tvl .calc-out .btn{position:relative;z-index:1}
+#tvl .calc-note{font-size:.74rem;color:#9C99BE;margin:14px 0 0}
+#tvl .calc-panel[hidden]{display:none}
+/* PROGRAMAS: columnas enmarcadas */#tvl .x-prog{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+#tvl .x-prog .frame{padding:34px 32px 26px}
+#tvl .x-prog h3{color:var(--white);font-size:1.25rem;margin-bottom:4px}
+#tvl .x-prog .sub{color:var(--jasmine);font-size:.82rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:16px;display:block}
+#tvl .x-prog ul{list-style:none;margin:0;padding:0}
+#tvl .x-prog li{padding:14px 0;border-top:1px solid rgba(244,228,120,.15)}
+#tvl .x-prog li strong{display:block;color:var(--white)}
+#tvl .x-prog li span{font-size:.9rem;color:#CFCDE6}
+/* CASOS: fondo claro con marcos dorados */#tvl .x-cases{display:grid;grid-template-columns:1.25fr 1fr 1fr;grid-template-rows:auto auto;gap:22px}
+#tvl .x-cases .frame-light{padding:30px 26px}
+#tvl .x-cases .feat{grid-row:span 2;display:flex;flex-direction:column;justify-content:space-between;background:var(--blue);border-color:rgba(244,228,120,.55);color:var(--white)}
+#tvl .x-cases .feat::after{border-color:rgba(244,228,120,.22)}
+#tvl .x-cases .case-tag{display:inline-block;font-size:.7rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--blue);background:var(--jasmine);padding:5px 10px;border-radius:999px;margin-bottom:14px}
+#tvl .x-cases h3{font-size:1.15rem}
+#tvl .x-cases .feat h3{font-size:1.6rem;color:var(--white)}
+#tvl .x-cases p{font-size:.92rem;color:var(--ink-soft)}
+#tvl .x-cases .feat p{color:#CFCDE6}
+#tvl .x-cases .metric{display:flex;align-items:baseline;gap:10px;margin-top:14px;padding-top:14px;border-top:1px dashed rgba(176,121,8,.35)}
+#tvl .x-cases .metric strong{font-size:1.9rem;font-weight:900}
+#tvl .x-cases .metric span{font-size:.78rem;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.06em}
+#tvl .x-cases .feat .metric span{color:#B9B6D6}
+#tvl .x-cases .gold-dark{background:linear-gradient(90deg,#8A5E05,#B07908);-webkit-background-clip:text;background-clip:text;color:transparent}
+#tvl .ba{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;margin:18px 0}
+#tvl .ba div{border:1px solid rgba(244,228,120,.3);padding:14px;text-align:center}
+#tvl .ba span{display:block;font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;color:#B9B6D6}
+#tvl .ba strong{font-size:1.5rem;font-weight:900}
+#tvl .ba i{font-style:normal;color:var(--jasmine);font-size:1.5rem;font-weight:900}
+/* PROCESO: línea de tiempo horizontal */#tvl .x-steps{display:grid;grid-template-columns:repeat(5,1fr);position:relative}
+#tvl .x-steps::before{content:"";position:absolute;left:4%;right:4%;top:26px;height:2px;background:var(--gold-grad);opacity:.7}
+#tvl .x-steps .st{position:relative;padding:0 14px;text-align:center}
+#tvl .x-steps .dot{width:54px;height:54px;margin:0 auto 18px;display:grid;place-items:center;font-weight:900;font-size:1.15rem;color:var(--jasmine);background:var(--blue);border:2px solid var(--gold);transform:rotate(45deg);border-radius:6px}
+#tvl .x-steps .dot b{transform:rotate(-45deg)}
+#tvl .x-steps h3{font-size:1rem}
+#tvl .x-steps p{font-size:.86rem;color:var(--ink-soft);margin:0}
+/* CONTACTO */#tvl .inv-contact .container{grid-template-columns:1.05fr .95fr;align-items:end}
+#tvl .inv-contact .form-card{align-self:end}
+#tvl .inv-contact .contact-photo{align-self:end;min-height:0}
+#tvl .inv-contact .contact-photo img{height:auto;max-height:900px}
+#tvl .inv-contact .form-card{border-radius:6px}
+#tvl .inv-contact .form-card::after{content:"";position:absolute;inset:8px;border:1px solid rgba(176,121,8,.18);pointer-events:none;border-radius:2px}
+#tvl .inv-contact .contact-photo .contact-house{position:absolute;z-index:1;right:-4%;left:auto;top:2%;width:62%;height:auto;aspect-ratio:100/80;color:#D9B23F;opacity:.13}
+#tvl .form-grid .field textarea{font-family:inherit;font-size:1rem;padding:13px 14px;border-radius:10px;border:1.5px solid #D8D5E6;background:#FBFAFE;color:var(--ink);width:100%;min-height:84px;resize:vertical}
+#tvl .form-grid .field textarea:focus{outline:none;border-color:var(--cobalt);box-shadow:0 0 0 3px rgba(8,63,176,.15)}
+@media (max-width:1080px){#tvl .x-why{grid-template-columns:1fr 1fr}
+#tvl .x-cases{grid-template-columns:1fr 1fr}
+#tvl .x-cases .feat{grid-row:auto;grid-column:1/-1}
+#tvl .ticker{grid-template-columns:1fr 1fr}
+#tvl .ticker > div:nth-child(2){border-right:0}
+#tvl .x-calc{grid-template-columns:1fr}
+#tvl .x-calc .calc-photo{display:none}
+
+}
+@media (max-width:920px){#tvl .x-hero .container{grid-template-columns:1fr;min-height:auto;padding-top:40px}
+#tvl .x-copy{padding-bottom:10px}
+#tvl .x-photo img{max-height:480px}
+#tvl .x-photo .tag-nmls{right:0;top:auto;bottom:60px}
+#tvl .x-hero .band.b1,#tvl .x-hero .band.b2{display:none}
+#tvl .s-tabs{grid-template-columns:repeat(5,minmax(120px,1fr));overflow-x:auto}
+#tvl .s-panel{grid-template-columns:1fr;gap:20px}
+#tvl .calc-wrap{grid-template-columns:1fr}
+#tvl .x-prog{grid-template-columns:1fr}
+#tvl .x-steps{grid-template-columns:1fr 1fr;row-gap:30px}
+#tvl .x-steps::before{display:none}
+
+}
+@media (max-width:600px){#tvl .x-why,#tvl .x-cases,#tvl .calc-grid{grid-template-columns:1fr}
+#tvl .x-cases > *{grid-column:auto!important}
+#tvl .calc-in,#tvl .calc-out{padding:28px 20px}
+#tvl .ba strong{font-size:1.2rem}
+
+}
+
+
+/* Full-bleed: ocupa todo el ancho de la pantalla aunque la fila de GHL tenga ancho máximo */
+html,body{overflow-x:clip}
+#tvl{width:100vw!important;max-width:100vw!important;position:relative;left:50%;right:50%;margin-left:-50vw!important;margin-right:-50vw!important;text-align:left;letter-spacing:normal;font-size:16px}
+#tvl h1,#tvl h2,#tvl h3,#tvl h4{font-family:var(--font);text-transform:none;color:inherit;letter-spacing:normal;font-style:normal}
+#tvl p,#tvl li,#tvl blockquote{color:inherit}
+#tvl img{border:0;box-shadow:none;border-radius:0;background:none;padding:0;margin:0}
+#tvl svg{overflow:visible}
+#tvl p,#tvl li,#tvl a,#tvl span,#tvl label{font-family:var(--font)}
+#tvl ul{margin-top:0}
+</style>
+<div id="tvl" lang="es">
+<a class="skip" data-i18n="t001" href="#main">Saltar al contenido</a>
+<svg aria-hidden="true" height="0" style="position:absolute" width="0">
+<symbol id="house" viewbox="0 0 100 80">
+<g fill="none" stroke="currentColor" stroke-linecap="butt" stroke-linejoin="miter" stroke-width="6.5">
+<path d="M6 44 L50 4 L94 44"></path><path d="M33 64 V40 L50 23 L67 40 V64"></path><path d="M19 50 V75 H81 V50"></path><path d="M78 10 V30"></path>
+</g>
+</symbol>
+</svg>
+<div class="topbar">
+<div class="container">
+<div class="topbar-contact">
+<a href="tel:+17708656771">📞 (770) 865-6771</a>
+<a data-i18n="t002" href="https://wa.me/17708653002" rel="noopener" target="_blank">💬 WhatsApp (770) 865-3002</a>
+<a data-i18n="t003" href="mailto:info@tonyvaldesloans.com">✉️ info@tonyvaldesloans.com</a>
+</div>
+<div class="topbar-hours" data-i18n="t004">NMLS #1593970 · Hablamos español &amp; English</div>
+</div>
+</div>
+<header class="site" id="siteHeader">
+<div class="container">
+<a aria-label="Tony Valdes Loans - Inicio" class="brand" data-i18n-aria="t233" href="/web">
+<img alt="Tony Valdes Loans" data-i18n-alt="t228" src="/web/assets/img/ee0af94c8437.png"/>
+</a>
+<nav aria-label="Navegación principal" class="main" data-i18n-aria="t234" id="mainNav">
+<ul>
+<li><a data-i18n="t005" href="/web">Inicio</a></li>
+<li><a data-i18n="t006" href="#estrategias">Estrategias</a></li>
+<li><a data-i18n="t007" href="#calculadora">Calculadora</a></li>
+<li><a data-i18n="t008" href="#programas">Programas</a></li>
+<li><a data-i18n="t009" href="#casos">Casos reales</a></li>
+<li><a data-i18n="t010" href="#contacto">Contacto</a></li>
+</ul>
+</nav>
+<div class="header-cta">
+<div class="lang-switch" role="group" aria-label="Idioma / Language / Idioma"><button type="button" data-lang="es" aria-pressed="true" lang="es">ES</button><button type="button" data-lang="en" aria-pressed="false" lang="en">EN</button><button type="button" data-lang="pt" aria-pressed="false" lang="pt">PT</button></div>
+<a class="btn btn-gold" data-i18n="t011" href="https://api.leadconnectorhq.com/widget/bookings/calendario-tony-valdes-loans">Analiza tu deal</a>
+<button aria-controls="mainNav" aria-expanded="false" aria-label="Abrir menú" class="menu-toggle" data-i18n-aria="t235" id="menuToggle">
+<svg fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"></path></svg>
+</button>
+</div>
+</div>
+</header>
+<main id="main">
+<!-- ============ HERO ============ -->
+<section class="x-hero" id="inicio" style="padding:0">
+<span aria-hidden="true" class="band b1"></span><span aria-hidden="true" class="band b2"></span><span aria-hidden="true" class="band b3"></span>
+<div class="container">
+<div class="x-copy">
+<span class="eyebrow" data-i18n="t012">Para inversionistas inmobiliarios</span>
+<h1 data-i18n="t013">Tu próximo deal empieza con el <span class="gold-text">financiamiento correcto</span></h1>
+<p class="sub" data-i18n="t014">Fix &amp; Flip, rentas cortas y largas, multifamiliares y nueva construcción. Te ayudo a estructurar cada deal con la estrategia y el préstamo correctos, aunque no tengas ingresos “tradicionales”.</p>
+<div class="hero-ctas">
+<a class="btn btn-gold" data-i18n="t015" href="https://api.leadconnectorhq.com/widget/bookings/calendario-tony-valdes-loans">Agenda el análisis de tu deal</a>
+<a class="btn btn-outline" data-i18n="t016" href="#calculadora">Calcula tu inversión</a>
+</div>
+<div class="ticker frame">
+<div><strong class="gold-text">5</strong><span data-i18n="t017">estrategias de inversión</span></div>
+<div><strong class="gold-text">$100K+</strong><span data-i18n="t018">ganancia en un flip real</span></div>
+<div><strong class="gold-text" data-i18n="t019">DSCR</strong><span data-i18n="t020">califica con la renta</span></div>
+<div><strong class="gold-text">3–10+</strong><span data-i18n="t021">deals por inversionista</span></div>
+</div>
+</div>
+<div class="x-photo">
+<svg aria-hidden="true" class="house"><use href="#house"></use></svg>
+<img alt="Tony Valdes, consultor de préstamos para inversionistas" data-i18n-alt="t229" fetchpriority="high" height="1287" src="/web/assets/img/c846b666c50c.webp" width="522"/>
+<div aria-hidden="true" class="tag-nmls frame"><strong class="gold-text">25+</strong><span data-i18n="t022">años en banca</span></div>
+</div>
+</div>
+</section>
+<!-- ============ POR QUÉ ============ -->
+<section class="section-paper" id="porque">
+<div class="container">
+<div class="section-head center reveal">
+<span class="eyebrow" data-i18n="t023">Por qué invertir en bienes raíces</span>
+<h2 data-i18n="t024">Los inversionistas compran en cualquier mercado</h2>
+<p data-i18n="t025">Mientras el comprador tradicional depende de las tasas y de sus ingresos, el inversionista se enfoca en los números y en las oportunidades. La clave está en tener el financiamiento correcto.</p>
+</div>
+<div class="x-why">
+<div class="frame reveal"><span class="n">01</span><h3 data-i18n="t026">Flujo de caja mensual</h3><p data-i18n="t027">Las rentas generan ingresos todos los meses que pagan el préstamo y te dejan ganancia.</p></div>
+<div class="frame reveal"><span class="n">02</span><h3 data-i18n="t028">Valorización y equity</h3><p data-i18n="t029">Cada remodelación y cada año suman valor a tu propiedad y aumentan tu patrimonio.</p></div>
+<div class="frame reveal"><span class="n">03</span><h3 data-i18n="t030">Beneficios fiscales</h3><p data-i18n="t031">Depreciación, intereses y gastos de mantenimiento pueden ser deducibles. Consulta siempre con tu contador.</p></div>
+<div class="frame reveal"><span class="n">04</span><h3 data-i18n="t032">Un portafolio escalable</h3><p data-i18n="t033">Con la estructura adecuada, un deal financia el siguiente. Así se construye riqueza a largo plazo.</p></div>
+</div>
+</div>
+</section>
+<!-- ============ ESTRATEGIAS (pestañas) ============ -->
+<section class="section-light" id="estrategias">
+<div class="container">
+<div class="section-head reveal">
+<span class="eyebrow" data-i18n="t034">Las 5 estrategias</span>
+<h2 data-i18n="t035">Elige la estrategia que se adapta a ti</h2>
+<p data-i18n="t036">La estrategia ideal depende de tu liquidez, tu experiencia, tu crédito y tus objetivos. Estas son las cinco que más usamos con nuestros clientes.</p>
+</div>
+<div aria-label="Las 5 estrategias" class="s-tabs reveal" data-i18n-aria="t236" role="tablist">
+<button aria-controls="sp-1" aria-selected="true" id="st-1" role="tab" type="button"><span class="k">01</span><span class="t" data-i18n="t037">Fix &amp; Flip</span></button>
+<button aria-controls="sp-2" aria-selected="false" id="st-2" role="tab" tabindex="-1" type="button"><span class="k">02</span><span class="t" data-i18n="t038">Renta a corto plazo</span></button>
+<button aria-controls="sp-3" aria-selected="false" id="st-3" role="tab" tabindex="-1" type="button"><span class="k">03</span><span class="t" data-i18n="t039">Renta a largo plazo</span></button>
+<button aria-controls="sp-4" aria-selected="false" id="st-4" role="tab" tabindex="-1" type="button"><span class="k">04</span><span class="t" data-i18n="t040">Multifamily</span></button>
+<button aria-controls="sp-5" aria-selected="false" id="st-5" role="tab" tabindex="-1" type="button"><span class="k">05</span><span class="t" data-i18n="t041">Nueva construcción</span></button>
+</div>
+<div aria-labelledby="st-1" class="s-panel" id="sp-1" role="tabpanel">
+<div><span class="tag" data-i18n="t042">Ganancia rápida</span><h3 data-i18n="t043">Fix &amp; Flip</h3><p class="lead" data-i18n="t044">Compra una propiedad por debajo del valor de mercado, remodélala para aumentar su valor y véndela para generar una ganancia de capital. También puedes conservarla como renta.</p></div>
+<div class="box frame-light"><h4 data-i18n="t045">Claves</h4><ul><li data-i18n="t046">Busca zonas con alta valorización</li><li data-i18n="t047">Usa comparables para calcular tu margen y el costo de las reparaciones</li><li data-i18n="t048">Ten un buen equipo para remodelar rápido</li></ul><div class="fin" data-i18n="t049"><strong>Financiamiento:</strong> préstamos que pueden cubrir entre el 80% y el 100% de la compra, más el costo de la remodelación, según tu caso.*</div></div>
+</div>
+<div aria-labelledby="st-2" class="s-panel" hidden="" id="sp-2" role="tabpanel">
+<div><span class="tag" data-i18n="t050">Ingresos más altos</span><h3 data-i18n="t051">Renta a corto plazo</h3><p class="lead" data-i18n="t052">Propiedades tipo Airbnb que se rentan por noches o semanas. Generan ingresos variables, normalmente más altos que una renta tradicional.</p></div>
+<div class="box frame-light"><h4 data-i18n="t053">Claves</h4><ul><li data-i18n="t054">La ubicación lo es todo: turismo, hospitales, universidades</li><li data-i18n="t055">Revisa las reglas de la ciudad y del HOA</li><li data-i18n="t056">Una buena gestión de reservas y limpieza</li></ul><div class="fin" data-i18n="t057"><strong>Financiamiento:</strong> préstamos DSCR que califican con la renta proyectada de la propiedad, sin verificar tus ingresos personales.*</div></div>
+</div>
+<div aria-labelledby="st-3" class="s-panel" hidden="" id="sp-3" role="tabpanel">
+<div><span class="tag" data-i18n="t058">Ingresos pasivos</span><h3 data-i18n="t059">Renta a largo plazo</h3><p class="lead" data-i18n="t060">Alquila la propiedad por un año o más y recibe ingresos estables cada mes, con más control y menos gestión.</p></div>
+<div class="box frame-light"><h4 data-i18n="t061">Claves</h4><ul><li data-i18n="t062">Buena selección de inquilinos y contratos claros</li><li data-i18n="t063">Remodelar para crear más unidades aumenta la renta</li><li data-i18n="t064">Ubicación estratégica con alta demanda</li></ul><div class="fin" data-i18n="t065"><strong>Financiamiento:</strong> préstamos DSCR o convencionales para inversión, según tu perfil.*</div></div>
+</div>
+<div aria-labelledby="st-4" class="s-panel" hidden="" id="sp-4" role="tabpanel">
+<div><span class="tag" data-i18n="t066">Escalable</span><h3 data-i18n="t067">Multifamily</h3><p class="lead" data-i18n="t068">Edificios de varias unidades que multiplican tus ingresos con una sola compra y aprovechan las economías de escala.</p></div>
+<div class="box frame-light"><h4 data-i18n="t069">Claves</h4><ul><li data-i18n="t070"><strong>2 a 4 unidades:</strong> financiamiento residencial, ideal para empezar</li><li data-i18n="t071"><strong>5 a 10 unidades:</strong> transición a activos semi-comerciales</li><li data-i18n="t072"><strong>50+ unidades:</strong> activos comerciales a gran escala</li></ul><div class="fin" data-i18n="t073"><strong>Financiamiento:</strong> opciones residenciales para 2–4 unidades y comerciales para 5 o más.*</div></div>
+</div>
+<div aria-labelledby="st-5" class="s-panel" hidden="" id="sp-5" role="tabpanel">
+<div><span class="tag" data-i18n="t074">Mayor control</span><h3 data-i18n="t075">Nueva construcción</h3><p class="lead" data-i18n="t076">Construye viviendas o multifamiliares nuevos para vender o rentar, con diseño moderno y control total de los costos.</p></div>
+<div class="box frame-light"><h4 data-i18n="t077">Claves</h4><ul><li data-i18n="t078">Requiere permisos y coordinación de obra</li><li data-i18n="t079">Evalúa costos de construcción y tiempos de entrega</li><li data-i18n="t080">Se necesita capital inicial sólido</li></ul><div class="fin" data-i18n="t081"><strong>Financiamiento:</strong> préstamos de construcción con desembolsos por etapas de obra.*</div></div>
+</div>
+<p class="disclaimer-small" data-i18n="t082" style="color:#6E6B8E;text-align:left">*Programas para propiedades de inversión con fines comerciales. Todos los préstamos están sujetos a calificación, tasación y aprobación. Los términos varían según el caso.</p>
+</div>
+</section>
+<!-- ============ CALCULADORA ============ -->
+<section class="section-dark" id="calculadora" style="padding-bottom:0">
+<div class="container" style="position:relative">
+<div class="section-head center reveal">
+<span class="eyebrow" data-i18n="t083">Calculadora para inversionistas</span>
+<h2 data-i18n="t084">¿Tu próximo deal tiene <span class="gold-text">buenos números</span>?</h2>
+<p data-i18n="t085">Haz un cálculo rápido antes de ofertar. Después lo revisamos juntos con números reales y la estrategia de financiamiento adecuada.</p>
+</div>
+<div class="x-calc">
+<div class="calc-photo"><div aria-hidden="true" class="glow"></div><img alt="Tony Valdes señalando la calculadora" data-i18n-alt="t230" height="1327" loading="lazy" src="/web/assets/img/88fc3d7b3d58.webp" width="378"/></div>
+<div class="calc-wrap reveal">
+<div class="calc-in">
+<div aria-label="Calculadoras" class="calc-tabs" data-i18n-aria="t237" role="tablist">
+<button aria-controls="panel-flip" aria-selected="true" data-i18n="t086" id="tab-flip" role="tab" type="button">Fix &amp; Flip</button>
+<button aria-controls="panel-dscr" aria-selected="false" data-i18n="t087" id="tab-dscr" role="tab" type="button">DSCR (renta)</button>
+</div>
+<div aria-labelledby="tab-flip" class="calc-panel" id="panel-flip" role="tabpanel">
+<h3 data-i18n="t088">Calculadora Fix &amp; Flip</h3>
+<p data-i18n="t089">Estima tu ganancia y la oferta máxima recomendada.</p>
+<div class="calc-grid">
+<div class="field"><label data-i18n="t090" for="f-buy">Precio de compra</label><div class="money"><input id="f-buy" inputmode="decimal" min="0" step="1000" type="number" value="235000"/></div></div>
+<div class="field"><label data-i18n="t091" for="f-rehab">Costo de remodelación</label><div class="money"><input id="f-rehab" inputmode="decimal" min="0" step="1000" type="number" value="70000"/></div></div>
+<div class="field"><label data-i18n="t092" for="f-arv">Valor después de remodelar (ARV)</label><div class="money"><input id="f-arv" inputmode="decimal" min="0" step="1000" type="number" value="420000"/></div></div>
+<div class="field"><label data-i18n="t093" for="f-hold">Costos de mantener (meses × gastos)</label><div class="money"><input id="f-hold" inputmode="decimal" min="0" step="500" type="number" value="9000"/></div></div>
+<div class="field full"><label data-i18n="t094" for="f-sell">Costos de compra y venta (% del ARV)</label><div class="pct"><input id="f-sell" inputmode="decimal" max="20" min="0" step="0.5" type="number" value="8"/></div></div>
+</div>
+</div>
+<div aria-labelledby="tab-dscr" class="calc-panel" hidden="" id="panel-dscr" role="tabpanel">
+<h3 data-i18n="t095">Calculadora DSCR</h3>
+<p data-i18n="t096">El DSCR compara la renta de la propiedad con su pago mensual. Con un préstamo DSCR calificas con la renta, sin verificar tus ingresos personales.</p>
+<div class="calc-grid">
+<div class="field full"><label data-i18n="t097" for="d-rent">Renta mensual estimada</label><div class="money"><input id="d-rent" inputmode="decimal" min="0" step="50" type="number" value="3000"/></div></div>
+<div class="field"><label data-i18n="t098" for="d-pi">Pago del préstamo (capital + interés)</label><div class="money"><input id="d-pi" inputmode="decimal" min="0" step="50" type="number" value="1850"/></div></div>
+<div class="field"><label data-i18n="t099" for="d-tax">Impuestos de propiedad (mensual)</label><div class="money"><input id="d-tax" inputmode="decimal" min="0" step="10" type="number" value="250"/></div></div>
+<div class="field"><label data-i18n="t100" for="d-ins">Seguro (mensual)</label><div class="money"><input id="d-ins" inputmode="decimal" min="0" step="10" type="number" value="120"/></div></div>
+<div class="field"><label data-i18n="t101" for="d-hoa">HOA (mensual)</label><div class="money"><input id="d-hoa" inputmode="decimal" min="0" step="10" type="number" value="0"/></div></div>
+</div>
+</div>
+</div>
+<div aria-live="polite" class="calc-out">
+<div id="out-flip">
+<span class="lbl" data-i18n="t102">Ganancia estimada</span>
+<div class="big gold-text" id="flip-profit">$0</div>
+<ul class="calc-rows">
+<li><span data-i18n="t103">Inversión total</span><strong id="flip-total">$0</strong></li>
+<li><span data-i18n="t104">Retorno sobre la inversión (ROI)</span><strong id="flip-roi">0%</strong></li>
+<li><span data-i18n="t105">Oferta máxima (regla del 70%)</span><strong id="flip-mao">$0</strong></li>
+</ul>
+<div class="verdict" id="flip-verdict"></div>
+</div>
+<div hidden="" id="out-dscr">
+<span class="lbl" data-i18n="t106">Tu DSCR</span>
+<div class="big gold-text" id="dscr-ratio">0.00</div>
+<ul class="calc-rows">
+<li><span data-i18n="t107">Pago mensual total (PITIA)</span><strong id="dscr-pitia">$0</strong></li>
+<li><span data-i18n="t108">Flujo de caja mensual</span><strong id="dscr-cash">$0</strong></li>
+<li><span data-i18n="t109">Flujo de caja anual</span><strong id="dscr-year">$0</strong></li>
+</ul>
+<div class="verdict" id="dscr-verdict"></div>
+</div>
+<a class="btn btn-gold" data-i18n="t110" href="#contacto">Quiero que analicen mi deal</a>
+<p class="calc-note" data-i18n="t111">Cálculo estimado con fines educativos. No es una oferta ni una aprobación de préstamo. Los números reales dependen de la propiedad, el mercado y la calificación.</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- ============ PROGRAMAS ============ -->
+<section class="section-dark" id="programas" style="padding-top:40px;border-top:1px solid rgba(244,228,120,.12)">
+<div class="container">
+<div class="section-head center reveal">
+<span class="eyebrow" data-i18n="t112">Programas para inversionistas</span>
+<h2 data-i18n="t113">Más opciones, más deals cerrados</h2>
+<p data-i18n="t114">Muchos deals no se caen por el inversionista, sino por conocer una sola opción de financiamiento. Estos son los programas con los que trabajamos.</p>
+</div>
+<div class="x-prog">
+<div class="frame reveal">
+<h3 data-i18n="t115">Para comprar y remodelar</h3><span class="sub" data-i18n="t116">Corto plazo, cierres rápidos</span>
+<ul>
+<li><strong data-i18n="t117">Fix &amp; Flip / Bridge</strong><span data-i18n="t118">Financia la compra y la remodelación. Ideal para flips y para el método BRRRR.</span></li>
+<li><strong data-i18n="t119">Construcción nueva</strong><span data-i18n="t120">Desembolsos por etapas de obra para construir y vender o rentar.</span></li>
+<li><strong data-i18n="t121">Multifamily 5+ unidades</strong><span data-i18n="t122">Financiamiento comercial para edificios de varias unidades.</span></li>
+<li><strong data-i18n="t123">HELOC / HELOAN</strong><span data-i18n="t124">Usa el equity de tu casa o de una propiedad de inversión para tu próxima compra.</span></li>
+</ul>
+</div>
+<div class="frame reveal">
+<h3 data-i18n="t125">Para rentar y conservar</h3><span class="sub" data-i18n="t126">Largo plazo, flujo de caja</span>
+<ul>
+<li><strong data-i18n="t127">DSCR</strong><span data-i18n="t128">Califica con la renta de la propiedad, sin verificar ingresos personales. Para rentas cortas y largas.</span></li>
+<li><strong data-i18n="t129">Bank Statement / P&amp;L</strong><span data-i18n="t130">Para dueños de negocio y self-employed: califica con tus estados de cuenta o con un P&amp;L de tu CPA.</span></li>
+<li><strong data-i18n="t131">Asset-Based</strong><span data-i18n="t132">Califica usando tus activos y ahorros.</span></li>
+<li><strong data-i18n="t133">Extranjeros (Foreign National)</strong><span data-i18n="t134">Opciones para invertir en EE. UU. sin ser residente.</span></li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<!-- ============ CASOS ============ -->
+<section class="section-paper" id="casos">
+<div class="container">
+<div class="section-head center reveal">
+<span class="eyebrow" data-i18n="t135">Casos reales con Tony Valdes</span>
+<h2 data-i18n="t136">Números reales de <span class="gold-text" style="background-image:linear-gradient(90deg,#8A5E05,#B07908)">inversionistas reales</span></h2>
+</div>
+<div class="x-cases">
+<article class="frame-light feat reveal">
+<div><span class="case-tag" data-i18n="t137">Fix &amp; Flip</span><h3 data-i18n="t138">Duncan Drive</h3><p data-i18n="t139">Compra de $235,000 y remodelación de $70,000. Vendida en septiembre de 2025 por $419,999.</p></div>
+<div class="ba"><div><span data-i18n="t140">Inversión total</span><strong>$305K</strong></div><i aria-hidden="true">→</i><div><span data-i18n="t141">Precio de venta</span><strong>$420K</strong></div></div>
+<div class="metric"><strong class="gold-text" style="font-size:2.6rem">$100K+</strong><span data-i18n="t142">de ganancia</span></div>
+</article>
+<article class="frame-light reveal">
+<span class="case-tag" data-i18n="t143">Renta</span><h3 data-i18n="t144">Dúplex en Forest Park, GA</h3>
+<p data-i18n="t145">Compra de $165,000 y remodelación de $80,000. Valor después de remodelar: $320,000. El cliente renta cada unidad en $1,500.</p>
+<div class="metric"><strong class="gold-dark">$75K</strong><span data-i18n="t146">de valorización</span></div>
+</article>
+<article class="frame-light reveal">
+<span class="case-tag" data-i18n="t147">Multifamily</span><h3 data-i18n="t148">Cuádruplex en Forest Park, GA</h3>
+<p data-i18n="t149">Compra de $730,000 y una mejora de $7,000 por unidad. Cuatro rentas trabajando para el inversionista cada mes.</p>
+<div class="metric"><strong class="gold-dark">$6,600</strong><span data-i18n="t150">de renta mensual</span></div>
+</article>
+<article class="frame-light reveal" style="grid-column:span 2">
+<span class="case-tag" data-i18n="t151">Primer inversionista</span><h3 data-i18n="t152">Oscar: su primer dúplex</h3>
+<p data-i18n="t153">Financiamos el primer dúplex de Oscar, primer comprador e inversionista, con solo $7,000 de entrada, junto con nuestro aliado Walter Montano.</p>
+<div class="metric"><strong class="gold-dark">$7,000</strong><span data-i18n="t154">de entrada inicial</span></div>
+</article>
+</div>
+<p class="disclaimer-small" data-i18n="t155" style="color:#6E6B8E">Los resultados individuales pueden variar. Cada caso depende de la propiedad, el mercado y la calificación del cliente.</p>
+</div>
+</section>
+<!-- ============ PROCESO ============ -->
+<section class="section-light" id="proceso">
+<div class="container">
+<div class="section-head center reveal">
+<span class="eyebrow" data-i18n="t156">Cómo trabajamos</span>
+<h2 data-i18n="t157">De la oportunidad al cierre, paso a paso</h2>
+</div>
+<div class="x-steps">
+<div class="st reveal"><div class="dot"><b>1</b></div><h3 data-i18n="t158">Cuéntame tu deal</h3><p data-i18n="t159">La propiedad, tu estrategia y tu experiencia como inversionista.</p></div>
+<div class="st reveal"><div class="dot"><b>2</b></div><h3 data-i18n="t160">Análisis y estrategia</h3><p data-i18n="t161">Revisamos los números y elegimos el programa que mejor encaja.</p></div>
+<div class="st reveal"><div class="dot"><b>3</b></div><h3 data-i18n="t162">Términos y aprobación</h3><p data-i18n="t163">Te presentamos las opciones y avanzamos con la aprobación.</p></div>
+<div class="st reveal"><div class="dot"><b>4</b></div><h3 data-i18n="t164">Cierre ágil</h3><p data-i18n="t165">Coordinamos tasación, título y cierre para que no pierdas la oportunidad.</p></div>
+<div class="st reveal"><div class="dot"><b>5</b></div><h3 data-i18n="t166">Escala tu portafolio</h3><p data-i18n="t167">Planeamos juntos tu siguiente deal: refinanciar, rentar o vender.</p></div>
+</div>
+</div>
+</section>
+<!-- ============ FAQ ============ -->
+<section class="section-light" id="faq">
+<div class="container">
+<div class="section-head center reveal">
+<span class="eyebrow" data-i18n="t168">Preguntas frecuentes</span>
+<h2 data-i18n="t169">Dudas comunes de inversionistas</h2>
+</div>
+<div class="faq reveal">
+<details><summary data-i18n="t170">¿Qué es un préstamo DSCR?</summary><p data-i18n="t171">Es un préstamo para propiedades de inversión que califica con la renta que genera la propiedad, en lugar de tus ingresos personales. El DSCR es la renta dividida entre el pago mensual total: mientras más alto, mejor.</p></details>
+<details><summary data-i18n="t172">¿Necesito experiencia para hacer un Fix &amp; Flip?</summary><p data-i18n="t173">No necesariamente. Hay programas para inversionistas nuevos, aunque la experiencia puede mejorar los términos. Te ayudamos a armar tu primer deal con un plan sólido.</p></details>
+<details><summary data-i18n="t174">¿Puedo comprar a nombre de mi LLC?</summary><p data-i18n="t175">Sí. Muchos programas para inversionistas permiten comprar a nombre de una LLC o empresa. Consulta con tu contador o abogado la estructura que más te conviene.</p></details>
+<details><summary data-i18n="t176">¿Puedo invertir si soy extranjero o no tengo Social Security?</summary><p data-i18n="t177">Existen programas para extranjeros (Foreign National) y opciones con ITIN. Escríbenos y revisamos tu caso.</p></details>
+<details><summary data-i18n="t178">¿Qué tan rápido se puede cerrar?</summary><p data-i18n="t179">Depende del programa y de la propiedad. Los préstamos para inversionistas suelen cerrar más rápido que un préstamo tradicional. En un caso real rescatamos un deal y lo cerramos en solo 10 días.</p></details>
+<details><summary data-i18n="t180">¿Puedo usar el equity de mi casa para invertir?</summary><p data-i18n="t181">Sí. Con un HELOC o HELOAN puedes usar el equity de tu casa o de otra propiedad como capital para tu próxima inversión.</p></details>
+</div>
+</div>
+</section>
+<!-- ============ CONTACTO ============ -->
+<section class="section-dark contact inv-contact" id="contacto" style="padding-bottom:0">
+<div class="container" style="position:relative">
+<div class="form-card reveal">
+<div id="formWrap">
+<span class="eyebrow" data-i18n="t182">Análisis gratis de tu deal</span>
+<h2 data-i18n="t183">Cuéntame tu próxima inversión</h2>
+<p data-i18n="t184">Déjame tus datos y revisamos juntos los números y la mejor estrategia de financiamiento, sin compromiso.</p>
+<form id="leadForm" novalidate="">
+<div class="form-grid">
+<div class="field"><label data-i18n="t185" for="nombre">Nombre completo</label><input autocomplete="name" id="nombre" name="nombre" required="" type="text"/><span aria-live="polite" class="err"></span></div>
+<div class="field"><label data-i18n="t186" for="telefono">Teléfono</label><input autocomplete="tel" id="telefono" name="telefono" required="" type="tel"/><span aria-live="polite" class="err"></span></div>
+<div class="field full"><label data-i18n="t187" for="email">Correo electrónico</label><input autocomplete="email" id="email" name="email" required="" type="email"/><span aria-live="polite" class="err"></span></div>
+<div class="field full"><label data-i18n="t188" for="objetivo">¿Qué estrategia te interesa?</label>
+<select id="objetivo" name="objetivo" required="">
+<option data-i18n="t189" value="">Selecciona una opción</option>
+<option data-i18n="t190" value="Invertir: Fix &amp; Flip">Fix &amp; Flip</option>
+<option data-i18n="t191" value="Invertir: renta corta o larga (DSCR)">Renta corta o larga (DSCR)</option>
+<option data-i18n="t192" value="Invertir: Multifamily o nueva construcción">Multifamily</option>
+<option data-i18n="t193" value="Invertir: Multifamily o nueva construcción">Nueva construcción</option>
+<option data-i18n="t194" value="Invertir: HELOC / equity">Usar el equity de mi propiedad</option>
+<option data-i18n="t195" value="Invertir: extranjero">Soy extranjero / no residente</option>
+<option data-i18n="t196" value="Invertir: aún no sé">Aún no sé, quiero asesoría</option>
+</select><span aria-live="polite" class="err"></span></div>
+<div class="field full"><label data-i18n="t197" for="deal">Cuéntame brevemente tu deal (opcional)</label><textarea id="deal" maxlength="600" name="deal"></textarea></div>
+</div>
+<label class="consent"><input id="consent" name="consent" required="" type="checkbox"/>
+<span data-i18n="t198">Acepto los <a href="/web/terminos">Términos</a> y la <a href="/web/privacidad">Política de Privacidad</a>, y autorizo a Tony Valdes Loans a contactarme por llamada, mensaje de texto, WhatsApp o correo. Pueden aplicar tarifas de mensajes y datos. Puedo cancelar en cualquier momento respondiendo STOP. El consentimiento no es condición para recibir servicios.</span></label>
+<span aria-live="polite" class="err" id="consentErr"></span>
+<button class="btn btn-gold" data-i18n="t199" type="submit">Quiero mi análisis gratis</button>
+</form>
+<div class="contact-direct">
+<a href="tel:+17708656771">📞 (770) 865-6771</a>
+<a data-i18n="t200" href="https://wa.me/17708653002" rel="noopener" target="_blank">💬 WhatsApp</a>
+<a data-i18n="t201" href="mailto:info@tonyvaldesloans.com">✉️ Email</a>
+</div>
+</div>
+<div class="form-success" id="formSuccess" role="status">
+<div class="check">✓</div>
+<h2 data-i18n="t202">¡Gracias! Ya estamos revisando tu deal</h2>
+<p data-i18n="t203">Recibí tu información y te contactaré muy pronto. Si quieres adelantar, agenda tu análisis directamente.</p>
+<a class="btn btn-blue" data-i18n="t204" href="https://api.leadconnectorhq.com/widget/bookings/calendario-tony-valdes-loans">Agendar ahora</a>
+</div>
+</div>
+<div class="contact-photo">
+<div aria-hidden="true" class="glow"></div>
+<svg aria-hidden="true" class="contact-house"><use href="#house"></use></svg>
+<img alt="Tony Valdes listo para analizar tu deal" data-i18n-alt="t231" height="1295" loading="lazy" src="/web/assets/img/5025f18cc51d.webp" width="390"/>
+</div>
+</div>
+</section>
+</main>
+<footer class="site">
+<div class="container">
+<div class="footer-grid">
+<div>
+<img alt="Tony Valdes Loans" class="footer-logo" data-i18n-alt="t232" loading="lazy" src="/web/assets/img/ee0af94c8437.png"/>
+<p data-i18n="t205">Préstamos Inteligentes. ¡Sí Es Posible! Te ayudamos a comprar, invertir y crecer con la estrategia de financiamiento correcta.</p>
+<div class="socials">
+<a aria-label="Instagram @tonyvaldesloans" data-i18n-aria="t238" href="https://www.instagram.com/tonyvaldesloans/" rel="noopener" target="_blank"><svg viewbox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 8.2a3.2 3.2 0 1 1 0-6.4 3.2 3.2 0 0 1 0 6.4zM17.3 5.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zM21.9 7.9c-.1-1.6-.4-3-1.6-4.2S17.7 2.2 16.1 2.1C14.5 2 9.5 2 7.9 2.1 6.3 2.2 4.9 2.5 3.7 3.7S2.2 6.3 2.1 7.9C2 9.5 2 14.5 2.1 16.1c.1 1.6.4 3 1.6 4.2s2.6 1.5 4.2 1.6c1.6.1 6.6.1 8.2 0 1.6-.1 3-.4 4.2-1.6s1.5-2.6 1.6-4.2c.1-1.6.1-6.6 0-8.2zm-2.1 10a3.3 3.3 0 0 1-1.9 1.9c-1.3.5-4.4.4-5.9.4s-4.6.1-5.9-.4a3.3 3.3 0 0 1-1.9-1.9c-.5-1.3-.4-4.4-.4-5.9s-.1-4.6.4-5.9A3.3 3.3 0 0 1 6.1 4.2C7.4 3.7 10.5 3.8 12 3.8s4.6-.1 5.9.4a3.3 3.3 0 0 1 1.9 1.9c.5 1.3.4 4.4.4 5.9s.1 4.6-.4 5.9z"></path></svg></a>
+<a aria-label="Facebook" data-i18n-aria="t239" href="https://www.facebook.com/tonyvaldesloanss/" rel="noopener" target="_blank"><svg viewbox="0 0 24 24"><path d="M14 8V6c0-.9.6-1.1 1-1.1h2.5V1H14c-3.6 0-4.4 2.7-4.4 4.4V8H7v4h2.6v11H14V12h3.2l.4-4z"></path></svg></a>
+<a aria-label="YouTube" data-i18n-aria="t240" href="https://www.youtube.com/@TonyValdesLoans" rel="noopener" target="_blank"><svg viewbox="0 0 24 24"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12 31 31 0 0 0 1 16.8a3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15V9l5.8 3z"></path></svg></a>
+</div>
+</div>
+<div>
+<h4 data-i18n="t206">Inversionistas</h4>
+<ul>
+<li><a data-i18n="t207" href="#estrategias">Fix &amp; Flip</a></li>
+<li><a data-i18n="t208" href="#estrategias">DSCR y rentas</a></li>
+<li><a data-i18n="t209" href="#estrategias">Multifamily y construcción</a></li>
+<li><a data-i18n="t210" href="#calculadora">Calculadora</a></li>
+<li><a data-i18n="t211" href="#casos">Casos reales</a></li>
+</ul>
+</div>
+<div>
+<h4 data-i18n="t212">Tony Valdes Loans</h4>
+<ul>
+<li><a data-i18n="t213" href="/web">Inicio</a></li>
+<li><a data-i18n="t214" href="/web#sobre-tony">Sobre Tony</a></li>
+<li><a data-i18n="t215" href="/web/primeros-compradores">Compra de vivienda</a></li>
+<li><a data-i18n="t216" href="/web/realtors">Para Realtors</a></li>
+<li><a data-i18n="t217" href="https://api.leadconnectorhq.com/widget/bookings/calendario-tony-valdes-loans">Agenda tu asesoría</a></li>
+</ul>
+</div>
+<div>
+<h4 data-i18n="t218">Contacto</h4>
+<ul>
+<li><a href="tel:+17708656771">📞 (770) 865-6771</a></li>
+<li><a data-i18n="t219" href="https://wa.me/17708653002" rel="noopener" target="_blank">💬 WhatsApp (770) 865-3002</a></li>
+<li><a data-i18n="t220" href="mailto:info@tonyvaldesloans.com">✉️ info@tonyvaldesloans.com</a></li>
+<li><a data-i18n="t221" href="https://www.instagram.com/tonyvaldesloans/" rel="noopener" target="_blank">📷 @tonyvaldesloans</a></li>
+</ul>
+</div>
+</div>
+<div class="legal">
+<div aria-label="Equal Housing Opportunity" class="ehl">
+<svg aria-hidden="true" fill="#D9D7EE" viewbox="0 0 48 48"><path d="M24 4 3 16v4h3v22h36V20h3v-4zm14 34H10V18.6L24 10l14 8.6z"></path><path d="M16 24h16v3H16zm0 6h16v3H16z"></path></svg>
+        EQUAL HOUSING<br/>OPPORTUNITY</div>
+<div>
+<p data-i18n="t224"><strong>Tony Valdes, Mortgage Loan Officer, NMLS #1593970.</strong> Tony Valdes Loans opera con <strong>Loan Factory, Inc., NMLS #320841</strong>. <a href="https://www.nmlsconsumeraccess.org/" rel="noopener" target="_blank">NMLS Consumer Access</a>.</p>
+<p data-i18n="t225">Esto no es una oferta de préstamo ni un compromiso de prestar. Todos los préstamos están sujetos a la aprobación de crédito, verificación de ingresos, tasación y suscripción (underwriting). Los programas, tasas, términos y condiciones pueden cambiar sin previo aviso y no están disponibles en todos los estados. Otras restricciones pueden aplicar.</p>
+<p data-i18n="t226">Los casos presentados son ejemplos reales de clientes. Los resultados individuales pueden variar. La información de este sitio es educativa y no constituye asesoría legal ni fiscal; consulta con tu contador o abogado.</p>
+</div>
+</div>
+<p class="copy" data-i18n="t227">© <span id="year">2026</span> Tony Valdes Loans. Todos los derechos reservados. · <a href="/web/privacidad">Privacidad</a> · <a href="/web/terminos">Términos</a></p>
+</div>
+</footer>
+<a aria-label="Escríbele a Tony por WhatsApp" class="wa-float" data-i18n-aria="t242" href="https://wa.me/17708653002?text=Hola%20Tony%2C%20quiero%20analizar%20una%20inversi%C3%B3n" rel="noopener" target="_blank">
+<svg aria-hidden="true" viewbox="0 0 24 24"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1 2.8 1.2 3c.1.2 2 3.1 4.9 4.3.7.3 1.2.5 1.6.6.7.2 1.3.2 1.8.1.6-.1 1.7-.7 1.9-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"></path></svg>
+</a>
+</div>
+<script src="/web/assets/js/tvl-crm.js"></script>
+<script src="/web/assets/js/inversionistas.js"></script>
+</body>
+</html>

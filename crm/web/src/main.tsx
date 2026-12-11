@@ -29,6 +29,7 @@ const PartnerPortal = lazy(() => import('./public/PartnerPortal'));
 const Apply = lazy(() => import('./public/Apply'));
 const Funnel = lazy(() => import('./public/Funnel'));
 const Funnels = lazy(() => import('./pages/Funnels'));
+const Site = lazy(() => import('./pages/Site'));
 
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true, staleTime: 15e3 } } });
 
@@ -36,6 +37,17 @@ function Staff() {
   const { user, loading } = useSession();
   if (loading) return <PageLoader />;
   if (!user) return <Login />;
+  if (user.role === 'web') return (
+    <Shell>
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route path="/sitio" element={<Site />} />
+          <Route path="/settings/*" element={<Settings />} />
+          <Route path="*" element={<Navigate to="/sitio" replace />} />
+        </Routes>
+      </Suspense>
+    </Shell>
+  );
   return (
     <Shell>
       <Suspense fallback={<PageLoader />}>
@@ -55,6 +67,7 @@ function Staff() {
           <Route path="/calculators" element={<Calculators />} />
           <Route path="/inbox" element={<Inbox />} />
           <Route path="/funnels" element={<Funnels />} />
+          <Route path="/sitio" element={<Site />} />
           <Route path="/settings/*" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

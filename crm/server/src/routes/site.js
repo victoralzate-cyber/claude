@@ -1,0 +1,97 @@
+// Website admin panel API (/api/site/*): admins and "Editor del sitio web" users.
+import { db, audit, getSettings } from '../db.js';
+import { requireUser } from '../auth.js';
+import { sitePages, pageTexts, PAGE_LABELS, LANGS, CONTACT_FIELDS, sanitizeHtml, plainText, invalidateSite, siteImages, sniffImage, saveImage, removeImage } from '../site.js';
+
+const EDITORS = requireUser(['admin', 'web']);
+
+export default async function siteRoutes(app) {
+  app.get('/api/site', { preHandler: EDITORS }, async (req) => {
+    const since = (d) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
+    const visits = db.prepare('SELECT COALESCE(SUM(visits),0) n FROM funnel_stats WHERE funnel = ? AND day >= ?');
+    const leads = db.prepare("SELECT COUNT(*) n FROM loans WHERE funnel = ? AND created_at >= datetime('now', ?)");
+    const edits = db.prepare('SELECT COUNT(*) n, MAX(updated_at) last FROM site_content WHERE page = ?');
+    const pages = sitePages().map((p) => {
+      const f = 'web-' + p; const e = edits.get(p);
+      const v30 = visits.get(f, since(30)).n; const l30 = leads.get(f, '-30 days').n;
+      return { page: p, label: PAGE_LABELS[p] || p, url: p === 'inicio' ? '/web' : `/web/${p}`, visits7: visits.get(f, since(7)).n, visits30: v30, leads30: l30, conv30: v30 ? Math.round((l30 / v30) * 1000) / 10 : 0, edits: e.n, last_edit: e.last, texts: (pageTexts(p) || []).length };
+    });
+    const daily = db.prepare("SELECT day, SUM(visits) visits FROM funnel_stats WHERE funnel LIKE 'web-%' AND day >= ? GROUP BY day ORDER BY day").all(since(30));
+    const dailyLeads = db.prepare("SELECT substr(created_at,1,10) day, COUNT(*) n FROM loans WHERE funnel LIKE 'web-%' AND created_at >= datetime('now','-30 days') GROUP BY day").all();
+    const s = getSettings();
+    const changes = db.prepare(`SELECT c.page, c.key, c.lang, c.updated_at, u.name AS by_name FROM site_content c LEFT JOIN users u ON u.id = c.updated_by
+      UNION ALL SELECT 'imagen', i.name, '', i.updated_at, u.name FROM site_images i LEFT JOIN users u ON u.id = i.updated_by ORDER BY 4 DESC LIMIT 12`).all();
+    const recentLeads = db.prepare(`SELECT l.id, l.funnel, l.program, l.lead_score, l.created_at, b.first_name || ' ' || COALESCE(b.last_name,'') AS name
+      FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.funnel LIKE 'web-%' ORDER BY l.id DESC LIMIT 8`).all();
+    return {
+      pages, daily, dailyLeads, changes, recentLeads: req.user.role === 'admin' ? recentLeads : [],
+      contact: CONTACT_FIELDS.map((f) => ({ ...f, value: s[f.key] || '' })),
+    };
+  });
+
+  app.get('/api/site/pages/:page', { preHandler: EDITORS }, async (req, reply) => {
+    const items = pageTexts(req.params.page);
+    if (!items) return reply.code(404).send({ error: 'Página no encontrada' });
+    return { page: req.params.page, label: PAGE_LABELS[req.params.page] || req.params.page, items };
+  });
+
+  app.put('/api/site/pages/:page/texts', { preHandler: EDITORS }, async (req, reply) => {
+    const { page } = req.params;
+    const items = pageTexts(page);
+    if (!items) return reply.code(404).send({ error: 'Página no encontrada' });
+    const changes = Array.isArray(req.body?.changes) ? req.body.changes.slice(0, 300) : [];
+    const byKey = new Map(items.map((i) => [i.key, i]));
+    const up = db.prepare("INSERT INTO site_content (page, key, lang, value, updated_by, updated_at) VALUES (?,?,?,?,?,datetime('now')) ON CONFLICT(page, key, lang) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by, updated_at = excluded.updated_at");
+    const del = db.prepare('DELETE FROM site_content WHERE page = ? AND key = ? AND lang = ?');
+    const ops = [];
+    for (const c of changes) {
+      const it = byKey.get(c?.key); if (!it || !LANGS.includes(c.lang)) continue;
+      if (c.value == null) { ops.push([c.key, c.lang, null]); continue; }
+      const v = it.kind === 'html' ? sanitizeHtml(c.value) : it.kind === 'legal' ? sanitizeHtml(c.value, { blocks: true }) : plainText(c.value);
+      if (!v.replace(/<[^>]*>/g, '').trim()) return reply.code(400).send({ error: 'Un texto no puede quedar vacío. Usa “Restaurar original” si quieres volver al texto inicial.' });
+      ops.push([c.key, c.lang, v === it.original[c.lang] ? null : v]);
+    }
+    db.transaction(() => { for (const [k, l, v] of ops) (v == null ? del.run(page, k, l) : up.run(page, k, l, v, req.user.id)); })();
+    const n = ops.length;
+    invalidateSite();
+    audit(req, 'update', 'site', null, { page, n });
+    return { ok: true, saved: n };
+  });
+
+  app.put('/api/site/contact', { preHandler: EDITORS }, async (req, reply) => {
+    const b = req.body || {}; const up = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+    for (const f of CONTACT_FIELDS) {
+      if (!(f.key in b)) continue;
+      const v = String(b[f.key] ?? '').trim();
+      if (v && f.type === 'phone' && v.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '').length !== 10) return reply.code(400).send({ error: `${f.label}: escribe un número de 10 dígitos.` });
+      if (v && f.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return reply.code(400).send({ error: `${f.label}: correo no válido.` });
+      if (v && f.type === 'url' && !/^https:\/\/[^\s"'<>]+$/.test(v)) return reply.code(400).send({ error: `${f.label}: el enlace debe empezar con https://` });
+    }
+    db.transaction(() => { for (const f of CONTACT_FIELDS) if (f.key in b) up.run(f.key, String(b[f.key] ?? '').trim()); })();
+    invalidateSite();
+    audit(req, 'update', 'site_contact', null, { fields: CONTACT_FIELDS.filter((f) => f.key in b).map((f) => f.key) });
+    return { ok: true };
+  });
+
+  app.get('/api/site/images', { preHandler: EDITORS }, async () => siteImages());
+
+  app.post('/api/site/images/:name', { preHandler: EDITORS }, async (req, reply) => {
+    const { name } = req.params;
+    if (!siteImages().some((i) => i.name === name)) return reply.code(404).send({ error: 'Imagen no encontrada' });
+    const file = await req.file();
+    if (!file) return reply.code(400).send({ error: 'Selecciona una imagen' });
+    const buf = await file.toBuffer();
+    if (buf.length > 3 * 1024 * 1024) return reply.code(400).send({ error: 'La imagen pesa más de 3 MB. Comprímela antes de subirla.' });
+    const mime = sniffImage(buf);
+    if (!mime) return reply.code(400).send({ error: 'Formato no válido: usa PNG, JPG o WebP.' });
+    saveImage(name, buf, mime, req.user.id);
+    audit(req, 'upload', 'site_image', null, { name, size: buf.length });
+    return { ok: true };
+  });
+
+  app.delete('/api/site/images/:name', { preHandler: EDITORS }, async (req) => {
+    removeImage(req.params.name);
+    audit(req, 'restore', 'site_image', null, { name: req.params.name });
+    return { ok: true };
+  });
+}

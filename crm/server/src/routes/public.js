@@ -4,7 +4,7 @@ import { storeFile, encryptText, sha256 } from '../crypto.js';
 import { createLoan, logActivity } from '../loans.js';
 import { sendNotice } from '../notify.js';
 import { config } from '../config.js';
-import { recordInbound, validTwilioSignature } from '../inbox.js';
+import { recordInbound, validTwilioSignature, matchSender } from '../inbox.js';
 import { funnelBySlug, publicFunnel, trackVisit, scoreLead, scoreLabel, enroll, stopEnrollments } from '../funnels.js';
 import { token } from '../crypto.js';
 
@@ -177,45 +177,131 @@ export default async function publicRoutes(app) {
     return { ok: true };
   });
 
+  // ---------- website forms (/web) ----------
+  // The site's own form fields (nombre, telefono, objetivo…) mapped to a CRM lead, or to a partner for Realtors.
+  const WEB_GOALS = [
+    [/realtor/i, { partner: true }],
+    [/fix/i, { program: 'fixflip', occupancy: 'investment' }],
+    [/dscr|renta corta|renta larga/i, { program: 'dscr', occupancy: 'investment' }],
+    [/multifamily/i, { program: 'multifamily', occupancy: 'investment' }],
+    [/construcci/i, { program: 'construction', occupancy: 'investment' }],
+    [/heloc|equity/i, { program: 'refi', purpose: 'refi', occupancy: 'investment' }],
+    [/extranjero|aún no sé|aun no se/i, { program: 'dscr', occupancy: 'investment' }],
+    [/refinanc/i, { program: 'refi', purpose: 'refi' }],
+    [/self-employed|1099/i, { program: 'bankstatement', employment: 'Self-employed / negocio propio' }],
+    [/cr[eé]dito/i, { program: 'fha', sequence: 'credito' }],
+    [/dúplex|duplex|dpa|ayuda/i, { program: 'fha' }],
+    [/primera casa|comprar/i, { program: 'fha', first_time: 'Sí' }],
+  ];
+  const WEB_KNOWN = new Set(['nombre', 'first_name', 'last_name', 'telefono', 'email', 'objetivo', 'plazo', 'idioma', 'consentimiento_tcpa', 'consentimiento_fecha', 'consent', 'origen', 'pagina', 'brokerage', 'estado', 'website', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content']);
+  const PLAZO = { '0-3 meses': '1–3 meses', '3-6 meses': '3–6 meses', '6-12 meses': 'Solo explorando', 'Más de 1 año': 'Solo explorando' };
+  app.post('/api/public/web-lead', { config: { rateLimit: { max: 6, timeWindow: '10 minutes' } }, bodyLimit: 16 * 1024 }, async (req, reply) => {
+    const d = req.body || {};
+    if (d.website) return { ok: true };
+    const page = /^web-[a-z-]{2,30}$/.test(d.origen || '') ? d.origen : 'web-inicio';
+    const goal = String(d.objetivo || '').slice(0, 120);
+    const map = (WEB_GOALS.find(([re]) => re.test(goal)) || [null, { program: 'conventional' }])[1];
+    const full = String(d.nombre || '').trim().replace(/\s+/g, ' ').slice(0, 120);
+    const [first, ...rest] = full.split(' ');
+    const consent = d.consentimiento_tcpa === 'si' || d.consent === true;
+    const utm = Object.fromEntries(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].filter((k) => d[k]).map((k) => [k, String(d[k]).slice(0, 80)]));
+    if (map.partner || page === 'web-realtors') {
+      const email = String(d.email || '').trim().slice(0, 120), phone = String(d.telefono || '').replace(/[^\d+]/g, '').slice(0, 20);
+      if (!full || (!email && !phone)) return reply.code(400).send({ error: 'Nombre y teléfono o email son obligatorios.' });
+      if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return reply.code(400).send({ error: 'Email inválido.' });
+      if (!consent) return reply.code(400).send({ error: 'Debes aceptar ser contactado.' });
+      const lo = db.prepare("SELECT id FROM users WHERE active = 1 AND role IN ('lo','admin') ORDER BY role = 'lo' DESC, id LIMIT 1").get();
+      const digits = (x) => String(x || '').replace(/\D/g, '').slice(-10);
+      let p = (email && db.prepare('SELECT id, name FROM partners WHERE lower(email) = lower(?)').get(email))
+        || (phone && db.prepare('SELECT id, name, phone FROM partners WHERE phone IS NOT NULL').all().find((x) => digits(x.phone) === digits(phone)));
+      const notes = ['Embudo Realtors · página web', goal && `Objetivo: ${goal}`, d.estado && `Estado: ${String(d.estado).slice(0, 40)}`, utm.utm_source && `Origen: ${utm.utm_source}`].filter(Boolean).join(' · ');
+      db.transaction(() => {
+        if (!p) {
+          const id = db.prepare("INSERT INTO partners (type, name, company, email, phone, notes, portal_token) VALUES ('realtor',?,?,?,?,?,?)")
+            .run(full, String(d.brokerage || '').slice(0, 120) || null, email || null, phone || null, notes, token(18)).lastInsertRowid;
+          p = { id, name: full, isNew: true };
+        }
+        const t = db.prepare('INSERT INTO tasks (title, notes, due_date, priority, assigned_to, automated) VALUES (?,?,?,?,?,1)');
+        const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+        const clientCase = /cliente|deal|preaprobaci/i.test(goal);
+        t.run(clientCase ? `🤝 ${full} (Realtor) trae un cliente: ${goal.replace(/^Realtor:\s*/i, '')}. Llamar hoy` : `🤝 Llamar a ${full} (Realtor de la página web) hoy`, notes, day(0), 'high', lo?.id ?? null);
+        if (p.isNew) {
+          t.run(`Enviar a ${full} el kit de aliado: link de pre-aprobación, portal y programas`, null, day(1), 'normal', lo?.id ?? null);
+          t.run(`Invitar a ${full} a café / almuerzo y proponer taller para compradores`, null, day(7), 'normal', lo?.id ?? null);
+        }
+      })();
+      audit({ ip: req.ip, actor: 'web-form' }, 'partner_signup', 'partner', p.id);
+      return { ok: true, partner: true };
+    }
+    const r = createPublicLead({
+      first_name: first, last_name: rest.join(' '), email: d.email, phone: d.telefono, consent,
+      language: d.idioma === 'en' ? 'en' : 'es', funnel: page, goal_text: goal, page: d.pagina,
+      program: map.program, purpose: map.purpose || 'purchase', occupancy: map.occupancy || 'primary',
+      employment: map.employment, first_time: map.first_time, timeline: PLAZO[d.plazo] || d.plazo || undefined, ...utm,
+      message: Object.entries(d).filter(([k, v]) => !WEB_KNOWN.has(k) && v != null && v !== '' && typeof v !== 'object').slice(0, 10)
+        .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${String(v).slice(0, 120)}`).join('\n') || undefined,
+    }, req.ip);
+    if (r.code) return reply.code(r.code).send({ error: r.error });
+    if (map.sequence && r.portal && !r.existing) {
+      const l = db.prepare('SELECT id FROM loans WHERE portal_token = ?').get(r.portal.slice(3));
+      if (l) { stopEnrollments(l.id, 'pidió ayuda con su crédito', (x) => x.key === 'nuevo_lead'); enroll(l.id, map.sequence); }
+    }
+    return { ok: true };
+  });
+
   // ---------- public lead / pre-qualification form ----------
   app.post('/api/public/lead', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } } }, async (req, reply) => {
-    const d = req.body || {};
-    if (d.website) return { ok: true }; // honeypot: bots fill hidden field
-    const first = String(d.first_name || '').trim().slice(0, 80), last = String(d.last_name || '').trim().slice(0, 80);
-    const email = String(d.email || '').trim().slice(0, 120), phone = String(d.phone || '').replace(/[^\d+]/g, '').slice(0, 20);
-    if (!first || (!email && !phone)) return reply.code(400).send({ error: 'Nombre y email o teléfono son obligatorios.' });
-    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return reply.code(400).send({ error: 'Email inválido.' });
-    if (!d.consent) return reply.code(400).send({ error: 'Debes aceptar ser contactado.' });
-    const program = PROGRAMS[d.program] ? d.program : 'conventional';
-    const funnel = funnelBySlug(d.funnel) && !funnelBySlug(d.funnel).partner ? funnelBySlug(d.funnel) : null;
-    const utm = Object.fromEntries(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].filter((k) => d[k]).map((k) => [k, String(d[k]).slice(0, 80)]));
-    const score = scoreLead({ ...d, phone, email });
-    const source = LEAD_SOURCES.includes(d.source) ? d.source : 'Web / Formulario';
-    const lo = db.prepare("SELECT id FROM users WHERE active = 1 AND role IN ('lo','admin') ORDER BY role = 'lo' DESC, id LIMIT 1").get();
-    const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
-    const id = db.transaction(() => {
-      const bid = db.prepare('INSERT INTO borrowers (first_name, last_name, email, phone, language, source, entity_name, state, owner_id) VALUES (?,?,?,?,?,?,?,?,?)')
-        .run(first, last, email || null, phone || null, d.language === 'en' ? 'en' : 'es', source, d.entity_name || null, d.state || null, lo?.id ?? null).lastInsertRowid;
-      const loanId = createLoan({
-        borrower_id: bid, program, purpose: d.purpose === 'refi' ? 'refi' : 'purchase', occupancy: ['primary', 'investment', 'second'].includes(d.occupancy) ? d.occupancy : 'primary',
-        purchase_price: num(d.price), down_payment: num(d.down_payment), amount: num(d.price) && num(d.down_payment) != null ? num(d.price) - num(d.down_payment) : num(d.amount),
-        credit_score: num(d.credit_score), monthly_income: num(d.monthly_income), property_state: d.state || null, source, lo_id: lo?.id ?? null,
-        priority: scoreLabel(score) === 'hot' ? 'high' : 'normal',
-      }, null);
-      db.prepare('UPDATE loans SET funnel = ?, lead_score = ?, utm = ? WHERE id = ?').run(funnel?.slug || (d.funnel === 'apply' ? 'apply' : null), score, Object.keys(utm).length ? JSON.stringify(utm) : null, loanId);
-      if (scoreLabel(score) === 'hot') db.prepare("UPDATE tasks SET title = ?, priority = 'high' WHERE loan_id = ? AND automated = 1 AND title LIKE 'Contactar al lead%'").run(`🔥 Lead caliente (${score}/100): llamar en menos de 5 minutos`, loanId);
-      if (funnel?.sequence) { stopEnrollments(loanId, `embudo ${funnel.name}`, (x) => x.key === 'nuevo_lead'); enroll(loanId, funnel.sequence); }
-      const answers = [
-        d.timeline && `Plazo para comprar: ${d.timeline}`, d.first_time && `Comprador primerizo: ${d.first_time}`,
-        d.employment && `Tipo de ingreso: ${d.employment}`, d.credit_range && `Crédito aprox.: ${d.credit_range}`,
-        d.has_realtor && `¿Tiene Realtor?: ${d.has_realtor}`, d.message && `Mensaje: ${String(d.message).slice(0, 1000)}`,
-      ].filter(Boolean).join('\n');
-      const label = { hot: '🔥 Caliente', warm: 'Tibio', cold: 'Frío' }[scoreLabel(score)];
-      logActivity(loanId, 'portal', `Nuevo lead desde ${funnel ? `el embudo "${funnel.name}"` : 'el formulario web'} · Puntaje ${score}/100 (${label})${utm.utm_source ? ` · Origen: ${utm.utm_source}${utm.utm_campaign ? ' / ' + utm.utm_campaign : ''}` : ''}\n${answers}`, { actor: funnel ? 'Embudo' : 'Formulario web' });
-      return loanId;
-    })();
-    audit({ ip: req.ip, actor: 'lead-form' }, 'lead_created', 'loan', id);
-    const l = db.prepare('SELECT portal_token FROM loans WHERE id = ?').get(id);
-    return { ok: true, portal: `/p/${l.portal_token}` };
+    const r = createPublicLead(req.body || {}, req.ip);
+    return r.code ? reply.code(r.code).send({ error: r.error }) : r;
   });
+}
+
+/** Creates a lead from any public form (funnels, /apply, the website). Returns {code, error} when invalid. */
+export function createPublicLead(d, ip) {
+  if (d.website) return { ok: true }; // honeypot: bots fill hidden field
+  const first = String(d.first_name || '').trim().slice(0, 80), last = String(d.last_name || '').trim().slice(0, 80);
+  const email = String(d.email || '').trim().slice(0, 120), phone = String(d.phone || '').replace(/[^\d+]/g, '').slice(0, 20);
+  if (!first || (!email && !phone)) return { code: 400, error: 'Nombre y email o teléfono son obligatorios.' };
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { code: 400, error: 'Email inválido.' };
+  if (!d.consent) return { code: 400, error: 'Debes aceptar ser contactado.' };
+  const again = matchSender({ phone, email });
+  const recent = again?.loanId && db.prepare("SELECT id, portal_token FROM loans WHERE id = ? AND status = 'active' AND created_at >= datetime('now', '-30 days')").get(again.loanId);
+  if (recent) {
+    logActivity(recent.id, 'portal', `El cliente volvió a escribir desde ${d.funnel ? `"${d.funnel}"` : 'la web'}${d.message ? `:\n${String(d.message).slice(0, 1000)}` : ''}`, { actor: 'Formulario web' });
+    const lo = db.prepare('SELECT lo_id FROM loans WHERE id = ?').get(recent.id);
+    db.prepare("INSERT INTO tasks (loan_id, title, due_date, priority, assigned_to, automated) VALUES (?,?,date('now'),'high',?,1)").run(recent.id, `🔁 ${first} volvió a llenar el formulario: llamar hoy`, lo?.lo_id ?? null);
+    return { ok: true, portal: `/p/${recent.portal_token}`, existing: true };
+  }
+  const program = PROGRAMS[d.program] ? d.program : 'conventional';
+  const funnel = funnelBySlug(d.funnel) && !funnelBySlug(d.funnel).partner ? funnelBySlug(d.funnel) : null;
+  const utm = Object.fromEntries(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].filter((k) => d[k]).map((k) => [k, String(d[k]).slice(0, 80)]));
+  const score = scoreLead({ ...d, phone, email });
+  const source = LEAD_SOURCES.includes(d.source) ? d.source : 'Web / Formulario';
+  const lo = db.prepare("SELECT id FROM users WHERE active = 1 AND role IN ('lo','admin') ORDER BY role = 'lo' DESC, id LIMIT 1").get();
+  const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
+  const id = db.transaction(() => {
+    const bid = db.prepare('INSERT INTO borrowers (first_name, last_name, email, phone, language, source, entity_name, state, owner_id) VALUES (?,?,?,?,?,?,?,?,?)')
+      .run(first, last, email || null, phone || null, d.language === 'en' ? 'en' : 'es', source, d.entity_name || null, d.state || null, lo?.id ?? null).lastInsertRowid;
+    const loanId = createLoan({
+      borrower_id: bid, program, purpose: d.purpose === 'refi' ? 'refi' : 'purchase', occupancy: ['primary', 'investment', 'second'].includes(d.occupancy) ? d.occupancy : 'primary',
+      purchase_price: num(d.price), down_payment: num(d.down_payment), amount: num(d.price) && num(d.down_payment) != null ? num(d.price) - num(d.down_payment) : num(d.amount),
+      credit_score: num(d.credit_score), monthly_income: num(d.monthly_income), property_state: d.state || null, source, lo_id: lo?.id ?? null,
+      priority: scoreLabel(score) === 'hot' ? 'high' : 'normal',
+    }, null);
+    db.prepare('UPDATE loans SET funnel = ?, lead_score = ?, utm = ? WHERE id = ?').run(funnel?.slug || (d.funnel === 'apply' || /^web-[a-z-]{2,30}$/.test(d.funnel || '') ? d.funnel : null), score, Object.keys(utm).length ? JSON.stringify(utm) : null, loanId);
+    if (scoreLabel(score) === 'hot') db.prepare("UPDATE tasks SET title = ?, priority = 'high' WHERE loan_id = ? AND automated = 1 AND title LIKE 'Contactar al lead%'").run(`🔥 Lead caliente (${score}/100): llamar en menos de 5 minutos`, loanId);
+    if (funnel?.sequence) { stopEnrollments(loanId, `embudo ${funnel.name}`, (x) => x.key === 'nuevo_lead'); enroll(loanId, funnel.sequence); }
+    const answers = [
+      d.timeline && `Plazo para comprar: ${d.timeline}`, d.first_time && `Comprador primerizo: ${d.first_time}`,
+      d.employment && `Tipo de ingreso: ${d.employment}`, d.credit_range && `Crédito aprox.: ${d.credit_range}`,
+      d.goal_text && `Objetivo: ${d.goal_text}`, d.page && `Página: ${String(d.page).slice(0, 200)}`,
+      d.has_realtor && `¿Tiene Realtor?: ${d.has_realtor}`, d.message && `Mensaje: ${String(d.message).slice(0, 1000)}`,
+    ].filter(Boolean).join('\n');
+    const label = { hot: '🔥 Caliente', warm: 'Tibio', cold: 'Frío' }[scoreLabel(score)];
+    logActivity(loanId, 'portal', `Nuevo lead desde ${funnel ? `el embudo "${funnel.name}"` : /^web-/.test(d.funnel || '') ? `la página web (${d.funnel.slice(4)})` : 'el formulario web'} · Puntaje ${score}/100 (${label})${utm.utm_source ? ` · Origen: ${utm.utm_source}${utm.utm_campaign ? ' / ' + utm.utm_campaign : ''}` : ''}\n${answers}`, { actor: funnel ? 'Embudo' : 'Formulario web' });
+    return loanId;
+  })();
+  audit({ ip, actor: 'lead-form' }, 'lead_created', 'loan', id);
+  const l = db.prepare('SELECT portal_token FROM loans WHERE id = ?').get(id);
+  return { ok: true, portal: `/p/${l.portal_token}` };
 }

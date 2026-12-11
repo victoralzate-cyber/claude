@@ -1,0 +1,246 @@
+// Website (/web) content management: the pages in crm/site are the base; text, contact and image
+// changes made in the admin panel live in the database and are applied when a page is served.
+import fs from 'node:fs';
+import path from 'node:path';
+import { db, getSettings } from './db.js';
+import { config } from './config.js';
+
+export const SITE_DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../site');
+const IMG_DIR = path.join(config.dataDir, 'site-img');
+export const LANGS = ['es', 'en', 'pt'];
+export const PAGE_LABELS = {
+  inicio: 'Inicio', inversionistas: 'Inversionistas', realtors: 'Realtors', 'primeros-compradores': 'Primeros compradores',
+  terminos: 'Términos', privacidad: 'Privacidad',
+};
+
+// Contact data found in the original code; the panel replaces these values everywhere.
+export const CONTACT_FIELDS = [
+  { key: 'site_phone', label: 'Teléfono para llamadas', type: 'phone', original: '7708656771' },
+  { key: 'site_whatsapp', label: 'WhatsApp', type: 'phone', original: '7708653002' },
+  { key: 'site_email', label: 'Correo', type: 'email', original: 'info@tonyvaldesloans.com' },
+  { key: 'site_booking_url', label: 'Enlace para agendar cita', type: 'url', original: 'https://api.leadconnectorhq.com/widget/bookings/calendario-tony-valdes-loans' },
+  { key: 'site_instagram', label: 'Instagram', type: 'url', original: 'https://www.instagram.com/tonyvaldesloans/' },
+  { key: 'site_youtube', label: 'YouTube', type: 'url', original: 'https://www.youtube.com/@TonyValdesLoans' },
+  { key: 'site_facebook', label: 'Facebook', type: 'url', original: 'https://www.facebook.com/tonyvaldesloanss/' },
+];
+
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const fmtPhone = (d) => `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+
+// ---------- base files ----------
+let base = null;
+function loadBase() {
+  if (base) return base;
+  base = { pages: new Map(), js: new Map() };
+  if (!fs.existsSync(SITE_DIR)) return base;
+  for (const f of fs.readdirSync(SITE_DIR)) if (f.endsWith('.html')) base.pages.set(f.slice(0, -5), fs.readFileSync(path.join(SITE_DIR, f), 'utf8'));
+  const jsDir = path.join(SITE_DIR, 'assets/js');
+  for (const f of fs.existsSync(jsDir) ? fs.readdirSync(jsDir) : []) if (f.endsWith('.js')) base.js.set(f, fs.readFileSync(path.join(jsDir, f), 'utf8'));
+  return base;
+}
+export const sitePages = () => [...loadBase().pages.keys()].sort((a, b) => Object.keys(PAGE_LABELS).indexOf(a) - Object.keys(PAGE_LABELS).indexOf(b));
+
+/** Elements carrying data-i18n, with the exact range of their inner HTML. */
+function scanI18n(html, attr = 'data-i18n') {
+  const out = [];
+  const re = new RegExp(`<([a-zA-Z][\\w-]*)\\b[^>]*?\\s${attr}="([^"]+)"[^>]*>`, 'g');
+  let m;
+  while ((m = re.exec(html))) {
+    const tag = m[1].toLowerCase();
+    const start = m.index + m[0].length;
+    const tok = new RegExp(`<(/?)${tag}\\b[^>]*>`, 'gi');
+    tok.lastIndex = start;
+    let depth = 1, t, end = -1;
+    while ((t = tok.exec(html))) { depth += t[1] ? -1 : 1; if (!depth) { end = t.index; break; } }
+    if (end < 0) continue;
+    out.push({ key: m[2], tag, start, end });
+  }
+  return out;
+}
+/** Legal pages carry the three languages inline (data-l="es|en|pt"); group them into one item per block. */
+function scanLegal(html) {
+  const groups = []; let cur = null;
+  for (const e of scanI18n(html, 'data-l')) {
+    if (e.key === 'es' || !cur || cur[e.key]) { cur = {}; groups.push(cur); }
+    cur[e.key] = e;
+  }
+  return groups.map((g, i) => ({ key: 'l' + String(i + 1).padStart(3, '0'), ...g }));
+}
+function sectionAt(html, pos) {
+  const before = html.slice(0, pos);
+  let best = { at: -1, name: 'Página' };
+  for (const [re, fn] of [[/<section\b[^>]*\bid="([^"]+)"/g, (m) => m[1]], [/<header\b/g, () => 'encabezado'], [/<footer\b/g, () => 'pie de página'], [/<nav\b/g, () => 'menú']]) {
+    let m; while ((m = re.exec(before))) if (m.index > best.at) best = { at: m.index, name: fn(m) };
+  }
+  return best.name;
+}
+function parseI18N(js) {
+  const line = js.split('\n').find((l) => /^\s*var I18N=/.test(l));
+  if (!line) return {};
+  try { return JSON.parse(line.trim().replace(/^var I18N=/, '').replace(/;\s*$/, '').replace(/([{,])(es|en|pt):/g, '$1"$2":')); } catch { return {}; }
+}
+const textOf = (h) => h.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+
+/** Every editable text of a page in the three languages, original and current. */
+export function pageTexts(page) {
+  const b = loadBase();
+  const html = b.pages.get(page);
+  if (html == null) return null;
+  const i18n = parseI18N(b.js.get(page + '.js') || '');
+  const ov = overrides(page);
+  const items = []; const seen = new Set();
+  const add = (key, kind, section, es) => {
+    if (seen.has(key)) return; seen.add(key);
+    const orig = { es, en: i18n.en?.[key] ?? '', pt: i18n.pt?.[key] ?? '' };
+    items.push({ key, kind, section, original: orig, value: Object.fromEntries(LANGS.map((l) => [l, ov[l]?.[key] ?? null])), preview: textOf(es).slice(0, 140) });
+  };
+  const title = (html.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || '';
+  const desc = (html.match(/<meta name="description" content="([^"]*)"/) || [])[1] || '';
+  if (i18n.es?._title || title) add('_title', 'seo', 'SEO (Google)', i18n.es?._title || title);
+  if (i18n.es?._desc || desc) add('_desc', 'seo', 'SEO (Google)', i18n.es?._desc || desc);
+  for (const e of scanI18n(html)) add(e.key, e.tag === 'option' ? 'option' : 'html', sectionAt(html, e.start), html.slice(e.start, e.end).trim());
+  for (const [attr, kind] of [['alt', 'alt'], ['aria', 'aria']]) {
+    const re = new RegExp(`<[^>]*\\sdata-i18n-${attr}="([^"]+)"[^>]*>`, 'g'); let m;
+    while ((m = re.exec(html))) {
+      const real = attr === 'alt' ? 'alt' : 'aria-label';
+      const v = (m[0].match(new RegExp(`\\s${real}="([^"]*)"`)) || [])[1] || '';
+      add(m[1], kind, sectionAt(html, m.index), v);
+    }
+  }
+  for (const g of scanLegal(html)) {
+    if (!g.es) continue;
+    const orig = Object.fromEntries(LANGS.map((l) => [l, g[l] ? html.slice(g[l].start, g[l].end).trim() : '']));
+    items.push({ key: g.key, kind: 'legal', section: sectionAt(html, g.es.start) === 'Página' ? 'Contenido' : sectionAt(html, g.es.start), original: orig, value: Object.fromEntries(LANGS.map((l) => [l, ov[l]?.[g.key] ?? null])), preview: textOf(orig.es).slice(0, 140) });
+  }
+  for (const k of Object.keys(i18n.es || {})) if (k.startsWith('_err')) add(k, 'error', 'Mensajes del formulario', i18n.es[k]);
+  return items;
+}
+
+// ---------- overrides ----------
+const cache = new Map();
+export const invalidateSite = () => cache.clear();
+function overrides(page) {
+  const o = { es: {}, en: {}, pt: {} };
+  for (const r of db.prepare('SELECT key, lang, value FROM site_content WHERE page = ?').all(page)) if (o[r.lang]) o[r.lang][r.key] = r.value;
+  return o;
+}
+
+/** Keep only harmless inline markup in edited texts. */
+const INLINE = ['span', 'strong', 'b', 'em', 'i', 'u', 'br', 'small', 'sup', 'a'];
+const BLOCK = ['p', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'div'];
+export function sanitizeHtml(v, { blocks = false } = {}) {
+  const ALLOWED = new Set(blocks ? [...INLINE, ...BLOCK] : INLINE);
+  return String(v ?? '').replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style|iframe|object|embed|svg|math)\b[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<\/?([a-zA-Z0-9]+)([^>]*)>/g, (all, tag, attrs) => {
+      tag = tag.toLowerCase();
+      if (!ALLOWED.has(tag)) return '';
+      if (all.startsWith('</')) return `</${tag}>`;
+      const keep = [];
+      const cls = attrs.match(/\sclass\s*=\s*"([\w\s-]*)"/i); if (cls) keep.push(`class="${cls[1]}"`);
+      if (tag === 'a') {
+        const href = (attrs.match(/\shref\s*=\s*"([^"]*)"/i) || [])[1];
+        if (href && /^(https?:|mailto:|tel:|\/|#)/i.test(href.trim())) keep.push(`href="${esc(href.trim())}"`);
+        if (/\starget\s*=\s*"_blank"/i.test(attrs)) keep.push('target="_blank" rel="noopener"');
+      }
+      return `<${tag}${keep.length ? ' ' + keep.join(' ') : ''}>`;
+    }).replace(/<(?![a-zA-Z/])/g, '&lt;').slice(0, blocks ? 60000 : 5000);
+}
+export const plainText = (v) => String(v ?? '').replace(/<[^>]*>/g, '').replace(/[<>]/g, '').replace(/"/g, '&quot;').replace(/\s+/g, ' ').trim().slice(0, 600);
+
+function contactMap() {
+  const s = getSettings(); const pairs = [];
+  for (const f of CONTACT_FIELDS) {
+    const v = (s[f.key] || '').trim(); if (!v || v === f.original) continue;
+    if (f.type === 'phone') {
+      const d = v.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); if (d.length !== 10) continue;
+      pairs.push([`+1${f.original}`, `+1${d}`], [`wa.me/1${f.original}`, `wa.me/1${d}`], [fmtPhone(f.original), fmtPhone(d)],
+        [`${f.original.slice(0, 3)}-${f.original.slice(3, 6)}-${f.original.slice(6)}`, `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`]);
+    } else pairs.push([f.original, f.type === 'email' ? v : esc(v)]);
+  }
+  return pairs;
+}
+const replaceAll = (s, pairs) => pairs.reduce((acc, [a, b]) => acc.split(a).join(b), s);
+
+function imageVersions() {
+  return new Map(db.prepare('SELECT name, updated_at FROM site_images').all().map((r) => [r.name, r.updated_at.replace(/\D/g, '')]));
+}
+const withImgVersions = (s, v) => (v.size ? s.replace(/\/web\/assets\/img\/([\w.-]+)/g, (all, n) => (v.has(n) ? `${all}?v=${v.get(n)}` : all)) : s);
+
+/** The page HTML with the edits applied (cached until the next edit). */
+export function renderPage(page) {
+  if (cache.has('p:' + page)) return cache.get('p:' + page);
+  let html = loadBase().pages.get(page);
+  if (html == null) return null;
+  const ov = overrides(page);
+  const es = ov.es;
+  const legal = scanLegal(html).flatMap((g) => LANGS.filter((l) => g[l] && ov[l][g.key] != null).map((l) => ({ ...g[l], value: ov[l][g.key] })));
+  if (legal.length) for (const e of legal.sort((a, b) => b.start - a.start)) html = html.slice(0, e.start) + e.value + html.slice(e.end);
+  if (Object.keys(es).length) {
+    const spans = scanI18n(html).filter((e) => es[e.key] != null).sort((a, b) => b.start - a.start);
+    for (const e of spans) html = html.slice(0, e.start) + es[e.key] + html.slice(e.end);
+    for (const [attr, real] of [['alt', 'alt'], ['aria', 'aria-label']]) {
+      html = html.replace(new RegExp(`<[^>]*\\sdata-i18n-${attr}="([^"]+)"[^>]*>`, 'g'), (tag, k) => (es[k] == null ? tag : tag.replace(new RegExp(`(\\s${real}=")[^"]*(")`), `$1${es[k]}$2`)));
+    }
+    if (es._title) html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${es._title}</title>`).replace(/(<meta property="og:title" content=")[^"]*/, `$1${es._title}`);
+    if (es._desc) html = html.replace(/(<meta name="description" content=")[^"]*/, `$1${es._desc}`).replace(/(<meta property="og:description" content=")[^"]*/, `$1${es._desc}`);
+  }
+  html = withImgVersions(replaceAll(html, contactMap()), imageVersions());
+  cache.set('p:' + page, html);
+  return html;
+}
+
+/** Page script with English/Portuguese (and Spanish SEO/error) edits merged into its I18N table. */
+export function renderScript(file) {
+  if (cache.has('j:' + file)) return cache.get('j:' + file);
+  let js = loadBase().js.get(file);
+  if (js == null) return null;
+  const page = file.replace(/\.js$/, '');
+  if (PAGE_LABELS[page]) {
+    const o = overrides(page);
+    const merge = { es: Object.fromEntries(Object.entries(o.es).filter(([k]) => k.startsWith('_'))), en: o.en, pt: o.pt };
+    if (Object.values(merge).some((x) => Object.keys(x).length)) {
+      const lines = js.split('\n'); const i = lines.findIndex((l) => /^\s*var I18N=/.test(l));
+      if (i >= 0) lines.splice(i + 1, 0, `  (function(o){for(var l in o){I18N[l]=I18N[l]||{};for(var k in o[l])I18N[l][k]=o[l][k]}})(${JSON.stringify(merge).replace(/</g, '\\u003c')});`);
+      js = lines.join('\n');
+    }
+  }
+  js = replaceAll(js, contactMap());
+  cache.set('j:' + file, js);
+  return js;
+}
+
+// ---------- images ----------
+export function siteImages() {
+  const b = loadBase(); const use = new Map();
+  for (const [page, html] of b.pages) for (const m of html.matchAll(/\/web\/assets\/img\/([\w.-]+)/g)) {
+    if (!use.has(m[1])) use.set(m[1], new Set()); use.get(m[1]).add(page);
+  }
+  const rows = new Map(db.prepare('SELECT i.*, u.name AS by_name FROM site_images i LEFT JOIN users u ON u.id = i.updated_by').all().map((r) => [r.name, r]));
+  return [...use.entries()].map(([name, pages]) => {
+    const f = path.join(SITE_DIR, 'assets/img', name); const r = rows.get(name);
+    return { name, pages: [...pages], size: fs.existsSync(f) ? fs.statSync(f).size : 0, replaced: !!r, replaced_size: r?.size, updated_at: r?.updated_at, by: r?.by_name, url: `/web/assets/img/${name}${r ? '?v=' + r.updated_at.replace(/\D/g, '') : ''}` };
+  });
+}
+export function imageOverride(name) {
+  const r = db.prepare('SELECT * FROM site_images WHERE name = ?').get(name);
+  if (!r) return null;
+  const f = path.join(IMG_DIR, name);
+  return fs.existsSync(f) ? { file: f, mime: r.mime } : null;
+}
+export function sniffImage(buf) {
+  if (buf.length > 8 && buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  if (buf.length > 12 && buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP') return 'image/webp';
+  return null;
+}
+export function saveImage(name, buf, mime, userId) {
+  fs.mkdirSync(IMG_DIR, { recursive: true });
+  fs.writeFileSync(path.join(IMG_DIR, name), buf);
+  db.prepare("INSERT INTO site_images (name, mime, size, updated_by, updated_at) VALUES (?,?,?,?,datetime('now')) ON CONFLICT(name) DO UPDATE SET mime = excluded.mime, size = excluded.size, updated_by = excluded.updated_by, updated_at = excluded.updated_at").run(name, mime, buf.length, userId);
+  invalidateSite();
+}
+export function removeImage(name) {
+  db.prepare('DELETE FROM site_images WHERE name = ?').run(name);
+  try { fs.unlinkSync(path.join(IMG_DIR, name)); } catch { /* already gone */ }
+  invalidateSite();
+}

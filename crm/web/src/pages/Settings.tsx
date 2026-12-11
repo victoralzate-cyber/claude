@@ -14,14 +14,15 @@ export default function Settings() {
   const { user } = useSession();
   const admin = user!.role === 'admin';
   const manager = ['admin', 'lo'].includes(user!.role);
+  const staff = user!.role !== 'web';
   const nav = [
     { to: 'profile', label: 'Mi perfil', icon: User, show: true },
     { to: 'security', label: 'Seguridad', icon: Shield, show: true },
     { to: 'company', label: 'Empresa', icon: Building2, show: admin },
     { to: 'users', label: 'Usuarios', icon: Users, show: admin },
-    { to: 'templates', label: 'Plantillas', icon: MessageSquareText, show: true },
-    { to: 'automations', label: 'Automatizaciones', icon: Zap, show: true },
-    { to: 'leadform', label: 'Formulario web', icon: Globe, show: true },
+    { to: 'templates', label: 'Plantillas', icon: MessageSquareText, show: staff },
+    { to: 'automations', label: 'Automatizaciones', icon: Zap, show: staff },
+    { to: 'leadform', label: 'Formulario web', icon: Globe, show: staff },
     { to: 'audit', label: 'Auditoría', icon: ScrollText, show: admin },
   ].filter((n) => n.show);
   return (
@@ -42,9 +43,9 @@ export default function Settings() {
             <Route path="security" element={<Security />} />
             {admin && <Route path="company" element={<Company />} />}
             {admin && <Route path="users" element={<UsersAdmin />} />}
-            <Route path="templates" element={<Templates canEdit={manager} />} />
-            <Route path="automations" element={<Automations canEdit={manager} />} />
-            <Route path="leadform" element={<LeadForm />} />
+            {staff && <Route path="templates" element={<Templates canEdit={manager} />} />}
+            {staff && <Route path="automations" element={<Automations canEdit={manager} />} />}
+            {staff && <Route path="leadform" element={<LeadForm />} />}
             {admin && <Route path="audit" element={<Audit />} />}
             <Route path="*" element={<Navigate to="profile" replace />} />
           </Routes>

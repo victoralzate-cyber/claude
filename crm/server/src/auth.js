@@ -101,6 +101,11 @@ export function requireUser(roles) {
   return async (req, reply) => {
     if (!req.user) return reply.code(401).send({ error: 'No autenticado' });
     if (req.method !== 'GET' && req.headers['x-tvl'] !== '1') return reply.code(403).send({ error: 'Solicitud no permitida' });
+    // Site editors only reach the website panel, their own account and /api/meta.
+    if (req.user.role === 'web' && !(roles && roles.includes('web'))) {
+      const url = req.routeOptions?.url || '';
+      if (!(url === '/api/meta' || url === '/api/me' || url.startsWith('/api/me/'))) return reply.code(403).send({ error: 'Tu usuario solo tiene acceso al panel del sitio web.' });
+    }
     if (roles && !roles.includes(req.user.role)) return reply.code(403).send({ error: 'No tienes permiso para esta acción.' });
   };
 }

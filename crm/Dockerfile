@@ -20,6 +20,7 @@ WORKDIR /app/server
 COPY --from=deps /app/server/node_modules ./node_modules
 COPY server/ ./
 COPY --from=web /app/web/dist /app/web/dist
+COPY site/ /app/site/
 RUN mkdir -p /data && chown -R node:node /data
 USER node
 VOLUME ["/data"]

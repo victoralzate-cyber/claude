@@ -50,7 +50,7 @@ for (const k of Object.keys(PROGRAMS)) PROGRAMS[k].docs = checklistKeys(k).map((
 
 export const LEAD_SOURCES = ['Facebook / Instagram Ads', 'Google', 'TikTok / YouTube', 'Referido de cliente', 'Realtor', 'Investy360', 'Web / Formulario', 'WhatsApp', 'Redes sociales (mensaje directo)', 'Evento / Seminario', 'Radio / TV', 'Otro'];
 export const PARTNER_TYPES = { realtor: 'Realtor', title: 'Title / Escrow', insurance: 'Seguros', cpa: 'CPA / Contador', builder: 'Builder / Contratista', appraiser: 'Appraiser', other: 'Otro' };
-export const ROLES = { admin: 'Administrador', lo: 'Loan Officer', processor: 'Processor', assistant: 'Asistente' };
+export const ROLES = { admin: 'Administrador', lo: 'Loan Officer', processor: 'Processor', assistant: 'Asistente', web: 'Editor del sitio web' };
 export const LOST_REASONS = ['No califica (crédito)', 'No califica (ingresos)', 'Se fue con otro lender', 'Dejó de responder', 'Decidió esperar', 'No encontró propiedad', 'Otro'];
 
 // Default automations: what happens when a loan enters a stage.

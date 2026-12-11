@@ -56,7 +56,7 @@ export default async function api(app) {
     docLibrary: DOC_LIBRARY.map(({ key, cat, es, en, tip }) => ({ key, cat, es, en, tip })), docCategories: DOC_CATEGORIES, docPackages: DOC_PACKAGES,
     inbound: { twilio: !!config.twilio, email: !!imapConfig(), webhook: `${config.publicUrl}/api/webhooks/twilio` },
     social: { ...metaStatus(), webhook: `${config.publicUrl}/api/webhooks/meta` },
-    users: db.prepare('SELECT id, name, role, email, phone, nmls, title FROM users WHERE active = 1 ORDER BY name').all(),
+    users: db.prepare(`SELECT id, name, role, email, phone, nmls, title FROM users WHERE active = 1 AND role <> 'web' ORDER BY name`).all(),
     publicUrl: config.publicUrl,
   }));
 

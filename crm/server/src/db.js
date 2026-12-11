@@ -163,6 +163,12 @@ const MIGRATIONS = [
   ALTER TABLE loans ADD COLUMN utm TEXT;
   ALTER TABLE borrowers ADD COLUMN opt_out INTEGER NOT NULL DEFAULT 0;
   `,
+  `
+  CREATE TABLE site_content (page TEXT NOT NULL, key TEXT NOT NULL, lang TEXT NOT NULL, value TEXT NOT NULL,
+    updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (page, key, lang));
+  CREATE TABLE site_images (name TEXT PRIMARY KEY, mime TEXT NOT NULL, size INTEGER NOT NULL,
+    updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')));
+  `,
 ];
 
 function migrate() {
