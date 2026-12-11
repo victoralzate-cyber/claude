@@ -20,6 +20,16 @@ En el panel de tu dominio (GoDaddy, Namecheap, Cloudflare…) crea un registro:
 
 Si usas Cloudflare, deja la nube **gris** (solo DNS) para que Caddy pueda sacar el certificado.
 
+## ⚡ Instalación rápida (recomendada)
+
+Después del Paso 1 (DNS), conéctate a la VPS y pega **un solo comando**. Hace todo: actualiza el sistema, instala Docker y el firewall, descarga el CRM, genera la clave de cifrado, lo arranca con HTTPS, programa los respaldos y te pide crear tu usuario administrador.
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/victoralzate-cyber/claude/claude/tender-archimedes-vs8m4f/crm/scripts/install.sh)
+```
+
+Si prefieres hacerlo a mano, sigue los pasos 2 a 6.
+
 ## Paso 2 · Prepara la VPS
 
 Conéctate por SSH desde tu computadora:
@@ -45,7 +55,7 @@ ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw --force enable
 ## Paso 3 · Descarga el CRM
 
 ```bash
-cd /opt && git clone https://github.com/victoralzate-cyber/claude.git tvl && cd tvl/crm
+cd /opt && git clone -b claude/tender-archimedes-vs8m4f https://github.com/victoralzate-cyber/claude.git tvl && cd tvl/crm
 ```
 
 Si el repositorio es privado, GitHub te pedirá usuario y un *Personal Access Token* como contraseña.
