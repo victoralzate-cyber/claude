@@ -1,0 +1,146 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import clsx from 'clsx';
+import { LayoutDashboard, KanbanSquare, Users, Handshake, CheckSquare, BarChart3, Calculator, Settings, Search, Plus, LogOut, Menu, X, FileText, Building2 } from 'lucide-react';
+import { useSession, useMeta, stageName } from '../lib/session';
+import { api, qs } from '../lib/api';
+import { money } from '../lib/format';
+import { Avatar, Button } from './ui';
+import { Logo } from './Brand';
+import NewLoanModal from './NewLoanModal';
+
+const NAV = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/pipeline', label: 'Pipeline', icon: KanbanSquare },
+  { to: '/tasks', label: 'Tareas', icon: CheckSquare, badge: true },
+  { to: '/contacts', label: 'Clientes', icon: Users },
+  { to: '/partners', label: 'Aliados', icon: Handshake },
+  { to: '/reports', label: 'Reportes', icon: BarChart3 },
+  { to: '/calculators', label: 'Calculadoras', icon: Calculator },
+  { to: '/settings', label: 'Ajustes', icon: Settings },
+];
+
+export default function Shell({ children }: { children: ReactNode }) {
+  const { user, logout } = useSession();
+  const meta = useMeta();
+  const [mobile, setMobile] = useState(false);
+  const [newLoan, setNewLoan] = useState(false);
+  const [search, setSearch] = useState(false);
+  const loc = useLocation();
+  const { data: tasks } = useQuery({ queryKey: ['tasks', 'mine', 'open'], queryFn: () => api.get('/api/tasks' + qs({ scope: 'mine', status: 'open' })) });
+  const today = new Date(); const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const due = (tasks || []).filter((x: any) => x.due_date && x.due_date <= t).length;
+
+  useEffect(() => setMobile(false), [loc.pathname]);
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearch(true); }
+      if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement).tagName)) { e.preventDefault(); setSearch(true); }
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, []);
+
+  const sidebar = (
+    <div className="flex h-full flex-col bg-ink-950 px-3 py-5 text-stone-300">
+      <div className="px-2"><Logo /></div>
+      <Button variant="gold" className="mx-1 mt-6" icon={<Plus className="size-4" />} onClick={() => setNewLoan(true)}>Nuevo préstamo</Button>
+      <nav className="mt-6 flex flex-1 flex-col gap-0.5">
+        {NAV.map((n) => (
+          <NavLink key={n.to} to={n.to} end={n.end}
+            className={({ isActive }) => clsx('group flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-medium transition-colors',
+              isActive ? 'bg-ink-800 text-white' : 'text-stone-400 hover:bg-ink-900 hover:text-white')}>
+            {({ isActive }) => (<>
+              <n.icon className={clsx('size-[18px]', isActive ? 'text-gold-400' : 'text-stone-500 group-hover:text-stone-300')} />
+              <span className="flex-1">{n.label}</span>
+              {n.badge && due > 0 && <span className="rounded-full bg-gold-400 px-1.5 text-[11px] font-bold text-ink-950 tabular">{due}</span>}
+            </>)}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="mt-4 rounded-xl bg-ink-900 p-3">
+        <div className="flex items-center gap-3">
+          <Avatar name={user!.name} size="sm" />
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="truncate text-[13px] font-semibold text-white">{user!.name}</div>
+            <div className="text-[11px] text-stone-500">{meta?.roles[user!.role] ?? user!.role}</div>
+          </div>
+          <button onClick={logout} className="rounded-md p-1.5 text-stone-500 hover:bg-ink-800 hover:text-white" title="Cerrar sesión" aria-label="Cerrar sesión"><LogOut className="size-4" /></button>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-full">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] lg:block">{sidebar}</aside>
+      {mobile && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div className="absolute inset-0 bg-ink-950/60" onClick={() => setMobile(false)} />
+          <div className="anim-slide absolute inset-y-0 left-0 w-[264px]">{sidebar}</div>
+        </div>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col lg:pl-[248px]">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-stone-200 bg-canvas/85 px-4 backdrop-blur sm:px-6">
+          <button className="rounded-lg p-2 text-stone-600 hover:bg-stone-200 lg:hidden" onClick={() => setMobile(true)} aria-label="Menú"><Menu className="size-5" /></button>
+          <button onClick={() => setSearch(true)} className="flex h-10 w-full max-w-md items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-400 hover:border-stone-400">
+            <Search className="size-4" /><span className="flex-1 text-left">Buscar cliente, préstamo, dirección…</span>
+            <kbd className="hidden rounded border border-stone-200 bg-stone-50 px-1.5 text-[11px] text-stone-500 sm:block">Ctrl K</kbd>
+          </button>
+          <div className="flex-1" />
+          <Button variant="primary" className="lg:hidden" size="sm" icon={<Plus className="size-4" />} onClick={() => setNewLoan(true)}>Nuevo</Button>
+        </header>
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+      </div>
+      <NewLoanModal open={newLoan} onClose={() => setNewLoan(false)} />
+      {search && <SearchPalette onClose={() => setSearch(false)} stageLabel={(k) => stageName(meta, k)} />}
+    </div>
+  );
+}
+
+function SearchPalette({ onClose, stageLabel }: { onClose: () => void; stageLabel: (k: string) => string }) {
+  const [q, setQ] = useState('');
+  const [debounced, setDebounced] = useState('');
+  const [idx, setIdx] = useState(0);
+  const nav = useNavigate();
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { const t = setTimeout(() => setDebounced(q), 180); return () => clearTimeout(t); }, [q]);
+  const { data, isFetching } = useQuery({ queryKey: ['search', debounced], queryFn: () => api.get('/api/search' + qs({ q: debounced })), enabled: debounced.trim().length >= 2 });
+  const results = [
+    ...(data?.loans || []).map((l: any) => ({ key: 'l' + l.id, to: `/loans/${l.id}`, icon: FileText, title: l.name, sub: `${l.number} · ${stageLabel(l.stage)} · ${money(l.amount)}${l.property_address ? ' · ' + l.property_address : ''}` })),
+    ...(data?.borrowers || []).map((b: any) => ({ key: 'b' + b.id, to: `/contacts/${b.id}`, icon: Users, title: b.name, sub: [b.email, b.phone].filter(Boolean).join(' · ') || 'Cliente' })),
+    ...(data?.partners || []).map((p: any) => ({ key: 'p' + p.id, to: `/partners/${p.id}`, icon: Building2, title: p.name, sub: p.company || 'Aliado' })),
+  ];
+  useEffect(() => setIdx(0), [debounced]);
+  const go = (to: string) => { nav(to); onClose(); };
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink-950/50 p-4 pt-[12vh] backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="anim-fade w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="flex items-center gap-3 border-b border-stone-200 px-4">
+          <Search className="size-5 text-stone-400" />
+          <input ref={inputRef} autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, # de préstamo, dirección, LLC…"
+            className="h-14 flex-1 bg-transparent text-[16px] outline-none"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') onClose();
+              if (e.key === 'ArrowDown') { e.preventDefault(); setIdx((i) => Math.min(i + 1, results.length - 1)); }
+              if (e.key === 'ArrowUp') { e.preventDefault(); setIdx((i) => Math.max(i - 1, 0)); }
+              if (e.key === 'Enter' && results[idx]) go(results[idx].to);
+            }} />
+          <button onClick={onClose} className="rounded p-1 text-stone-400 hover:bg-stone-100" aria-label="Cerrar"><X className="size-4" /></button>
+        </div>
+        <div className="max-h-[50vh] overflow-y-auto p-2">
+          {debounced.length < 2 ? <p className="px-3 py-6 text-center text-sm text-stone-500">Escribe al menos 2 letras.</p>
+            : !results.length ? <p className="px-3 py-6 text-center text-sm text-stone-500">{isFetching ? 'Buscando…' : 'Sin resultados.'}</p>
+            : results.map((r, i) => (
+              <button key={r.key} onClick={() => go(r.to)} onMouseEnter={() => setIdx(i)}
+                className={clsx('flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left', i === idx ? 'bg-gold-50' : 'hover:bg-stone-50')}>
+                <r.icon className="size-4 shrink-0 text-stone-400" />
+                <span className="min-w-0"><span className="block truncate font-medium">{r.title}</span><span className="block truncate text-xs text-stone-500">{r.sub}</span></span>
+              </button>
+            ))}
+        </div>
+      </div>
+    </div>
+  );
+}

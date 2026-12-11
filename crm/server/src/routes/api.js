@@ -1,0 +1,568 @@
+import QRCode from 'qrcode';
+import { db, audit, getSettings } from '../db.js';
+import { requireUser, publicUser, hashPassword, passwordProblem } from '../auth.js';
+import { STAGES, MILESTONES, PROGRAMS, LEAD_SOURCES, PARTNER_TYPES, ROLES, LOST_REASONS } from '../domain.js';
+import { createLoan, moveStage, logActivity, loanMetrics, seedChecklist } from '../loans.js';
+import { loanContext, renderTemplate, sendMessage, channelsAvailable } from '../notify.js';
+import { storeFile, readFile, deleteFile, token, encryptText, decryptText, newTotpSecret, verifyTotp } from '../crypto.js';
+import { config } from '../config.js';
+import bcrypt from 'bcryptjs';
+
+const STAFF = requireUser();
+const ADMIN = requireUser(['admin']);
+const MANAGERS = requireUser(['admin', 'lo']);
+
+const pick = (obj, keys) => Object.fromEntries(keys.filter((k) => obj[k] !== undefined).map((k) => [k, obj[k] === '' ? null : obj[k]]));
+function update(table, id, fields) {
+  const keys = Object.keys(fields);
+  if (!keys.length) return;
+  const ts = ['loans', 'borrowers'].includes(table) ? ", updated_at = datetime('now')" : '';
+  db.prepare(`UPDATE ${table} SET ${keys.map((k) => `${k} = ?`).join(', ')}${ts} WHERE id = ?`).run(...keys.map((k) => fields[k]), id);
+}
+const notFound = (reply) => reply.code(404).send({ error: 'No encontrado' });
+
+const LOAN_FIELDS = ['co_borrower_id', 'realtor_id', 'title_partner_id', 'lo_id', 'processor_id', 'program', 'purpose', 'occupancy', 'priority',
+  'amount', 'purchase_price', 'appraised_value', 'down_payment', 'rate', 'term_months', 'lender', 'lender_loan_number', 'credit_score',
+  'monthly_income', 'monthly_debts', 'monthly_rent', 'arv', 'rehab_budget', 'comp_bps', 'property_address', 'property_city',
+  'property_state', 'property_zip', 'property_type', 'units', 'lock_date', 'lock_expires', 'contract_date', 'appraisal_due',
+  'contingency_date', 'closing_date', 'funded_date', 'source'];
+const BORROWER_FIELDS = ['first_name', 'last_name', 'email', 'phone', 'language', 'entity_name', 'address', 'city', 'state', 'zip',
+  'birthday', 'source', 'referred_by_partner_id', 'notes', 'tags', 'owner_id'];
+const PARTNER_FIELDS = ['type', 'name', 'company', 'email', 'phone', 'license', 'notes'];
+
+const LOAN_LIST_SQL = `
+  SELECT l.*, b.first_name, b.last_name, b.email AS borrower_email, b.phone AS borrower_phone, b.entity_name,
+    p.name AS realtor_name, u.name AS lo_name,
+    (SELECT COUNT(*) FROM items i WHERE i.loan_id = l.id AND i.status != 'waived') AS items_total,
+    (SELECT COUNT(*) FROM items i WHERE i.loan_id = l.id AND i.status IN ('approved','received')) AS items_done,
+    (SELECT COUNT(*) FROM tasks t WHERE t.loan_id = l.id AND t.done_at IS NULL) AS open_tasks
+  FROM loans l JOIN borrowers b ON b.id = l.borrower_id
+  LEFT JOIN partners p ON p.id = l.realtor_id LEFT JOIN users u ON u.id = l.lo_id`;
+const withMetrics = (l) => ({ ...l, ...loanMetrics(l) });
+
+export default async function api(app) {
+  // ---------- meta ----------
+  app.get('/api/meta', { preHandler: STAFF }, async () => ({
+    stages: STAGES, milestones: MILESTONES, programs: PROGRAMS, sources: LEAD_SOURCES, partnerTypes: PARTNER_TYPES,
+    roles: ROLES, lostReasons: LOST_REASONS, settings: getSettings(), channels: channelsAvailable(),
+    users: db.prepare('SELECT id, name, role, email, phone FROM users WHERE active = 1 ORDER BY name').all(),
+    publicUrl: config.publicUrl,
+  }));
+
+  // ---------- dashboard ----------
+  app.get('/api/dashboard', { preHandler: STAFF }, async (req) => {
+    const s = getSettings();
+    const mine = req.query.scope === 'mine' ? req.user.id : null;
+    const scope = mine ? ' AND l.lo_id = ' + Number(mine) : '';
+    const active = db.prepare(`${LOAN_LIST_SQL} WHERE l.status = 'active' ${scope}`).all().map(withMetrics);
+    const month = new Date().toISOString().slice(0, 7), year = month.slice(0, 4);
+    const closed = db.prepare(`SELECT l.amount, l.comp_bps, l.funded_date FROM loans l WHERE l.status = 'closed' ${scope}`).all();
+    const closedMonth = closed.filter((l) => (l.funded_date || '').startsWith(month));
+    const closedYear = closed.filter((l) => (l.funded_date || '').startsWith(year));
+    const sum = (a, f) => a.reduce((x, l) => x + (Number(f(l)) || 0), 0);
+    const today = new Date().toISOString().slice(0, 10);
+    const in14 = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
+    const staleDays = Number(s.stale_days || 14), lockWarn = Number(s.lock_warning_days || 7);
+    const alerts = [];
+    for (const l of active) {
+      const who = `${l.first_name} ${l.last_name}`.trim();
+      if (l.lockDays !== null && l.lockDays <= lockWarn && !['lead', 'contacted'].includes(l.stage))
+        alerts.push({ level: l.lockDays <= 2 ? 'high' : 'medium', type: 'lock', loan_id: l.id, who, text: l.lockDays < 0 ? `Rate lock VENCIDO hace ${-l.lockDays} días` : `Rate lock vence en ${l.lockDays} días` });
+      if (l.closing_date && l.closing_date >= today && l.closing_date <= in14)
+        alerts.push({ level: 'info', type: 'closing', loan_id: l.id, who, text: `Cierre el ${l.closing_date} · ${l.items_total - l.items_done} docs pendientes` });
+      if (l.closing_date && l.closing_date < today)
+        alerts.push({ level: 'high', type: 'closing', loan_id: l.id, who, text: `Fecha de cierre pasada (${l.closing_date}) — actualizar` });
+      if (l.daysInStage >= staleDays && l.stage !== 'lead')
+        alerts.push({ level: 'medium', type: 'stale', loan_id: l.id, who, text: `${l.daysInStage} días sin avanzar de etapa` });
+      if (l.stage === 'lead' && l.daysInStage >= 1)
+        alerts.push({ level: 'high', type: 'lead', loan_id: l.id, who, text: `Lead sin contactar hace ${l.daysInStage} días` });
+      if (l.appraisal_due && l.appraisal_due <= in14 && l.appraisal_due >= today && ['contract', 'processing'].includes(l.stage))
+        alerts.push({ level: 'info', type: 'appraisal', loan_id: l.id, who, text: `Avalúo esperado el ${l.appraisal_due}` });
+    }
+    const order = { high: 0, medium: 1, info: 2 };
+    alerts.sort((a, b) => order[a.level] - order[b.level]);
+    const tasks = db.prepare(`SELECT t.*, b.first_name || ' ' || b.last_name AS borrower, l.number FROM tasks t
+      LEFT JOIN loans l ON l.id = t.loan_id LEFT JOIN borrowers b ON b.id = l.borrower_id
+      WHERE t.done_at IS NULL AND (t.assigned_to = ? OR t.assigned_to IS NULL) AND (t.due_date IS NULL OR t.due_date <= ?)
+      ORDER BY t.due_date LIMIT 12`).all(req.user.id, today);
+    const byStage = STAGES.filter((st) => st.key !== 'closed').map((st) => {
+      const ls = active.filter((l) => l.stage === st.key);
+      return { key: st.key, name: st.name, count: ls.length, volume: sum(ls, (l) => l.amount) };
+    });
+    const months = [];
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i);
+      const k = d.toISOString().slice(0, 7);
+      const ls = closed.filter((l) => (l.funded_date || '').startsWith(k));
+      months.push({ month: k, label: d.toLocaleDateString('es-US', { month: 'short' }), count: ls.length, volume: sum(ls, (l) => l.amount) });
+    }
+    const leads30 = db.prepare(`SELECT COUNT(*) n FROM loans l WHERE l.created_at >= datetime('now','-30 days') ${scope}`).get().n;
+    const upcoming = active.filter((l) => l.closing_date && l.closing_date >= today).sort((a, b) => a.closing_date.localeCompare(b.closing_date)).slice(0, 6);
+    const recent = db.prepare(`SELECT a.*, b.first_name || ' ' || b.last_name AS borrower, u.name AS user_name FROM activities a
+      LEFT JOIN loans l ON l.id = a.loan_id LEFT JOIN borrowers b ON b.id = l.borrower_id LEFT JOIN users u ON u.id = a.user_id
+      ORDER BY a.id DESC LIMIT 10`).all();
+    return {
+      kpis: {
+        activeCount: active.filter((l) => !['lead', 'contacted'].includes(l.stage)).length,
+        leadsOpen: active.filter((l) => ['lead', 'contacted'].includes(l.stage)).length,
+        pipelineVolume: sum(active.filter((l) => !['lead', 'contacted'].includes(l.stage)), (l) => l.amount),
+        closedMonthCount: closedMonth.length, closedMonthVolume: sum(closedMonth, (l) => l.amount),
+        closedYearCount: closedYear.length, closedYearVolume: sum(closedYear, (l) => l.amount),
+        revenueYear: sum(closedYear, (l) => (l.amount && l.comp_bps ? (l.amount * l.comp_bps) / 1e4 : 0)),
+        leads30,
+      },
+      alerts: alerts.slice(0, 20), tasks, byStage, months, upcoming, recent,
+    };
+  });
+
+  // ---------- loans ----------
+  app.get('/api/loans', { preHandler: STAFF }, async (req) => {
+    const { status = 'active', q, program, lo } = req.query;
+    const where = [], args = [];
+    if (status !== 'all') { where.push('l.status = ?'); args.push(status); }
+    if (program) { where.push('l.program = ?'); args.push(program); }
+    if (lo) { where.push('l.lo_id = ?'); args.push(Number(lo)); }
+    if (q) {
+      where.push("(b.first_name || ' ' || b.last_name LIKE ? OR b.email LIKE ? OR b.phone LIKE ? OR l.number LIKE ? OR l.property_address LIKE ? OR b.entity_name LIKE ?)");
+      args.push(...Array(6).fill(`%${q}%`));
+    }
+    return db.prepare(`${LOAN_LIST_SQL} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY l.updated_at DESC LIMIT 1000`).all(...args).map(withMetrics);
+  });
+
+  app.post('/api/loans', { preHandler: STAFF }, async (req, reply) => {
+    const body = req.body || {};
+    let borrowerId = body.borrower_id;
+    if (!PROGRAMS[body.program]) return reply.code(400).send({ error: 'Programa inválido' });
+    const tx = db.transaction(() => {
+      if (!borrowerId) {
+        const b = body.borrower || {};
+        if (!b.first_name) throw Object.assign(new Error('El nombre del cliente es obligatorio'), { statusCode: 400 });
+        const f = pick({ ...b, source: b.source || body.source, owner_id: req.user.id, referred_by_partner_id: body.realtor_id || null }, BORROWER_FIELDS);
+        const keys = Object.keys(f);
+        borrowerId = db.prepare(`INSERT INTO borrowers (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`).run(...keys.map((k) => f[k])).lastInsertRowid;
+      }
+      return createLoan({ ...pick(body, LOAN_FIELDS), stage: body.stage, borrower_id: borrowerId, lo_id: body.lo_id || req.user.id }, req.user.id);
+    });
+    try {
+      const id = tx();
+      audit(req, 'create', 'loan', id);
+      return { id };
+    } catch (e) { return reply.code(e.statusCode || 500).send({ error: e.message }); }
+  });
+
+  app.get('/api/loans/:id', { preHandler: STAFF }, async (req, reply) => {
+    const loan = db.prepare(`${LOAN_LIST_SQL} WHERE l.id = ?`).get(req.params.id);
+    if (!loan) return notFound(reply);
+    audit(req, 'view', 'loan', loan.id);
+    const b = (id) => (id ? db.prepare('SELECT id, first_name, last_name, email, phone, language, entity_name, address, city, state, zip, sensitive IS NOT NULL AS has_sensitive FROM borrowers WHERE id = ?').get(id) : null);
+    const p = (id) => (id ? db.prepare('SELECT * FROM partners WHERE id = ?').get(id) : null);
+    return {
+      loan: withMetrics(loan),
+      borrower: b(loan.borrower_id), coBorrower: b(loan.co_borrower_id), realtor: p(loan.realtor_id), title: p(loan.title_partner_id),
+      items: db.prepare('SELECT * FROM items WHERE loan_id = ? ORDER BY kind, sort, id').all(loan.id),
+      files: db.prepare('SELECT id, item_id, name, mime, size, uploaded_by, uploader_name, created_at FROM files WHERE loan_id = ? ORDER BY id DESC').all(loan.id),
+      tasks: db.prepare('SELECT t.*, u.name AS assignee FROM tasks t LEFT JOIN users u ON u.id = t.assigned_to WHERE loan_id = ? ORDER BY done_at IS NOT NULL, due_date').all(loan.id),
+      activities: db.prepare('SELECT a.*, u.name AS user_name FROM activities a LEFT JOIN users u ON u.id = a.user_id WHERE loan_id = ? ORDER BY a.id DESC LIMIT 300').all(loan.id),
+      history: db.prepare('SELECT * FROM stage_history WHERE loan_id = ? ORDER BY id').all(loan.id),
+      otherLoans: db.prepare('SELECT id, number, program, stage, status, amount FROM loans WHERE borrower_id = ? AND id != ?').all(loan.borrower_id, loan.id),
+      portalUrl: `${config.publicUrl}/p/${loan.portal_token}`,
+    };
+  });
+
+  app.patch('/api/loans/:id', { preHandler: STAFF }, async (req, reply) => {
+    const loan = db.prepare('SELECT * FROM loans WHERE id = ?').get(req.params.id);
+    if (!loan) return notFound(reply);
+    const f = pick(req.body || {}, LOAN_FIELDS);
+    if (f.program && !PROGRAMS[f.program]) return reply.code(400).send({ error: 'Programa inválido' });
+    update('loans', loan.id, f);
+    const labels = { lock_expires: 'Rate lock vence', closing_date: 'Fecha de cierre', rate: 'Tasa', amount: 'Monto', program: 'Programa', lender: 'Lender' };
+    const changed = Object.keys(f).filter((k) => String(loan[k] ?? '') !== String(f[k] ?? '') && labels[k]);
+    if (changed.length) logActivity(loan.id, 'system', changed.map((k) => `${labels[k]}: ${loan[k] ?? '—'} → ${f[k] ?? '—'}`).join(' · '), { userId: req.user.id });
+    if (f.program && f.program !== loan.program && req.body.reseed_checklist) seedChecklist(loan.id, f.program);
+    audit(req, 'update', 'loan', loan.id, { fields: Object.keys(f) });
+    return { ok: true };
+  });
+
+  app.post('/api/loans/:id/stage', { preHandler: STAFF }, async (req, reply) => {
+    try { moveStage(Number(req.params.id), req.body?.stage, req.user.id); audit(req, 'stage', 'loan', Number(req.params.id), { stage: req.body?.stage }); return { ok: true }; }
+    catch (e) { return reply.code(400).send({ error: e.message }); }
+  });
+
+  app.post('/api/loans/:id/status', { preHandler: STAFF }, async (req, reply) => {
+    const { status, reason } = req.body || {};
+    if (!['active', 'lost', 'on_hold'].includes(status)) return reply.code(400).send({ error: 'Estado inválido' });
+    db.prepare("UPDATE loans SET status = ?, lost_reason = ?, updated_at = datetime('now') WHERE id = ?").run(status, status === 'lost' ? reason || null : null, req.params.id);
+    const txt = { active: 'Reactivado', lost: `Marcado como perdido${reason ? ': ' + reason : ''}`, on_hold: 'Puesto en pausa' }[status];
+    logActivity(Number(req.params.id), 'system', txt, { userId: req.user.id });
+    if (status === 'lost') {
+      const d = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
+      db.prepare('INSERT INTO tasks (loan_id, title, due_date, assigned_to, created_by, automated) VALUES (?,?,?,?,?,1)').run(req.params.id, 'Seguimiento 90 días a lead perdido', d, req.user.id, req.user.id);
+    }
+    audit(req, 'status', 'loan', Number(req.params.id), { status });
+    return { ok: true };
+  });
+
+  app.delete('/api/loans/:id', { preHandler: MANAGERS }, async (req) => {
+    for (const f of db.prepare('SELECT storage_key FROM files WHERE loan_id = ?').all(req.params.id)) deleteFile(f.storage_key);
+    db.prepare('DELETE FROM loans WHERE id = ?').run(req.params.id);
+    audit(req, 'delete', 'loan', Number(req.params.id));
+    return { ok: true };
+  });
+
+  app.post('/api/loans/:id/portal-token', { preHandler: MANAGERS }, async (req) => {
+    db.prepare('UPDATE loans SET portal_token = ? WHERE id = ?').run(token(18), req.params.id);
+    audit(req, 'rotate_portal', 'loan', Number(req.params.id));
+    return { ok: true };
+  });
+
+  // ---------- items (documents & conditions) ----------
+  app.post('/api/loans/:id/items', { preHandler: STAFF }, async (req) => {
+    const { name, kind = 'doc', description, due_date, borrower_visible = 1 } = req.body || {};
+    const sort = db.prepare('SELECT COALESCE(MAX(sort),0)+1 s FROM items WHERE loan_id = ?').get(req.params.id).s;
+    const id = db.prepare('INSERT INTO items (loan_id, kind, name, description, due_date, borrower_visible, sort) VALUES (?,?,?,?,?,?,?)')
+      .run(req.params.id, kind === 'condition' ? 'condition' : 'doc', String(name || 'Documento'), description || null, due_date || null, borrower_visible ? 1 : 0, sort).lastInsertRowid;
+    logActivity(Number(req.params.id), 'system', `${kind === 'condition' ? 'Condición' : 'Documento'} agregado: ${name}`, { userId: req.user.id });
+    return { id };
+  });
+  app.patch('/api/items/:id', { preHandler: STAFF }, async (req, reply) => {
+    const it = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
+    if (!it) return notFound(reply);
+    const f = pick(req.body || {}, ['name', 'description', 'status', 'due_date', 'borrower_visible', 'kind']);
+    if (f.status && !['needed', 'received', 'review', 'approved', 'rejected', 'waived'].includes(f.status)) return reply.code(400).send({ error: 'Estado inválido' });
+    update('items', it.id, { ...f, updated_at: new Date().toISOString() });
+    if (f.status && f.status !== it.status) {
+      const st = { needed: 'Pendiente', received: 'Recibido', review: 'En revisión', approved: 'Aprobado', rejected: 'Rechazado', waived: 'No aplica' }[f.status];
+      logActivity(it.loan_id, 'doc', `"${it.name}" → ${st}${req.body.reason ? ': ' + req.body.reason : ''}`, { userId: req.user.id });
+    }
+    return { ok: true };
+  });
+  app.delete('/api/items/:id', { preHandler: STAFF }, async (req) => { db.prepare('DELETE FROM items WHERE id = ?').run(req.params.id); return { ok: true }; });
+
+  // ---------- files (encrypted at rest) ----------
+  app.post('/api/loans/:id/files', { preHandler: STAFF }, async (req, reply) => {
+    const loanId = Number(req.params.id);
+    if (!db.prepare('SELECT 1 FROM loans WHERE id = ?').get(loanId)) return notFound(reply);
+    let itemId = null; const saved = [];
+    for await (const part of req.parts()) {
+      if (part.type === 'field' && part.fieldname === 'item_id') itemId = Number(part.value) || null;
+      if (part.type === 'file') {
+        const buf = await part.toBuffer();
+        const key = storeFile(buf);
+        const id = db.prepare('INSERT INTO files (loan_id, item_id, name, mime, size, storage_key, uploaded_by, uploader_name) VALUES (?,?,?,?,?,?,?,?)')
+          .run(loanId, itemId, part.filename.slice(0, 200), part.mimetype, buf.length, key, 'staff', req.user.name).lastInsertRowid;
+        saved.push(id);
+        if (itemId) db.prepare("UPDATE items SET status = CASE WHEN status IN ('needed','rejected') THEN 'received' ELSE status END, updated_at = datetime('now') WHERE id = ?").run(itemId);
+        logActivity(loanId, 'upload', `Archivo subido: ${part.filename}`, { userId: req.user.id });
+      }
+    }
+    audit(req, 'upload', 'loan', loanId, { files: saved });
+    return { ids: saved };
+  });
+  app.get('/api/files/:id', { preHandler: STAFF }, async (req, reply) => {
+    const f = db.prepare('SELECT * FROM files WHERE id = ?').get(req.params.id);
+    if (!f) return notFound(reply);
+    audit(req, 'download', 'file', f.id, { loan: f.loan_id });
+    reply.header('Content-Type', f.mime || 'application/octet-stream');
+    reply.header('Content-Disposition', `${req.query.inline ? 'inline' : 'attachment'}; filename="${encodeURIComponent(f.name)}"`);
+    reply.header('Cache-Control', 'private, no-store');
+    return reply.send(readFile(f.storage_key));
+  });
+  app.delete('/api/files/:id', { preHandler: STAFF }, async (req) => {
+    const f = db.prepare('SELECT * FROM files WHERE id = ?').get(req.params.id);
+    if (f) { deleteFile(f.storage_key); db.prepare('DELETE FROM files WHERE id = ?').run(f.id); logActivity(f.loan_id, 'system', `Archivo eliminado: ${f.name}`, { userId: req.user.id }); audit(req, 'delete', 'file', f.id); }
+    return { ok: true };
+  });
+
+  // ---------- tasks ----------
+  app.get('/api/tasks', { preHandler: STAFF }, async (req) => {
+    const { scope = 'mine', status = 'open' } = req.query;
+    const where = [status === 'done' ? 't.done_at IS NOT NULL' : 't.done_at IS NULL'];
+    const args = [];
+    if (scope === 'mine') { where.push('t.assigned_to = ?'); args.push(req.user.id); }
+    return db.prepare(`SELECT t.*, u.name AS assignee, l.number, l.stage, b.first_name || ' ' || b.last_name AS borrower FROM tasks t
+      LEFT JOIN users u ON u.id = t.assigned_to LEFT JOIN loans l ON l.id = t.loan_id LEFT JOIN borrowers b ON b.id = l.borrower_id
+      WHERE ${where.join(' AND ')} ORDER BY ${status === 'done' ? 't.done_at DESC' : "COALESCE(t.due_date,'9999')"} LIMIT 500`).all(...args);
+  });
+  app.post('/api/tasks', { preHandler: STAFF }, async (req) => {
+    const { loan_id, title, notes, due_date, priority = 'normal', assigned_to } = req.body || {};
+    const id = db.prepare('INSERT INTO tasks (loan_id, title, notes, due_date, priority, assigned_to, created_by) VALUES (?,?,?,?,?,?,?)')
+      .run(loan_id || null, String(title || 'Tarea'), notes || null, due_date || null, priority, assigned_to || req.user.id, req.user.id).lastInsertRowid;
+    return { id };
+  });
+  app.patch('/api/tasks/:id', { preHandler: STAFF }, async (req) => {
+    const f = pick(req.body || {}, ['title', 'notes', 'due_date', 'priority', 'assigned_to']);
+    if ('done' in (req.body || {})) {
+      f.done_at = req.body.done ? new Date().toISOString() : null;
+      const t = db.prepare('SELECT loan_id, title FROM tasks WHERE id = ?').get(req.params.id);
+      if (t?.loan_id && req.body.done) logActivity(t.loan_id, 'task', `Tarea completada: ${t.title}`, { userId: req.user.id });
+    }
+    update('tasks', Number(req.params.id), f);
+    return { ok: true };
+  });
+  app.delete('/api/tasks/:id', { preHandler: STAFF }, async (req) => { db.prepare('DELETE FROM tasks WHERE id = ?').run(req.params.id); return { ok: true }; });
+
+  // ---------- activities & messages ----------
+  app.post('/api/loans/:id/activities', { preHandler: STAFF }, async (req) => {
+    const { type = 'note', body } = req.body || {};
+    const t = ['note', 'call', 'meeting', 'whatsapp'].includes(type) ? type : 'note';
+    logActivity(Number(req.params.id), t, String(body || ''), { userId: req.user.id });
+    return { ok: true };
+  });
+
+  app.post('/api/loans/:id/render', { preHandler: STAFF }, async (req) => {
+    const ctx = loanContext(Number(req.params.id));
+    return { subject: renderTemplate(req.body?.subject || '', ctx), body: renderTemplate(req.body?.body || '', ctx) };
+  });
+
+  app.post('/api/loans/:id/messages', { preHandler: STAFF }, async (req, reply) => {
+    const loanId = Number(req.params.id);
+    const ctx = loanContext(loanId);
+    if (!ctx) return notFound(reply);
+    const { channel, recipients = [], subject, body } = req.body || {};
+    if (!['email', 'sms'].includes(channel)) return reply.code(400).send({ error: 'Canal inválido' });
+    const targets = [];
+    for (const r of recipients) {
+      const person = r === 'borrower' ? ctx.borrower : r === 'realtor' ? ctx.realtor : null;
+      const addr = person ? (channel === 'email' ? person.email : person.phone) : r;
+      if (addr) targets.push(addr);
+    }
+    if (!targets.length) return reply.code(400).send({ error: 'No hay destinatarios con ' + (channel === 'email' ? 'email' : 'teléfono') });
+    const results = [];
+    for (const to of targets) results.push({ to, ...(await sendMessage({ loanId, channel, to, subject: renderTemplate(subject || '', ctx), body: renderTemplate(body || '', ctx), userId: req.user.id })) });
+    return { results };
+  });
+
+  // ---------- borrowers ----------
+  app.get('/api/borrowers', { preHandler: STAFF }, async (req) => {
+    const q = req.query.q ? `%${req.query.q}%` : null;
+    return db.prepare(`SELECT b.*, (SELECT COUNT(*) FROM loans WHERE borrower_id = b.id) AS loans_count,
+      (SELECT COUNT(*) FROM loans WHERE borrower_id = b.id AND status = 'closed') AS closed_count,
+      (SELECT COALESCE(SUM(amount),0) FROM loans WHERE borrower_id = b.id AND status = 'closed') AS closed_volume,
+      (SELECT MAX(created_at) FROM loans WHERE borrower_id = b.id) AS last_loan_at
+      FROM borrowers b ${q ? "WHERE b.first_name || ' ' || b.last_name LIKE ? OR b.email LIKE ? OR b.phone LIKE ? OR b.entity_name LIKE ?" : ''}
+      ORDER BY b.updated_at DESC LIMIT 1000`).all(...(q ? [q, q, q, q] : [])).map(({ sensitive, ...b }) => ({ ...b, has_sensitive: !!sensitive }));
+  });
+  app.post('/api/borrowers', { preHandler: STAFF }, async (req, reply) => {
+    const f = pick({ ...req.body, owner_id: req.user.id }, BORROWER_FIELDS);
+    if (!f.first_name) return reply.code(400).send({ error: 'El nombre es obligatorio' });
+    const keys = Object.keys(f);
+    const id = db.prepare(`INSERT INTO borrowers (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`).run(...keys.map((k) => f[k])).lastInsertRowid;
+    audit(req, 'create', 'borrower', Number(id));
+    return { id };
+  });
+  app.get('/api/borrowers/:id', { preHandler: STAFF }, async (req, reply) => {
+    const b = db.prepare('SELECT * FROM borrowers WHERE id = ?').get(req.params.id);
+    if (!b) return notFound(reply);
+    const { sensitive, ...rest } = b;
+    return {
+      borrower: { ...rest, has_sensitive: !!sensitive },
+      loans: db.prepare(`${LOAN_LIST_SQL} WHERE l.borrower_id = ? OR l.co_borrower_id = ? ORDER BY l.id DESC`).all(b.id, b.id).map(withMetrics),
+    };
+  });
+  app.patch('/api/borrowers/:id', { preHandler: STAFF }, async (req) => {
+    update('borrowers', Number(req.params.id), pick(req.body || {}, BORROWER_FIELDS));
+    audit(req, 'update', 'borrower', Number(req.params.id));
+    return { ok: true };
+  });
+  app.delete('/api/borrowers/:id', { preHandler: ADMIN }, async (req) => {
+    for (const f of db.prepare('SELECT f.storage_key FROM files f JOIN loans l ON l.id = f.loan_id WHERE l.borrower_id = ?').all(req.params.id)) deleteFile(f.storage_key);
+    db.prepare('DELETE FROM borrowers WHERE id = ?').run(req.params.id);
+    audit(req, 'delete', 'borrower', Number(req.params.id));
+    return { ok: true };
+  });
+  // Sensitive PII (SSN, DOB, ID numbers) is encrypted and every reveal is audited.
+  app.get('/api/borrowers/:id/sensitive', { preHandler: requireUser(['admin', 'lo', 'processor']) }, async (req) => {
+    const b = db.prepare('SELECT sensitive FROM borrowers WHERE id = ?').get(req.params.id);
+    audit(req, 'reveal_pii', 'borrower', Number(req.params.id));
+    return b?.sensitive ? JSON.parse(decryptText(b.sensitive)) : {};
+  });
+  app.put('/api/borrowers/:id/sensitive', { preHandler: requireUser(['admin', 'lo', 'processor']) }, async (req) => {
+    const data = pick(req.body || {}, ['ssn', 'dob', 'id_number', 'id_state', 'id_expires', 'itin']);
+    db.prepare('UPDATE borrowers SET sensitive = ? WHERE id = ?').run(encryptText(JSON.stringify(data)), req.params.id);
+    audit(req, 'update_pii', 'borrower', Number(req.params.id));
+    return { ok: true };
+  });
+
+  // ---------- partners ----------
+  app.get('/api/partners', { preHandler: STAFF }, async () =>
+    db.prepare(`SELECT p.*,
+      (SELECT COUNT(*) FROM loans WHERE realtor_id = p.id) AS loans_count,
+      (SELECT COUNT(*) FROM loans WHERE realtor_id = p.id AND status = 'active') AS active_count,
+      (SELECT COUNT(*) FROM loans WHERE realtor_id = p.id AND status = 'closed') AS closed_count,
+      (SELECT COALESCE(SUM(amount),0) FROM loans WHERE realtor_id = p.id AND status = 'closed') AS closed_volume
+      FROM partners p ORDER BY closed_volume DESC, p.name`).all().map((p) => ({ ...p, portal_url: p.portal_token ? `${config.publicUrl}/r/${p.portal_token}` : null })));
+  app.post('/api/partners', { preHandler: STAFF }, async (req, reply) => {
+    const f = pick(req.body || {}, PARTNER_FIELDS);
+    if (!f.name) return reply.code(400).send({ error: 'El nombre es obligatorio' });
+    f.portal_token = token(18);
+    const keys = Object.keys(f);
+    const id = db.prepare(`INSERT INTO partners (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`).run(...keys.map((k) => f[k])).lastInsertRowid;
+    return { id };
+  });
+  app.get('/api/partners/:id', { preHandler: STAFF }, async (req, reply) => {
+    const p = db.prepare('SELECT * FROM partners WHERE id = ?').get(req.params.id);
+    if (!p) return notFound(reply);
+    return { partner: { ...p, portal_url: p.portal_token ? `${config.publicUrl}/r/${p.portal_token}` : null },
+      loans: db.prepare(`${LOAN_LIST_SQL} WHERE l.realtor_id = ? OR l.title_partner_id = ? ORDER BY l.id DESC`).all(p.id, p.id).map(withMetrics) };
+  });
+  app.patch('/api/partners/:id', { preHandler: STAFF }, async (req) => { update('partners', Number(req.params.id), pick(req.body || {}, PARTNER_FIELDS)); return { ok: true }; });
+  app.post('/api/partners/:id/portal-token', { preHandler: MANAGERS }, async (req) => { db.prepare('UPDATE partners SET portal_token = ? WHERE id = ?').run(token(18), req.params.id); return { ok: true }; });
+  app.delete('/api/partners/:id', { preHandler: MANAGERS }, async (req) => { db.prepare('DELETE FROM partners WHERE id = ?').run(req.params.id); return { ok: true }; });
+
+  // ---------- global search ----------
+  app.get('/api/search', { preHandler: STAFF }, async (req) => {
+    const q = `%${String(req.query.q || '').trim()}%`;
+    if (q.length < 4) return { loans: [], borrowers: [], partners: [] };
+    return {
+      loans: db.prepare(`SELECT l.id, l.number, l.stage, l.status, l.program, l.amount, b.first_name || ' ' || b.last_name AS name, l.property_address FROM loans l JOIN borrowers b ON b.id = l.borrower_id
+        WHERE b.first_name || ' ' || b.last_name LIKE ? OR l.number LIKE ? OR l.property_address LIKE ? OR b.entity_name LIKE ? ORDER BY l.updated_at DESC LIMIT 8`).all(q, q, q, q),
+      borrowers: db.prepare(`SELECT id, first_name || ' ' || last_name AS name, email, phone FROM borrowers WHERE first_name || ' ' || last_name LIKE ? OR email LIKE ? OR phone LIKE ? LIMIT 6`).all(q, q, q),
+      partners: db.prepare('SELECT id, name, company, type FROM partners WHERE name LIKE ? OR company LIKE ? LIMIT 6').all(q, q),
+    };
+  });
+
+  // ---------- reports ----------
+  app.get('/api/reports', { preHandler: STAFF }, async (req) => {
+    const from = req.query.from || new Date(new Date().getFullYear(), 0, 1).toISOString().slice(0, 10);
+    const to = req.query.to || new Date().toISOString().slice(0, 10);
+    const loans = db.prepare(`${LOAN_LIST_SQL} WHERE date(l.created_at) BETWEEN ? AND ?`).all(from, to);
+    const closedIn = db.prepare(`${LOAN_LIST_SQL} WHERE l.status = 'closed' AND l.funded_date BETWEEN ? AND ?`).all(from, to);
+    const group = (arr, key) => {
+      const m = {};
+      for (const l of arr) { const k = key(l) || 'Sin dato'; m[k] ??= { key: k, leads: 0, closed: 0, volume: 0, lost: 0 }; m[k].leads++; if (l.status === 'closed') { m[k].closed++; m[k].volume += l.amount || 0; } if (l.status === 'lost') m[k].lost++; }
+      return Object.values(m).map((r) => ({ ...r, conversion: r.leads ? Math.round((r.closed / r.leads) * 100) : 0 })).sort((a, b) => b.leads - a.leads);
+    };
+    // Funnel: how many loans created in range reached each stage
+    const reached = db.prepare(`SELECT h.to_stage, COUNT(DISTINCT h.loan_id) n FROM stage_history h JOIN loans l ON l.id = h.loan_id WHERE date(l.created_at) BETWEEN ? AND ? GROUP BY h.to_stage`).all(from, to);
+    const idx = Object.fromEntries(STAGES.map((s, i) => [s.key, i]));
+    const maxStage = {};
+    for (const h of db.prepare('SELECT h.loan_id, h.to_stage FROM stage_history h JOIN loans l ON l.id = h.loan_id WHERE date(l.created_at) BETWEEN ? AND ?').all(from, to))
+      maxStage[h.loan_id] = Math.max(maxStage[h.loan_id] ?? 0, idx[h.to_stage] ?? 0);
+    const funnel = STAGES.map((s, i) => ({ key: s.key, name: s.name, count: Object.values(maxStage).filter((m) => m >= i).length }));
+    void reached;
+    // Average days spent in each stage (from history transitions)
+    const hist = db.prepare('SELECT loan_id, to_stage, at FROM stage_history ORDER BY loan_id, id').all();
+    const dur = {};
+    for (let i = 0; i < hist.length - 1; i++) {
+      if (hist[i].loan_id !== hist[i + 1].loan_id) continue;
+      const d = (new Date(hist[i + 1].at + 'Z') - new Date(hist[i].at + 'Z')) / 864e5;
+      (dur[hist[i].to_stage] ??= []).push(d);
+    }
+    const stageDays = STAGES.filter((s) => s.key !== 'closed').map((s) => ({ key: s.key, name: s.name, days: dur[s.key]?.length ? +(dur[s.key].reduce((a, b) => a + b, 0) / dur[s.key].length).toFixed(1) : null }));
+    const cycle = closedIn.filter((l) => l.funded_date).map((l) => (new Date(l.funded_date) - new Date(l.created_at.slice(0, 10))) / 864e5);
+    const lost = group(loans.filter((l) => l.status === 'lost'), (l) => l.lost_reason).map((r) => ({ key: r.key, count: r.leads }));
+    return {
+      from, to,
+      totals: {
+        leads: loans.length, closed: closedIn.length, volume: closedIn.reduce((a, l) => a + (l.amount || 0), 0),
+        revenue: closedIn.reduce((a, l) => a + (l.amount && l.comp_bps ? (l.amount * l.comp_bps) / 1e4 : 0), 0),
+        avgLoan: closedIn.length ? closedIn.reduce((a, l) => a + (l.amount || 0), 0) / closedIn.length : 0,
+        avgCycle: cycle.length ? Math.round(cycle.reduce((a, b) => a + b, 0) / cycle.length) : null,
+        lost: loans.filter((l) => l.status === 'lost').length,
+      },
+      bySource: group(loans, (l) => l.source), byProgram: group(loans, (l) => PROGRAMS[l.program]?.name),
+      byRealtor: group(loans.filter((l) => l.realtor_name), (l) => l.realtor_name), byLo: group(loans, (l) => l.lo_name),
+      funnel, stageDays, lost,
+    };
+  });
+
+  app.get('/api/export/loans.csv', { preHandler: MANAGERS }, async (req, reply) => {
+    const rows = db.prepare(`${LOAN_LIST_SQL} ORDER BY l.id`).all();
+    const cols = ['number', 'first_name', 'last_name', 'borrower_email', 'borrower_phone', 'program', 'purpose', 'stage', 'status', 'amount', 'purchase_price', 'rate', 'lender', 'property_address', 'property_city', 'property_state', 'closing_date', 'funded_date', 'lock_expires', 'source', 'realtor_name', 'lo_name', 'created_at'];
+    const esc = (v) => (v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+    audit(req, 'export', 'loans', null, { rows: rows.length });
+    reply.header('Content-Type', 'text/csv; charset=utf-8').header('Content-Disposition', 'attachment; filename="prestamos.csv"');
+    return '﻿' + [cols.join(','), ...rows.map((r) => cols.map((c) => esc(r[c])).join(','))].join('\n');
+  });
+
+  // ---------- templates & automations ----------
+  app.get('/api/templates', { preHandler: STAFF }, async () => db.prepare('SELECT * FROM templates ORDER BY id').all());
+  app.post('/api/templates', { preHandler: MANAGERS }, async (req) => {
+    const { name, subject, body, channel = 'any' } = req.body || {};
+    return { id: db.prepare('INSERT INTO templates (name, subject, body, channel) VALUES (?,?,?,?)').run(name || 'Plantilla', subject || null, body || '', channel).lastInsertRowid };
+  });
+  app.patch('/api/templates/:id', { preHandler: MANAGERS }, async (req) => { update('templates', Number(req.params.id), pick(req.body || {}, ['name', 'subject', 'body', 'channel'])); return { ok: true }; });
+  app.delete('/api/templates/:id', { preHandler: MANAGERS }, async (req) => { db.prepare('DELETE FROM templates WHERE id = ?').run(req.params.id); return { ok: true }; });
+
+  app.get('/api/automations', { preHandler: STAFF }, async () => db.prepare('SELECT * FROM automations ORDER BY id').all());
+  app.post('/api/automations', { preHandler: MANAGERS }, async (req) => {
+    const { stage, action, title, days, template, recipient } = req.body || {};
+    return { id: db.prepare('INSERT INTO automations (stage, action, title, days, template, recipient) VALUES (?,?,?,?,?,?)').run(stage, action, title || null, Number(days) || 0, template || null, recipient || null).lastInsertRowid };
+  });
+  app.patch('/api/automations/:id', { preHandler: MANAGERS }, async (req) => { update('automations', Number(req.params.id), pick(req.body || {}, ['stage', 'action', 'title', 'days', 'template', 'recipient', 'active'])); return { ok: true }; });
+  app.delete('/api/automations/:id', { preHandler: MANAGERS }, async (req) => { db.prepare('DELETE FROM automations WHERE id = ?').run(req.params.id); return { ok: true }; });
+
+  // ---------- settings, users, audit ----------
+  app.put('/api/settings', { preHandler: ADMIN }, async (req) => {
+    const ins = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+    for (const [k, v] of Object.entries(req.body || {})) if (/^[a-z_]+$/.test(k)) ins.run(k, String(v ?? ''));
+    audit(req, 'update', 'settings');
+    return { ok: true };
+  });
+  app.get('/api/users', { preHandler: STAFF }, async () => db.prepare('SELECT * FROM users ORDER BY name').all().map(publicUser));
+  app.post('/api/users', { preHandler: ADMIN }, async (req, reply) => {
+    const { email, name, role = 'lo', password, phone, nmls, title } = req.body || {};
+    const prob = passwordProblem(password);
+    if (!email || !name) return reply.code(400).send({ error: 'Nombre y email son obligatorios' });
+    if (prob) return reply.code(400).send({ error: prob });
+    if (!ROLES[role]) return reply.code(400).send({ error: 'Rol inválido' });
+    try {
+      const id = db.prepare('INSERT INTO users (email, name, role, password_hash, phone, nmls, title) VALUES (?,?,?,?,?,?,?)').run(email.trim(), name, role, hashPassword(password), phone || null, nmls || null, title || null).lastInsertRowid;
+      audit(req, 'create', 'user', Number(id), { role });
+      return { id };
+    } catch { return reply.code(409).send({ error: 'Ya existe un usuario con ese email' }); }
+  });
+  app.patch('/api/users/:id', { preHandler: ADMIN }, async (req, reply) => {
+    const f = pick(req.body || {}, ['name', 'role', 'active', 'phone', 'nmls', 'title']);
+    if (req.body?.password) { const p = passwordProblem(req.body.password); if (p) return reply.code(400).send({ error: p }); f.password_hash = hashPassword(req.body.password); }
+    if (req.body?.reset_2fa) { f.totp_enabled = 0; f.totp_secret = null; }
+    if (Number(req.params.id) === req.user.id && (f.active === 0 || f.active === false || (f.role && f.role !== 'admin'))) return reply.code(400).send({ error: 'No puedes desactivarte ni quitarte el rol de administrador.' });
+    if ('active' in f) f.active = f.active ? 1 : 0;
+    update('users', Number(req.params.id), f);
+    if (f.active === 0 || f.password_hash) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(req.params.id);
+    audit(req, 'update', 'user', Number(req.params.id), { fields: Object.keys(f).filter((k) => k !== 'password_hash') });
+    return { ok: true };
+  });
+  app.get('/api/audit', { preHandler: ADMIN }, async (req) =>
+    db.prepare('SELECT a.*, u.name AS user_name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT ?').all(Math.min(Number(req.query.limit) || 200, 2000)));
+
+  // ---------- my account & 2FA ----------
+  app.patch('/api/me', { preHandler: STAFF }, async (req, reply) => {
+    const f = pick(req.body || {}, ['name', 'phone', 'nmls', 'title']);
+    if (req.body?.new_password) {
+      if (!bcrypt.compareSync(String(req.body.current_password || ''), req.user.password_hash)) return reply.code(400).send({ error: 'La contraseña actual no es correcta' });
+      const p = passwordProblem(req.body.new_password); if (p) return reply.code(400).send({ error: p });
+      f.password_hash = hashPassword(req.body.new_password);
+      db.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').run(req.user.id, req.sessionId);
+      audit(req, 'change_password', 'user', req.user.id);
+    }
+    update('users', req.user.id, f);
+    return { ok: true };
+  });
+  app.post('/api/me/2fa/setup', { preHandler: STAFF }, async (req) => {
+    const secret = newTotpSecret();
+    db.prepare('UPDATE users SET totp_secret = ?, totp_enabled = 0 WHERE id = ?').run(encryptText(secret), req.user.id);
+    const uri = `otpauth://totp/${encodeURIComponent('TVL CRM:' + req.user.email)}?secret=${secret}&issuer=${encodeURIComponent('TVL CRM')}`;
+    return { secret, qr: await QRCode.toDataURL(uri, { margin: 1, width: 220 }) };
+  });
+  app.post('/api/me/2fa/enable', { preHandler: STAFF }, async (req, reply) => {
+    const u = db.prepare('SELECT totp_secret FROM users WHERE id = ?').get(req.user.id);
+    if (!u.totp_secret || !verifyTotp(decryptText(u.totp_secret), req.body?.code)) return reply.code(400).send({ error: 'Código incorrecto. Revisa la hora de tu teléfono e intenta de nuevo.' });
+    db.prepare('UPDATE users SET totp_enabled = 1 WHERE id = ?').run(req.user.id);
+    audit(req, 'enable_2fa', 'user', req.user.id);
+    return { ok: true };
+  });
+  app.post('/api/me/2fa/disable', { preHandler: STAFF }, async (req, reply) => {
+    if (!bcrypt.compareSync(String(req.body?.password || ''), req.user.password_hash)) return reply.code(400).send({ error: 'Contraseña incorrecta' });
+    db.prepare('UPDATE users SET totp_enabled = 0, totp_secret = NULL WHERE id = ?').run(req.user.id);
+    audit(req, 'disable_2fa', 'user', req.user.id);
+    return { ok: true };
+  });
+  app.get('/api/me/sessions', { preHandler: STAFF }, async (req) =>
+    db.prepare('SELECT id, ip, user_agent, created_at, expires_at FROM sessions WHERE user_id = ? AND mfa_pending = 0 ORDER BY created_at DESC').all(req.user.id)
+      .map((s) => ({ ...s, current: s.id === req.sessionId, id: s.id.slice(0, 12) })));
+  app.post('/api/me/sessions/revoke-others', { preHandler: STAFF }, async (req) => {
+    db.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').run(req.user.id, req.sessionId);
+    return { ok: true };
+  });
+}

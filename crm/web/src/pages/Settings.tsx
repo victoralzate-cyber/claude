@@ -1,0 +1,355 @@
+import { useEffect, useState } from 'react';
+import { NavLink, Route, Routes, Navigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import clsx from 'clsx';
+import { User, Shield, Building2, Users, MessageSquareText, Zap, Globe, ScrollText, Plus, Trash2, Copy, KeyRound, CheckCircle2 } from 'lucide-react';
+import { api } from '../lib/api';
+import { useMeta, useSession, stageName } from '../lib/session';
+import { fdatetime, relTime } from '../lib/format';
+import { Badge, Button, Card, CardHeader, Field, Input, Modal, PageLoader, Select, Textarea, copyText, useConfirm, useToast } from '../components/ui';
+import { PageHeader } from '../components/bits';
+import type { Automation, Template, User as U } from '../lib/types';
+
+export default function Settings() {
+  const { user } = useSession();
+  const admin = user!.role === 'admin';
+  const manager = ['admin', 'lo'].includes(user!.role);
+  const nav = [
+    { to: 'profile', label: 'Mi perfil', icon: User, show: true },
+    { to: 'security', label: 'Seguridad', icon: Shield, show: true },
+    { to: 'company', label: 'Empresa', icon: Building2, show: admin },
+    { to: 'users', label: 'Usuarios', icon: Users, show: admin },
+    { to: 'templates', label: 'Plantillas', icon: MessageSquareText, show: true },
+    { to: 'automations', label: 'Automatizaciones', icon: Zap, show: true },
+    { to: 'leadform', label: 'Formulario web', icon: Globe, show: true },
+    { to: 'audit', label: 'Auditoría', icon: ScrollText, show: admin },
+  ].filter((n) => n.show);
+  return (
+    <div className="mx-auto max-w-[1200px]">
+      <PageHeader title="Ajustes" />
+      <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
+        <nav className="flex gap-1 overflow-x-auto lg:flex-col">
+          {nav.map((n) => (
+            <NavLink key={n.to} to={`/settings/${n.to}`} className={({ isActive }) => clsx('flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium', isActive ? 'bg-white text-ink-900 shadow-sm ring-1 ring-stone-200' : 'text-stone-600 hover:bg-stone-100')}>
+              <n.icon className="size-4" />{n.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="min-w-0">
+          <Routes>
+            <Route index element={<Navigate to="profile" replace />} />
+            <Route path="profile" element={<Profile />} />
+            <Route path="security" element={<Security />} />
+            {admin && <Route path="company" element={<Company />} />}
+            {admin && <Route path="users" element={<UsersAdmin />} />}
+            <Route path="templates" element={<Templates canEdit={manager} />} />
+            <Route path="automations" element={<Automations canEdit={manager} />} />
+            <Route path="leadform" element={<LeadForm />} />
+            {admin && <Route path="audit" element={<Audit />} />}
+            <Route path="*" element={<Navigate to="profile" replace />} />
+          </Routes>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Profile() {
+  const { user, setUser } = useSession();
+  const toast = useToast();
+  const [f, setF] = useState({ name: user!.name, phone: user!.phone || '', nmls: user!.nmls || '', title: user!.title || '' });
+  async function save() { await api.patch('/api/me', f); const r = await api.get('/api/auth/me'); setUser(r.user); toast('Perfil actualizado'); }
+  return (
+    <Card><CardHeader title="Mi perfil" subtitle="Estos datos aparecen en el portal del cliente y en los mensajes" />
+      <div className="grid gap-4 px-5 pb-5 sm:grid-cols-2">
+        <Field label="Nombre"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <Field label="Título"><Input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Loan Officer" /></Field>
+        <Field label="Teléfono"><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
+        <Field label="NMLS #"><Input value={f.nmls} onChange={(e) => setF({ ...f, nmls: e.target.value })} /></Field>
+        <Field label="Email" hint="Para cambiarlo, pídelo al administrador"><Input value={user!.email} disabled /></Field>
+        <div className="flex items-end justify-end sm:col-span-2"><Button variant="primary" onClick={save}>Guardar</Button></div>
+      </div>
+    </Card>
+  );
+}
+
+function Security() {
+  const { user, setUser } = useSession();
+  const toast = useToast();
+  const [pw, setPw] = useState({ current_password: '', new_password: '', confirm: '' });
+  const [setup, setSetup] = useState<{ qr: string; secret: string } | null>(null);
+  const [code, setCode] = useState('');
+  const [disablePw, setDisablePw] = useState('');
+  const { data: sessions, refetch } = useQuery<any[]>({ queryKey: ['sessions'], queryFn: () => api.get('/api/me/sessions') });
+  const reloadMe = async () => setUser((await api.get('/api/auth/me')).user);
+  async function changePw() {
+    if (pw.new_password !== pw.confirm) return toast('Las contraseñas no coinciden', 'error');
+    try { await api.patch('/api/me', { current_password: pw.current_password, new_password: pw.new_password }); setPw({ current_password: '', new_password: '', confirm: '' }); toast('Contraseña actualizada. Se cerraron tus otras sesiones.'); refetch(); } catch (e: any) { toast(e.message, 'error'); }
+  }
+  return (
+    <div className="space-y-6">
+      <Card><CardHeader title="Verificación en 2 pasos" subtitle="Requerida por la FTC Safeguards Rule para quien accede a datos de clientes" action={user!.totp_enabled ? <Badge tone="green"><CheckCircle2 className="size-3" />Activa</Badge> : <Badge tone="amber">Inactiva</Badge>} />
+        <div className="px-5 pb-5">
+          {user!.totp_enabled ? (
+            <div className="flex flex-wrap items-end gap-3">
+              <Field label="Contraseña para desactivar" className="w-64"><Input type="password" value={disablePw} onChange={(e) => setDisablePw(e.target.value)} /></Field>
+              <Button variant="danger" onClick={async () => { try { await api.post('/api/me/2fa/disable', { password: disablePw }); setDisablePw(''); await reloadMe(); toast('2FA desactivada'); } catch (e: any) { toast(e.message, 'error'); } }}>Desactivar</Button>
+            </div>
+          ) : !setup ? (
+            <Button variant="primary" icon={<KeyRound className="size-4" />} onClick={async () => setSetup(await api.post('/api/me/2fa/setup'))}>Activar 2FA</Button>
+          ) : (
+            <div className="flex flex-wrap gap-6">
+              <img src={setup.qr} alt="Código QR para tu app autenticadora" className="size-44 rounded-lg border border-stone-200" />
+              <div className="min-w-0 flex-1 space-y-3 text-sm">
+                <p>1. Abre Google Authenticator, Microsoft Authenticator o 1Password y escanea el código.</p>
+                <p className="text-stone-500">¿No puedes escanear? Escribe esta clave: <code className="rounded bg-stone-100 px-1.5 py-0.5 break-all">{setup.secret}</code></p>
+                <p>2. Escribe el código de 6 dígitos que aparece:</p>
+                <div className="flex gap-2"><Input className="w-40 text-center tracking-[0.3em]" maxLength={6} inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+                  <Button variant="primary" onClick={async () => { try { await api.post('/api/me/2fa/enable', { code }); setSetup(null); setCode(''); await reloadMe(); toast('2FA activada ✓'); } catch (e: any) { toast(e.message, 'error'); } }}>Confirmar</Button></div>
+              </div>
+            </div>
+          )}
+        </div>
+      </Card>
+      <Card><CardHeader title="Cambiar contraseña" subtitle="Mínimo 10 caracteres con letras y números" />
+        <div className="grid gap-4 px-5 pb-5 sm:grid-cols-3">
+          <Field label="Actual"><Input type="password" autoComplete="current-password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></Field>
+          <Field label="Nueva"><Input type="password" autoComplete="new-password" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} /></Field>
+          <Field label="Confirmar"><Input type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></Field>
+          <div className="text-right sm:col-span-3"><Button variant="primary" onClick={changePw}>Actualizar contraseña</Button></div>
+        </div>
+      </Card>
+      <Card><CardHeader title="Sesiones activas" action={<Button size="sm" onClick={async () => { await api.post('/api/me/sessions/revoke-others'); refetch(); toast('Otras sesiones cerradas'); }}>Cerrar las demás</Button>} />
+        <ul className="divide-y divide-stone-100 border-t border-stone-100">
+          {sessions?.map((s) => (
+            <li key={s.id} className="flex items-center gap-3 px-5 py-3 text-sm">
+              <div className="min-w-0 flex-1"><div className="truncate font-medium">{s.user_agent?.match(/(Chrome|Firefox|Safari|Edg)[^ ]*/)?.[0] || 'Navegador'} · {s.ip}</div><div className="text-xs text-stone-500">Inició {relTime(s.created_at)}</div></div>
+              {s.current && <Badge tone="green">Esta sesión</Badge>}
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
+function Company() {
+  const meta = useMeta();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [f, setF] = useState<Record<string, string>>({});
+  useEffect(() => { if (meta) setF(meta.settings); }, [meta]);
+  const s = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
+  async function save() { await api.put('/api/settings', f); qc.invalidateQueries({ queryKey: ['meta'] }); toast('Configuración guardada'); }
+  if (!meta) return <PageLoader />;
+  return (
+    <div className="space-y-6">
+      <Card><CardHeader title="Empresa" subtitle="Aparece en el portal del cliente, portal de aliados y formulario web" />
+        <div className="grid gap-4 px-5 pb-5 sm:grid-cols-2">
+          <Field label="Nombre comercial"><Input value={f.company_name ?? ''} onChange={s('company_name')} /></Field>
+          <Field label="Slogan"><Input value={f.company_tagline ?? ''} onChange={s('company_tagline')} /></Field>
+          <Field label="Teléfono"><Input value={f.company_phone ?? ''} onChange={s('company_phone')} /></Field>
+          <Field label="Email"><Input value={f.company_email ?? ''} onChange={s('company_email')} /></Field>
+          <Field label="NMLS de la empresa"><Input value={f.company_nmls ?? ''} onChange={s('company_nmls')} /></Field>
+          <Field label="Sitio web"><Input value={f.company_website ?? ''} onChange={s('company_website')} /></Field>
+          <Field label="Dirección" className="sm:col-span-2"><Input value={f.company_address ?? ''} onChange={s('company_address')} /></Field>
+          <Field label="Aviso legal (disclaimer)" className="sm:col-span-2" hint="Revísalo con compliance de tu compañía. Incluye NMLS y Equal Housing Opportunity."><Textarea rows={3} value={f.disclaimer ?? ''} onChange={s('disclaimer')} /></Field>
+        </div>
+      </Card>
+      <Card><CardHeader title="Alertas" />
+        <div className="grid gap-4 px-5 pb-5 sm:grid-cols-2">
+          <Field label="Días sin avanzar para alerta de estancado"><Input type="number" value={f.stale_days ?? ''} onChange={s('stale_days')} /></Field>
+          <Field label="Avisar cuando el rate lock venza en (días)"><Input type="number" value={f.lock_warning_days ?? ''} onChange={s('lock_warning_days')} /></Field>
+        </div>
+      </Card>
+      <Card><CardHeader title="Canales de envío" subtitle="Se configuran en el servidor (archivo .env)" />
+        <div className="flex flex-wrap gap-3 px-5 pb-5 text-sm">
+          <Badge tone={meta.channels.email ? 'green' : 'gray'}>Email (SMTP): {meta.channels.email ? 'configurado' : 'no configurado'}</Badge>
+          <Badge tone={meta.channels.sms ? 'green' : 'gray'}>SMS (Twilio): {meta.channels.sms ? 'configurado' : 'no configurado'}</Badge>
+          <Badge tone="green">WhatsApp: click-to-chat</Badge>
+        </div>
+      </Card>
+      <div className="text-right"><Button variant="primary" onClick={save}>Guardar cambios</Button></div>
+    </div>
+  );
+}
+
+function UsersAdmin() {
+  const meta = useMeta();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { user } = useSession();
+  const { data, refetch } = useQuery<U[]>({ queryKey: ['users'], queryFn: () => api.get('/api/users') });
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState<any>({ role: 'lo' });
+  const [err, setErr] = useState('');
+  const [reset, setReset] = useState<{ u: U; pw: string } | null>(null);
+  async function create() {
+    setErr('');
+    try { await api.post('/api/users', f); setOpen(false); setF({ role: 'lo' }); refetch(); qc.invalidateQueries({ queryKey: ['meta'] }); toast('Usuario creado'); } catch (e: any) { setErr(e.message); }
+  }
+  async function patch(u: U, body: any, msg: string) { try { await api.patch(`/api/users/${u.id}`, body); refetch(); qc.invalidateQueries({ queryKey: ['meta'] }); toast(msg); } catch (e: any) { toast(e.message, 'error'); } }
+  return (
+    <Card><CardHeader title="Usuarios del equipo" subtitle="Cada persona con su propio acceso. Nunca compartan contraseñas." action={<Button size="sm" variant="primary" icon={<Plus className="size-4" />} onClick={() => setOpen(true)}>Invitar</Button>} />
+      <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm">
+        <thead className="border-y border-stone-200 bg-stone-50 text-left text-xs text-stone-500"><tr><th className="px-5 py-2 font-medium">Usuario</th><th className="px-3 py-2 font-medium">Rol</th><th className="px-3 py-2 font-medium">2FA</th><th className="px-3 py-2 font-medium">Último acceso</th><th className="px-5 py-2"></th></tr></thead>
+        <tbody className="divide-y divide-stone-100">
+          {data?.map((u) => (
+            <tr key={u.id} className={clsx(!u.active && 'opacity-50')}>
+              <td className="px-5 py-3"><div className="font-medium">{u.name}</div><div className="text-xs text-stone-500">{u.email}</div></td>
+              <td className="px-3 py-3"><Select className="h-8 w-36 text-sm" value={u.role} disabled={u.id === user!.id} onChange={(e) => patch(u, { role: e.target.value }, 'Rol actualizado')}>{meta && Object.entries(meta.roles).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></td>
+              <td className="px-3 py-3">{u.totp_enabled ? <Badge tone="green">Activa</Badge> : <Badge tone="amber">No</Badge>}</td>
+              <td className="px-3 py-3 text-stone-500">{u.last_login_at ? relTime(u.last_login_at) : 'Nunca'}</td>
+              <td className="px-5 py-3 text-right whitespace-nowrap">
+                {u.id !== user!.id && <>
+                  {u.totp_enabled && <Button size="sm" variant="ghost" onClick={() => patch(u, { reset_2fa: true }, '2FA reiniciada')}>Reiniciar 2FA</Button>}
+                  <Button size="sm" variant="ghost" onClick={() => setReset({ u, pw: '' })}>Restablecer clave</Button>
+                  <Button size="sm" variant={u.active ? 'danger' : 'secondary'} onClick={() => patch(u, { active: !u.active }, u.active ? 'Usuario desactivado' : 'Usuario activado')}>{u.active ? 'Desactivar' : 'Activar'}</Button>
+                </>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+      <Modal open={open} onClose={() => setOpen(false)} title="Nuevo usuario" footer={<><Button onClick={() => setOpen(false)}>Cancelar</Button><Button variant="primary" onClick={create}>Crear</Button></>}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Nombre"><Input value={f.name ?? ''} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+          <Field label="Email"><Input type="email" value={f.email ?? ''} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+          <Field label="Rol"><Select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>{meta && Object.entries(meta.roles).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+          <Field label="Contraseña temporal" hint="Pídele que la cambie y active 2FA al entrar"><Input type="text" value={f.password ?? ''} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
+        </div>
+        <div className="mt-4 rounded-lg bg-stone-50 p-3 text-xs text-stone-600"><b>Permisos:</b> Administrador = todo. Loan Officer = préstamos, plantillas, automatizaciones, eliminar préstamos. Processor = préstamos, documentos y datos sensibles. Asistente = préstamos y tareas, sin datos sensibles ni eliminar.</div>
+        {err && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
+      </Modal>
+      <Modal open={!!reset} onClose={() => setReset(null)} title={`Restablecer clave · ${reset?.u.name ?? ''}`} size="sm"
+        footer={<><Button onClick={() => setReset(null)}>Cancelar</Button><Button variant="primary" onClick={async () => { await patch(reset!.u, { password: reset!.pw }, 'Contraseña restablecida. Se cerraron sus sesiones.'); setReset(null); }}>Guardar</Button></>}>
+        <Field label="Nueva contraseña temporal" hint="Mínimo 10 caracteres con letras y números. Compártela por un canal seguro."><Input value={reset?.pw ?? ''} onChange={(e) => setReset({ ...reset!, pw: e.target.value })} autoFocus /></Field>
+      </Modal>
+    </Card>
+  );
+}
+
+const VARS = ['{nombre}', '{nombre_completo}', '{programa}', '{monto}', '{precio}', '{etapa}', '{direccion}', '{fecha_cierre}', '{realtor}', '{lo_nombre}', '{lo_telefono}', '{numero}', '{portal}', '{documentos_pendientes}', '{empresa}'];
+function Templates({ canEdit }: { canEdit: boolean }) {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const { data, refetch } = useQuery<Template[]>({ queryKey: ['templates'], queryFn: () => api.get('/api/templates') });
+  const [edit, setEdit] = useState<Partial<Template> | null>(null);
+  async function save() {
+    if (!edit) return;
+    if (edit.id) await api.patch(`/api/templates/${edit.id}`, edit); else await api.post('/api/templates', edit);
+    setEdit(null); refetch(); toast('Plantilla guardada');
+  }
+  return (
+    <Card><CardHeader title="Plantillas de mensajes" subtitle="Para WhatsApp, email y SMS. Las automatizaciones usan las que tienen clave." action={canEdit && <Button size="sm" variant="primary" icon={<Plus className="size-4" />} onClick={() => setEdit({ name: '', subject: '', body: '' })}>Nueva</Button>} />
+      <ul className="divide-y divide-stone-100 border-t border-stone-100">
+        {data?.map((t) => (
+          <li key={t.id} className="flex items-start gap-4 px-5 py-4">
+            <div className="min-w-0 flex-1"><div className="flex items-center gap-2 font-semibold">{t.name}{t.key && <Badge tone="gold">{t.key}</Badge>}</div><p className="mt-1 line-clamp-2 text-sm whitespace-pre-line text-stone-500">{t.body}</p></div>
+            {canEdit && <div className="flex gap-1"><Button size="sm" variant="ghost" onClick={() => setEdit(t)}>Editar</Button>{!t.key && <Button size="sm" variant="ghost" onClick={async () => { if (await confirm({ title: 'Eliminar plantilla', text: t.name, danger: true, confirm: 'Eliminar' })) { await api.del(`/api/templates/${t.id}`); refetch(); } }}><Trash2 className="size-4" /></Button>}</div>}
+          </li>
+        ))}
+      </ul>
+      <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Editar plantilla' : 'Nueva plantilla'} size="lg" footer={<><Button onClick={() => setEdit(null)}>Cancelar</Button><Button variant="primary" onClick={save}>Guardar</Button></>}>
+        {edit && <div className="space-y-3">
+          <Field label="Nombre"><Input value={edit.name ?? ''} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
+          <Field label="Asunto (email)"><Input value={edit.subject ?? ''} onChange={(e) => setEdit({ ...edit, subject: e.target.value })} /></Field>
+          <Field label="Mensaje"><Textarea rows={9} value={edit.body ?? ''} onChange={(e) => setEdit({ ...edit, body: e.target.value })} /></Field>
+          <div className="flex flex-wrap gap-1.5">{VARS.map((v) => <button key={v} type="button" onClick={() => setEdit({ ...edit, body: (edit.body ?? '') + v })} className="rounded-md bg-stone-100 px-2 py-1 font-mono text-xs hover:bg-gold-100">{v}</button>)}</div>
+        </div>}
+      </Modal>
+    </Card>
+  );
+}
+
+function Automations({ canEdit }: { canEdit: boolean }) {
+  const meta = useMeta();
+  const { data, refetch } = useQuery<Automation[]>({ queryKey: ['automations'], queryFn: () => api.get('/api/automations') });
+  const { data: templates } = useQuery<Template[]>({ queryKey: ['templates'], queryFn: () => api.get('/api/templates') });
+  const [f, setF] = useState<any>(null);
+  async function save() { await api.post('/api/automations', f); setF(null); refetch(); }
+  if (!meta || !data) return <PageLoader />;
+  return (
+    <Card><CardHeader title="Automatizaciones" subtitle="Lo que pasa automáticamente cuando un préstamo entra a cada etapa" action={canEdit && <Button size="sm" variant="primary" icon={<Plus className="size-4" />} onClick={() => setF({ stage: 'lead', action: 'task', days: 0, recipient: 'borrower' })}>Nueva regla</Button>} />
+      <div className="divide-y divide-stone-100 border-t border-stone-100">
+        {meta.stages.map((s) => {
+          const rules = data.filter((a) => a.stage === s.key);
+          if (!rules.length) return null;
+          return (
+            <div key={s.key} className="px-5 py-4">
+              <div className="mb-2 text-sm font-bold">Al entrar a “{s.name}”</div>
+              <ul className="space-y-1.5">
+                {rules.map((r) => (
+                  <li key={r.id} className={clsx('flex items-center gap-3 rounded-lg bg-stone-50 px-3 py-2 text-sm', !r.active && 'opacity-50')}>
+                    <Zap className="size-4 shrink-0 text-gold-600" />
+                    <span className="flex-1">{r.action === 'task' ? <>Crear tarea: <b>{r.title}</b> {r.days ? `(vence en ${r.days} días)` : '(hoy)'}</> : <>Enviar email “<b>{templates?.find((t) => t.key === r.template)?.name ?? r.template}</b>” a {({ borrower: 'cliente', realtor: 'Realtor', both: 'cliente y Realtor' } as any)[r.recipient!]}</>}</span>
+                    {canEdit && <>
+                      <label className="flex items-center gap-1.5 text-xs text-stone-500"><input type="checkbox" className="accent-gold-500" checked={!!r.active} onChange={async () => { await api.patch(`/api/automations/${r.id}`, { active: r.active ? 0 : 1 }); refetch(); }} />Activa</label>
+                      <button onClick={async () => { await api.del(`/api/automations/${r.id}`); refetch(); }} className="rounded p-1 text-stone-400 hover:text-red-600" aria-label="Eliminar"><Trash2 className="size-4" /></button>
+                    </>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+      <p className="border-t border-stone-100 px-5 py-3 text-xs text-stone-500">Los emails automáticos solo salen si el servidor tiene SMTP configurado y el contacto tiene email. Si no, quedan en el historial como “no enviado”.</p>
+      <Modal open={!!f} onClose={() => setF(null)} title="Nueva automatización" footer={<><Button onClick={() => setF(null)}>Cancelar</Button><Button variant="primary" onClick={save}>Crear</Button></>}>
+        {f && <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Cuando entre a la etapa"><Select value={f.stage} onChange={(e) => setF({ ...f, stage: e.target.value })}>{meta.stages.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}</Select></Field>
+          <Field label="Acción"><Select value={f.action} onChange={(e) => setF({ ...f, action: e.target.value })}><option value="task">Crear tarea</option><option value="message">Enviar email con plantilla</option></Select></Field>
+          {f.action === 'task' ? <>
+            <Field label="Tarea" className="sm:col-span-2"><Input value={f.title ?? ''} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
+            <Field label="Vence en (días)"><Input type="number" value={f.days} onChange={(e) => setF({ ...f, days: Number(e.target.value) })} /></Field>
+          </> : <>
+            <Field label="Plantilla"><Select value={f.template ?? ''} onChange={(e) => setF({ ...f, template: e.target.value })}><option value="">—</option>{templates?.filter((t) => t.key).map((t) => <option key={t.id} value={t.key}>{t.name}</option>)}</Select></Field>
+            <Field label="Para"><Select value={f.recipient} onChange={(e) => setF({ ...f, recipient: e.target.value })}><option value="borrower">Cliente</option><option value="realtor">Realtor</option><option value="both">Ambos</option></Select></Field>
+          </>}
+        </div>}
+      </Modal>
+    </Card>
+  );
+}
+
+function LeadForm() {
+  const meta = useMeta();
+  const toast = useToast();
+  const url = `${meta?.publicUrl ?? location.origin}/apply`;
+  const embed = `<iframe src="${url}?embed=1" style="width:100%;min-height:760px;border:0" title="Pre-calificación"></iframe>`;
+  return (
+    <div className="space-y-6">
+      <Card><CardHeader title="Formulario de pre-calificación" subtitle="Cada envío crea el cliente, el préstamo en “Nuevo lead”, el checklist y la tarea de contacto inmediato" />
+        <div className="space-y-4 px-5 pb-5">
+          <Field label="Link directo (para Instagram, Facebook, TikTok, WhatsApp)"><div className="flex gap-2"><Input readOnly value={url} /><Button icon={<Copy className="size-4" />} onClick={() => copyText(url, toast)}>Copiar</Button><a href="/apply" target="_blank" rel="noreferrer"><Button>Abrir</Button></a></div></Field>
+          <Field label="Con origen (para saber qué campaña funciona)"><div className="flex flex-wrap gap-2">{['Facebook / Instagram Ads', 'TikTok / YouTube', 'Investy360', 'Google'].map((s) => <Button key={s} size="sm" variant="subtle" onClick={() => copyText(`${url}?source=${encodeURIComponent(s)}`, toast)}>{s}</Button>)}</div></Field>
+          <Field label="Código para incrustar en tu sitio web"><div className="flex gap-2"><Textarea readOnly rows={3} value={embed} className="font-mono text-xs" /><Button icon={<Copy className="size-4" />} onClick={() => copyText(embed, toast)}>Copiar</Button></div></Field>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function Audit() {
+  const { data } = useQuery<any[]>({ queryKey: ['audit'], queryFn: () => api.get('/api/audit?limit=500') });
+  const LABEL: Record<string, string> = { login: 'Inició sesión', login_failed: 'Login fallido', mfa_failed: '2FA fallido', view: 'Vio', create: 'Creó', update: 'Editó', delete: 'Eliminó', stage: 'Cambió etapa', status: 'Cambió estado', upload: 'Subió archivo', download: 'Descargó archivo', reveal_pii: 'Vio datos sensibles', update_pii: 'Editó datos sensibles', export: 'Exportó', portal_upload: 'Cliente subió archivo', lead_created: 'Lead web', enable_2fa: 'Activó 2FA', disable_2fa: 'Desactivó 2FA', change_password: 'Cambió contraseña', rotate_portal: 'Regeneró link portal' };
+  if (!data) return <PageLoader />;
+  return (
+    <Card><CardHeader title="Registro de auditoría" subtitle="Quién hizo qué y cuándo. Requerido para cumplimiento (GLBA)." />
+      <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm">
+        <thead className="border-y border-stone-200 bg-stone-50 text-left text-xs text-stone-500"><tr><th className="px-5 py-2 font-medium">Fecha</th><th className="px-3 py-2 font-medium">Usuario</th><th className="px-3 py-2 font-medium">Acción</th><th className="px-3 py-2 font-medium">Registro</th><th className="px-5 py-2 font-medium">IP</th></tr></thead>
+        <tbody className="divide-y divide-stone-100">
+          {data.map((a) => (
+            <tr key={a.id} className={clsx(['login_failed', 'mfa_failed', 'reveal_pii', 'delete', 'export'].includes(a.action) && 'bg-amber-50/50')}>
+              <td className="px-5 py-2 whitespace-nowrap text-stone-500">{fdatetime(a.created_at)}</td>
+              <td className="px-3 py-2">{a.user_name || a.actor || '—'}</td>
+              <td className="px-3 py-2 font-medium">{LABEL[a.action] ?? a.action}</td>
+              <td className="px-3 py-2 text-stone-500">{a.entity}{a.entity_id ? ` #${a.entity_id}` : ''}</td>
+              <td className="px-5 py-2 font-mono text-xs text-stone-500">{a.ip}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+    </Card>
+  );
+}

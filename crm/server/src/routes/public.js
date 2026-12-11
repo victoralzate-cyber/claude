@@ -1,0 +1,121 @@
+import { db, audit, getSettings } from '../db.js';
+import { STAGES, MILESTONES, PROGRAMS, LEAD_SOURCES } from '../domain.js';
+import { storeFile } from '../crypto.js';
+import { createLoan, logActivity } from '../loans.js';
+
+const ALLOWED_MIME = /^(application\/pdf|image\/(jpeg|png|heic|heif|webp)|application\/(msword|vnd\.openxmlformats-officedocument\.[\w.]+|vnd\.ms-excel)|text\/csv)$/;
+const companyInfo = () => {
+  const s = getSettings();
+  return { name: s.company_name, tagline: s.company_tagline, phone: s.company_phone, email: s.company_email, nmls: s.company_nmls, website: s.company_website, disclaimer: s.disclaimer };
+};
+
+export default async function publicRoutes(app) {
+  app.get('/api/public/info', async () => ({ company: companyInfo(), programs: Object.fromEntries(Object.entries(PROGRAMS).map(([k, v]) => [k, { name: v.name, group: v.group }])) }));
+
+  // ---------- borrower portal ----------
+  const loanByToken = (t) => (/^[\w-]{20,40}$/.test(t) ? db.prepare('SELECT * FROM loans WHERE portal_token = ?').get(t) : null);
+
+  app.get('/api/portal/:token', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const l = loanByToken(req.params.token);
+    if (!l) return reply.code(404).send({ error: 'Enlace inválido o expirado' });
+    const b = db.prepare('SELECT first_name, language FROM borrowers WHERE id = ?').get(l.borrower_id);
+    const lo = l.lo_id ? db.prepare('SELECT name, email, phone, nmls, title FROM users WHERE id = ?').get(l.lo_id) : null;
+    const realtor = l.realtor_id ? db.prepare('SELECT name, company, phone FROM partners WHERE id = ?').get(l.realtor_id) : null;
+    const stage = STAGES.find((s) => s.key === l.stage);
+    return {
+      company: companyInfo(),
+      borrower: b, lo, realtor,
+      loan: {
+        number: l.number, program: PROGRAMS[l.program]?.name, purpose: l.purpose, status: l.status,
+        stage: stage?.name, stage_en: stage?.en, milestone: stage?.portal ?? 0,
+        amount: l.amount, property_address: l.property_address, closing_date: l.closing_date,
+      },
+      milestones: MILESTONES,
+      items: db.prepare("SELECT id, name, description, status, due_date, kind FROM items WHERE loan_id = ? AND borrower_visible = 1 AND status != 'waived' ORDER BY sort, id").all(l.id),
+      files: db.prepare("SELECT id, item_id, name, created_at FROM files WHERE loan_id = ? AND uploaded_by = 'borrower' ORDER BY id DESC").all(l.id),
+    };
+  });
+
+  app.post('/api/portal/:token/upload', { config: { rateLimit: { max: 30, timeWindow: '10 minutes' } } }, async (req, reply) => {
+    const l = loanByToken(req.params.token);
+    if (!l) return reply.code(404).send({ error: 'Enlace inválido' });
+    if (l.status === 'closed') return reply.code(400).send({ error: 'Este préstamo ya está cerrado.' });
+    const b = db.prepare('SELECT first_name, last_name FROM borrowers WHERE id = ?').get(l.borrower_id);
+    let itemId = null; const saved = [];
+    for await (const part of req.parts()) {
+      if (part.type === 'field' && part.fieldname === 'item_id') {
+        const it = db.prepare('SELECT id FROM items WHERE id = ? AND loan_id = ? AND borrower_visible = 1').get(Number(part.value), l.id);
+        itemId = it?.id ?? null;
+      }
+      if (part.type === 'file') {
+        if (!ALLOWED_MIME.test(part.mimetype)) { await part.toBuffer(); return reply.code(400).send({ error: 'Tipo de archivo no permitido. Usa PDF, foto o documento.' }); }
+        const buf = await part.toBuffer();
+        const key = storeFile(buf);
+        saved.push(db.prepare('INSERT INTO files (loan_id, item_id, name, mime, size, storage_key, uploaded_by, uploader_name) VALUES (?,?,?,?,?,?,?,?)')
+          .run(l.id, itemId, part.filename.slice(0, 200), part.mimetype, buf.length, key, 'borrower', `${b.first_name} ${b.last_name}`.trim()).lastInsertRowid);
+        if (itemId) db.prepare("UPDATE items SET status = 'received', updated_at = datetime('now') WHERE id = ? AND status IN ('needed','rejected')").run(itemId);
+        logActivity(l.id, 'portal', `El cliente subió: ${part.filename}`, { actor: 'Portal del cliente' });
+      }
+    }
+    if (saved.length) {
+      db.prepare('INSERT INTO tasks (loan_id, title, due_date, assigned_to, automated) VALUES (?,?,date(\'now\'),?,1)')
+        .run(l.id, `Revisar ${saved.length} documento(s) subido(s) por el cliente`, l.processor_id || l.lo_id);
+      audit({ ip: req.ip, actor: 'borrower-portal' }, 'portal_upload', 'loan', l.id, { files: saved });
+    }
+    return { ok: true, count: saved.length };
+  });
+
+  // ---------- partner (Realtor) portal: status only, no sensitive data ----------
+  app.get('/api/partner/:token', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const t = req.params.token;
+    const p = /^[\w-]{20,40}$/.test(t) ? db.prepare('SELECT id, name, company, type FROM partners WHERE portal_token = ?').get(t) : null;
+    if (!p) return reply.code(404).send({ error: 'Enlace inválido' });
+    const loans = db.prepare(`SELECT l.id, l.number, l.stage, l.status, l.program, l.property_address, l.closing_date, l.contract_date, l.updated_at,
+        b.first_name, substr(b.last_name,1,1) AS last_initial, u.name AS lo_name, u.phone AS lo_phone
+      FROM loans l JOIN borrowers b ON b.id = l.borrower_id LEFT JOIN users u ON u.id = l.lo_id
+      WHERE (l.realtor_id = ? OR l.title_partner_id = ?) AND (l.status IN ('active','on_hold') OR (l.status = 'closed' AND l.funded_date >= date('now','-120 days')))
+      ORDER BY l.status, l.closing_date`).all(p.id, p.id);
+    return {
+      company: companyInfo(), partner: p, milestones: MILESTONES,
+      loans: loans.map((l) => {
+        const s = STAGES.find((x) => x.key === l.stage);
+        return { number: l.number, client: `${l.first_name} ${l.last_initial ? l.last_initial + '.' : ''}`.trim(), stage: s?.name, milestone: s?.portal ?? 0,
+          status: l.status, program: PROGRAMS[l.program]?.name, property_address: l.property_address, closing_date: l.closing_date, updated_at: l.updated_at, lo_name: l.lo_name, lo_phone: l.lo_phone };
+      }),
+    };
+  });
+
+  // ---------- public lead / pre-qualification form ----------
+  app.post('/api/public/lead', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } } }, async (req, reply) => {
+    const d = req.body || {};
+    if (d.website) return { ok: true }; // honeypot: bots fill hidden field
+    const first = String(d.first_name || '').trim().slice(0, 80), last = String(d.last_name || '').trim().slice(0, 80);
+    const email = String(d.email || '').trim().slice(0, 120), phone = String(d.phone || '').replace(/[^\d+]/g, '').slice(0, 20);
+    if (!first || (!email && !phone)) return reply.code(400).send({ error: 'Nombre y email o teléfono son obligatorios.' });
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return reply.code(400).send({ error: 'Email inválido.' });
+    if (!d.consent) return reply.code(400).send({ error: 'Debes aceptar ser contactado.' });
+    const program = PROGRAMS[d.program] ? d.program : 'conventional';
+    const source = LEAD_SOURCES.includes(d.source) ? d.source : 'Web / Formulario';
+    const lo = db.prepare("SELECT id FROM users WHERE active = 1 AND role IN ('lo','admin') ORDER BY role = 'lo' DESC, id LIMIT 1").get();
+    const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
+    const id = db.transaction(() => {
+      const bid = db.prepare('INSERT INTO borrowers (first_name, last_name, email, phone, language, source, entity_name, state, owner_id) VALUES (?,?,?,?,?,?,?,?,?)')
+        .run(first, last, email || null, phone || null, d.language === 'en' ? 'en' : 'es', source, d.entity_name || null, d.state || null, lo?.id ?? null).lastInsertRowid;
+      const loanId = createLoan({
+        borrower_id: bid, program, purpose: d.purpose === 'refi' ? 'refi' : 'purchase', occupancy: ['primary', 'investment', 'second'].includes(d.occupancy) ? d.occupancy : 'primary',
+        purchase_price: num(d.price), down_payment: num(d.down_payment), amount: num(d.price) && num(d.down_payment) != null ? num(d.price) - num(d.down_payment) : num(d.amount),
+        credit_score: num(d.credit_score), monthly_income: num(d.monthly_income), property_state: d.state || null, source, lo_id: lo?.id ?? null,
+      }, null);
+      const answers = [
+        d.timeline && `Plazo para comprar: ${d.timeline}`, d.first_time && `Comprador primerizo: ${d.first_time}`,
+        d.employment && `Tipo de ingreso: ${d.employment}`, d.credit_range && `Crédito aprox.: ${d.credit_range}`,
+        d.has_realtor && `¿Tiene Realtor?: ${d.has_realtor}`, d.message && `Mensaje: ${String(d.message).slice(0, 1000)}`,
+      ].filter(Boolean).join('\n');
+      logActivity(loanId, 'portal', `Nuevo lead desde el formulario web\n${answers}`, { actor: 'Formulario web' });
+      return loanId;
+    })();
+    audit({ ip: req.ip, actor: 'lead-form' }, 'lead_created', 'loan', id);
+    const l = db.prepare('SELECT portal_token FROM loans WHERE id = ?').get(id);
+    return { ok: true, portal: `/p/${l.portal_token}` };
+  });
+}

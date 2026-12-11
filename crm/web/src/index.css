@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Manrope", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-gold-50: #fbf7ec;
+  --color-gold-100: #f5ebcf;
+  --color-gold-200: #ebd59e;
+  --color-gold-300: #e3c27a;
+  --color-gold-400: #d4ac57;
+  --color-gold-500: #c29a43;
+  --color-gold-600: #9e732a;
+  --color-gold-700: #7d5a22;
+  --color-ink-950: #0b0c0e;
+  --color-ink-900: #121317;
+  --color-ink-800: #1b1d22;
+  --color-ink-700: #2a2c33;
+  --color-ink-600: #3d4049;
+  --color-canvas: #f6f5f2;
+}
+
+html, body, #root { height: 100%; }
+body { background: var(--color-canvas); color: #17181c; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.01em; }
+
+.tabular { font-variant-numeric: tabular-nums; }
+.scrollbar-thin::-webkit-scrollbar { height: 8px; width: 8px; }
+.scrollbar-thin::-webkit-scrollbar-thumb { background: #d6d3cc; border-radius: 99px; }
+.scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+
+input, select, textarea { font-size: 16px; }
+@media (min-width: 768px) { input, select, textarea { font-size: 14px; } }
+
+@keyframes slide-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fade-up { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+.anim-slide { animation: slide-in .22s ease-out; }
+.anim-fade { animation: fade-up .2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .anim-slide, .anim-fade { animation: none; } }
+
+@media print {
+  aside, header, .no-print { display: none !important; }
+  main { padding: 0 !important; }
+}

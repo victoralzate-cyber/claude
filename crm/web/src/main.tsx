@@ -1,0 +1,73 @@
+import { StrictMode, lazy, Suspense } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import './index.css';
+import { ToastProvider, ConfirmProvider, PageLoader } from './components/ui';
+import { SessionProvider, useSession } from './lib/session';
+import Shell from './components/Shell';
+import Login from './pages/Login';
+
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Pipeline = lazy(() => import('./pages/Pipeline'));
+const LoanDetail = lazy(() => import('./pages/LoanDetail'));
+const Contacts = lazy(() => import('./pages/Contacts'));
+const ContactDetail = lazy(() => import('./pages/ContactDetail'));
+const Partners = lazy(() => import('./pages/Partners'));
+const PartnerDetail = lazy(() => import('./pages/PartnerDetail'));
+const Tasks = lazy(() => import('./pages/Tasks'));
+const Reports = lazy(() => import('./pages/Reports'));
+const Calculators = lazy(() => import('./pages/Calculators'));
+const Settings = lazy(() => import('./pages/Settings'));
+const Portal = lazy(() => import('./public/Portal'));
+const PartnerPortal = lazy(() => import('./public/PartnerPortal'));
+const Apply = lazy(() => import('./public/Apply'));
+
+const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true, staleTime: 15e3 } } });
+
+function Staff() {
+  const { user, loading } = useSession();
+  if (loading) return <PageLoader />;
+  if (!user) return <Login />;
+  return (
+    <Shell>
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/pipeline" element={<Pipeline />} />
+          <Route path="/loans/:id" element={<LoanDetail />} />
+          <Route path="/contacts" element={<Contacts />} />
+          <Route path="/contacts/:id" element={<ContactDetail />} />
+          <Route path="/partners" element={<Partners />} />
+          <Route path="/partners/:id" element={<PartnerDetail />} />
+          <Route path="/tasks" element={<Tasks />} />
+          <Route path="/reports" element={<Reports />} />
+          <Route path="/calculators" element={<Calculators />} />
+          <Route path="/settings/*" element={<Settings />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+    </Shell>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <QueryClientProvider client={qc}>
+      <ToastProvider>
+        <ConfirmProvider>
+          <BrowserRouter>
+            <Suspense fallback={<PageLoader />}>
+              <Routes>
+                <Route path="/p/:token" element={<Portal />} />
+                <Route path="/r/:token" element={<PartnerPortal />} />
+                <Route path="/apply" element={<Apply />} />
+                <Route path="/*" element={<SessionProvider><Staff /></SessionProvider>} />
+              </Routes>
+            </Suspense>
+          </BrowserRouter>
+        </ConfirmProvider>
+      </ToastProvider>
+    </QueryClientProvider>
+  </StrictMode>,
+);
