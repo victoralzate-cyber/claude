@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tony Valdes Loans · Centro de Operaciones</title>
+<style>
+:root{
+  --gold:#D4AC57;--gold-light:#EBC972;--gold-dark:#9E732A;
+  --bg:#0B0C0E;--panel:#131418;--panel2:#1A1C21;--line:#2A2C33;
+  --text:#F5F3F0;--muted:#9F9F9E;--ok:#4CAF7A;--warn:#E0A43B;--bad:#D9534F;
+  --r:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.45}
+a{color:var(--gold)}
+button,input,select,textarea{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+nav{background:#08090A;border-right:1px solid var(--line);padding:20px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px}
+.brand{padding:4px 10px 20px;font-weight:700;letter-spacing:.3px}
+.brand small{display:block;color:var(--gold);font-weight:500;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;margin-top:2px}
+nav a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;color:var(--muted);text-decoration:none}
+nav a:hover{background:var(--panel)}
+nav a.active{background:var(--panel2);color:var(--gold)}
+nav .spacer{flex:1}
+nav .foot{font-size:11px;color:var(--muted);padding:10px}
+main{padding:24px 28px;min-width:0}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+h1{font-size:22px}
+h2{font-size:16px;margin-bottom:12px}
+h3{font-size:14px;margin-bottom:8px;color:var(--gold)}
+.btn{background:var(--gold);color:#111;border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
+.btn:hover{background:var(--gold-light)}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.btn.ghost:hover{border-color:var(--gold)}
+.btn.sm{padding:4px 10px;font-size:12px}
+.btn.danger{background:transparent;border:1px solid var(--bad);color:var(--bad)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.grid{display:grid;gap:16px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.kpi .v{font-size:26px;font-weight:700;margin-top:4px}
+.kpi .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.8px}
+.two{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.muted{color:var(--muted)}
+.list{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 12px;background:var(--panel2);border-radius:8px}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;background:#2a2516;color:var(--gold-light);white-space:nowrap}
+.pill.ok{background:#16291f;color:var(--ok)}.pill.bad{background:#2e1717;color:#f08a87}.pill.warn{background:#2e2414;color:var(--warn)}
+input,select,textarea{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold)}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form .full{grid-column:1/-1}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.6px}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}
+/* kanban */
+.board{display:flex;gap:12px;overflow-x:auto;padding-bottom:12px;align-items:flex-start}
+.col{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);min-width:230px;width:230px;flex-shrink:0;display:flex;flex-direction:column;max-height:calc(100vh - 140px)}
+.col-h{padding:12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:13px}
+.col-b{padding:10px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:80px}
+.col.over{border-color:var(--gold)}
+.deal{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;cursor:grab}
+.deal:hover{border-color:var(--gold-dark)}
+.deal .n{font-weight:600}
+.deal .m{font-size:12px;color:var(--muted);margin-top:2px}
+.deal .b{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+/* drawer */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;z-index:50}
+.overlay.open{display:block}
+.drawer{position:fixed;top:0;right:0;height:100vh;width:min(720px,100%);background:var(--bg);border-left:1px solid var(--line);z-index:60;transform:translateX(100%);transition:transform .25s;overflow-y:auto;padding:24px}
+.drawer.open{transform:none}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:16px 0}
+.tabs button{background:none;border:0;padding:10px 12px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
+.tabs button.active{color:var(--gold);border-color:var(--gold)}
+.check{display:flex;gap:10px;align-items:center;padding:8px 10px;background:var(--panel2);border-radius:8px;cursor:pointer}
+.check input{width:auto;accent-color:var(--gold)}
+.check.done span{color:var(--muted);text-decoration:line-through}
+.progress{height:6px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:6px 0 14px}
+.progress i{display:block;height:100%;background:var(--gold)}
+.note{padding:10px 12px;background:var(--panel2);border-radius:8px;border-left:3px solid var(--gold-dark)}
+.note small{color:var(--muted);display:block;margin-bottom:2px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--gold);color:#111;padding:10px 18px;border-radius:8px;font-weight:600;z-index:99;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+.calc-out{font-size:28px;font-weight:700;color:var(--gold);margin:12px 0 4px}
+.tpl{white-space:pre-wrap;background:var(--panel2);padding:12px;border-radius:8px;font-size:13px}
+.search{max-width:280px}
+@media(max-width:820px){
+  .app{grid-template-columns:1fr}
+  nav{position:sticky;height:auto;flex-direction:row;overflow-x:auto;padding:8px;z-index:40}
+  .brand,nav .spacer,nav .foot{display:none}
+  nav a{white-space:nowrap}
+  main{padding:16px}
+  .form{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav id="nav">
+    <div class="brand">Tony Valdes Loans<small>Centro de Operaciones</small></div>
+    <a href="#dashboard" data-v="dashboard">📊 Dashboard</a>
+    <a href="#pipeline" data-v="pipeline">🗂️ Pipeline</a>
+    <a href="#clientes" data-v="clientes">👥 Clientes</a>
+    <a href="#tareas" data-v="tareas">✅ Tareas</a>
+    <a href="#realtors" data-v="realtors">🤝 Realtors</a>
+    <a href="#plantillas" data-v="plantillas">💬 Plantillas</a>
+    <a href="#calculadoras" data-v="calculadoras">🧮 Calculadoras</a>
+    <a href="#ajustes" data-v="ajustes">⚙️ Ajustes</a>
+    <div class="spacer"></div>
+    <div class="foot">Prototipo v1 · datos guardados en este navegador</div>
+  </nav>
+  <main id="view"></main>
+</div>
+<div class="overlay" id="overlay"></div>
+<aside class="drawer" id="drawer"></aside>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= CONFIGURACIÓN DEL NEGOCIO ================= */
+const STAGES = [
+  {k:'lead', n:'Nuevo lead'},
+  {k:'contactado', n:'Contactado'},
+  {k:'precal', n:'Pre-calificación'},
+  {k:'preaprobado', n:'Pre-aprobado'},
+  {k:'contrato', n:'Bajo contrato'},
+  {k:'processing', n:'Processing'},
+  {k:'uw', n:'Underwriting'},
+  {k:'ctc', n:'Clear to Close'},
+  {k:'cerrado', n:'Cerrado'},
+  {k:'perdido', n:'Perdido'}
+];
+const LOAN_TYPES = {
+  compra:   {n:'Compra (Conv/FHA/VA)', docs:['ID vigente','Autorización de crédito','Paystubs últimos 30 días','W-2 últimos 2 años','Declaraciones de impuestos 2 años','Estados bancarios 2 meses','Comprobante de down payment / carta de regalo','Contrato de compra']},
+  refi:     {n:'Refinanciamiento', docs:['ID vigente','Autorización de crédito','Estado de hipoteca actual','Seguro de la propiedad','Recibo de impuestos de propiedad','Paystubs / W-2 o comprobante de ingresos','Estados bancarios 2 meses']},
+  selfemp:  {n:'Self-employed / Bank Statement', docs:['ID vigente','Autorización de crédito','Estados bancarios 12–24 meses','Licencia o registro del negocio (2+ años)','Carta de CPA o P&L','Estados bancarios para reservas','Contrato de compra']},
+  p1099:    {n:'1099', docs:['ID vigente','Autorización de crédito','1099s últimos 2 años','Estados bancarios 2–12 meses','Carta de CPA (si aplica)','Contrato de compra']},
+  dscr:     {n:'DSCR (renta largo plazo)', docs:['ID vigente','Autorización de crédito','Docs de LLC (Articles, EIN, Operating Agreement)','Contrato de arrendamiento o rent schedule','Estados bancarios para reservas','Seguro de la propiedad','Contrato de compra']},
+  str:      {n:'Short Term Rental (Airbnb)', docs:['ID vigente','Autorización de crédito','Docs de LLC','Historial de ingresos STR (AirDNA / Airbnb)','Estados bancarios para reservas','Seguro STR','Contrato de compra']},
+  flip:     {n:'Fix & Flip', docs:['ID vigente','Autorización de crédito','Docs de LLC','Contrato de compra','Scope of work / presupuesto de remodelación','ARV y comparables','Track record (propiedades previas)','Comprobante de fondos']},
+  construccion:{n:'Nueva construcción', docs:['ID vigente','Autorización de crédito','Docs de LLC','Título / escritura del terreno','Planos','Presupuesto detallado','Contrato y licencia del builder','Permisos','Comprobante de fondos']},
+  multifamily:{n:'Multifamily', docs:['ID vigente','Autorización de crédito','Docs de LLC','Rent roll actual','T-12 (ingresos y gastos 12 meses)','Contratos de arrendamiento','Personal Financial Statement','Schedule of Real Estate Owned','Contrato de compra']}
+};
+const SOURCES = ['Facebook/Instagram Ads','Referido de cliente','Realtor','Investy360','Web / Landing','WhatsApp','Evento / Seminario','Otro'];
+/* Automatizaciones: al mover un cliente a una etapa se crea esta tarea */
+const AUTOMATIONS = {
+  lead:{t:'Contactar al lead (meta: menos de 5 minutos)', d:0},
+  contactado:{t:'Agendar llamada de pre-calificación', d:1},
+  precal:{t:'Solicitar documentos del checklist y autorización de crédito', d:1},
+  preaprobado:{t:'Enviar carta de pre-aprobación al cliente y al Realtor', d:0},
+  contrato:{t:'Ordenar avalúo y abrir el loan file', d:1},
+  processing:{t:'Revisar condiciones pendientes con el processor', d:2},
+  uw:{t:'Actualizar al cliente y al Realtor sobre underwriting', d:2},
+  ctc:{t:'Confirmar fecha de cierre y Closing Disclosure', d:0},
+  cerrado:{t:'Pedir review en Google + referidos (y regalo de cierre)', d:3},
+  perdido:{t:'Agendar seguimiento en 90 días', d:90}
+};
+const DEFAULT_TEMPLATES = [
+  {id:'t1',name:'Primer contacto (lead nuevo)',body:'¡Hola {nombre}! 👋 Soy Tony Valdes, Loan Officer. Vi que te interesa {programa}. ¿Tienes 10 minutos hoy para una llamada rápida? Te explico tus opciones sin compromiso.'},
+  {id:'t2',name:'Solicitud de documentos',body:'Hola {nombre}, para avanzar con tu {programa} necesito estos documentos:\n\n{documentos_pendientes}\n\nPuedes enviármelos por aquí o por email. ¡Vamos avanzando! 💪'},
+  {id:'t3',name:'Pre-aprobación lista',body:'¡Felicidades {nombre}! 🎉 Ya estás PRE-APROBADO por hasta ${monto}. Ya puedes salir a buscar casa con confianza. Le envío la carta a {realtor}.'},
+  {id:'t4',name:'Update al Realtor',body:'Hola {realtor}, update de {nombre}: el préstamo está en etapa "{etapa}". Te mantengo informado de cualquier cambio. ¡Gracias por la confianza!'},
+  {id:'t5',name:'Clear to Close',body:'{nombre}, ¡tenemos CLEAR TO CLOSE! ✅ Ya casi tienes tus llaves. Te confirmo la fecha y hora del cierre en breve.'},
+  {id:'t6',name:'Pedido de review',body:'{nombre}, fue un honor ayudarte con tu préstamo 🙏 ¿Me regalas 1 minuto para dejar una reseña? Ayuda a otras familias a confiar en el proceso. Y si conoces a alguien que quiera comprar o invertir, ¡aquí estoy!'}
+];
+
+/* ================= ESTADO ================= */
+const KEY='tvl_ops_v1';
+const uid=()=>Math.random().toString(36).slice(2,10);
+const today=()=>new Date().toISOString().slice(0,10);
+const addDays=(n)=>{const d=new Date();d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
+function seed(){
+  const r1={id:uid(),name:'María González',company:'Keller Williams',phone:'',email:''};
+  const r2={id:uid(),name:'Carlos Ramírez',company:'eXp Realty',phone:'',email:''};
+  const mk=(name,stage,loanType,amount,source,realtorId,extra={})=>{const a=AUTOMATIONS[stage];return {id:uid(),name,phone:'',email:'',lang:'es',source,realtorId,loanType,amount,price:'',property:'',stage,createdAt:today(),closeDate:'',credit:'',income:'',docs:{},notes:[],tasks:a?[{id:uid(),text:a.t,due:today(),done:false,auto:true}]:[],...extra}};
+  return {
+    realtors:[r1,r2],
+    templates:DEFAULT_TEMPLATES,
+    clients:[
+      mk('Ejemplo · Familia Pérez','preaprobado','compra',350000,'Realtor',r1.id),
+      mk('Ejemplo · Juan Morales','precal','selfemp',420000,'Facebook/Instagram Ads',''),
+      mk('Ejemplo · Inversiones JR LLC','processing','flip',280000,'Investy360',r2.id,{closeDate:addDays(21)}),
+      mk('Ejemplo · Ana Torres','lead','dscr',300000,'Web / Landing','')
+    ]
+  };
+}
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S){S=seed();save()}
+function save(){localStorage.setItem(KEY,JSON.stringify(S))}
+
+/* ================= UTILIDADES ================= */
+const $=(s,el=document)=>el.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>n?'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits:0}):'—';
+const stageName=k=>(STAGES.find(s=>s.k===k)||{}).n||k;
+const realtorName=id=>(S.realtors.find(r=>r.id===id)||{}).name||'';
+const client=id=>S.clients.find(c=>c.id===id);
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1800)}
+function docProgress(c){const L=(LOAN_TYPES[c.loanType]||{docs:[]}).docs;const d=L.filter(x=>c.docs[x]).length;return {d,t:L.length,p:L.length?Math.round(d/L.length*100):0}}
+function allTasks(){const out=[];S.clients.forEach(c=>c.tasks.forEach(t=>out.push({...t,cid:c.id,cname:c.name})));return out}
+function dueClass(t){if(t.done)return 'ok';if(!t.due)return '';if(t.due<today())return 'bad';if(t.due===today())return 'warn';return ''}
+function moveStage(c,k){
+  if(c.stage===k)return;
+  c.stage=k;
+  if(k==='cerrado'&&!c.closeDate)c.closeDate=today();
+  c.notes.unshift({t:new Date().toLocaleString('es-US'),text:'Movido a etapa: '+stageName(k)});
+  const a=AUTOMATIONS[k];
+  if(a)c.tasks.push({id:uid(),text:a.t,due:addDays(a.d),done:false,auto:true});
+  save();
+}
+function fillTemplate(body,c){
+  const L=(LOAN_TYPES[c?.loanType]||{docs:[]}).docs.filter(x=>!c?.docs[x]);
+  return body
+    .replace(/{nombre}/g,c?c.name.split(' ')[0]:'{nombre}')
+    .replace(/{programa}/g,c?(LOAN_TYPES[c.loanType]||{}).n||'':'{programa}')
+    .replace(/{monto}/g,c&&c.amount?Number(c.amount).toLocaleString('en-US'):'{monto}')
+    .replace(/{realtor}/g,c?realtorName(c.realtorId)||'tu Realtor':'{realtor}')
+    .replace(/{etapa}/g,c?stageName(c.stage):'{etapa}')
+    .replace(/{documentos_pendientes}/g,c?(L.length?L.map(x=>'• '+x).join('\n'):'¡Ya tenemos todo!'):'{documentos_pendientes}');
+}
+function copy(text){navigator.clipboard?.writeText(text).then(()=>toast('Copiado ✓'),()=>toast('No se pudo copiar'))}
+
+/* ================= VISTAS ================= */
+const views={};
+views.dashboard=()=>{
+  const active=S.clients.filter(c=>!['cerrado','perdido'].includes(c.stage));
+  const month=today().slice(0,7);
+  const closed=S.clients.filter(c=>c.stage==='cerrado');
+  const closedMonth=closed.filter(c=>(c.closeDate||'').startsWith(month));
+  const vol=active.reduce((a,c)=>a+Number(c.amount||0),0);
+  const tasks=allTasks().filter(t=>!t.done&&t.due&&t.due<=today()).sort((a,b)=>a.due.localeCompare(b.due));
+  const closing=S.clients.filter(c=>c.closeDate&&c.closeDate>=today()&&c.stage!=='cerrado').sort((a,b)=>a.closeDate.localeCompare(b.closeDate));
+  const bySource={};S.clients.forEach(c=>bySource[c.source]=(bySource[c.source]||0)+1);
+  const total=S.clients.length||1;
+  const conv=Math.round(closed.length/total*100);
+  return `
+  <header class="top"><h1>Hola Tony 👋</h1><button class="btn" onclick="newClient()">+ Nuevo cliente</button></header>
+  <div class="grid kpis">
+    <div class="card kpi"><div class="l">Préstamos activos</div><div class="v">${active.length}</div></div>
+    <div class="card kpi"><div class="l">Volumen en pipeline</div><div class="v">${money(vol)}</div></div>
+    <div class="card kpi"><div class="l">Cerrados este mes</div><div class="v">${closedMonth.length}</div></div>
+    <div class="card kpi"><div class="l">Conversión total</div><div class="v">${conv}%</div></div>
+    <div class="card kpi"><div class="l">Tareas vencidas / hoy</div><div class="v" style="color:${tasks.length?'var(--warn)':'inherit'}">${tasks.length}</div></div>
+  </div>
+  <div class="grid two" style="margin-top:16px">
+    <div class="card"><h2>Tareas para hoy</h2><div class="list">
+      ${tasks.length?tasks.slice(0,8).map(taskRow).join(''):'<p class="muted">Nada pendiente para hoy 🎯</p>'}
+    </div></div>
+    <div class="card"><h2>Próximos cierres</h2><div class="list">
+      ${closing.length?closing.slice(0,6).map(c=>`<div class="row" style="cursor:pointer" onclick="openClient('${c.id}')"><span>${esc(c.name)}<br><small class="muted">${stageName(c.stage)} · ${money(c.amount)}</small></span><span class="pill">${c.closeDate}</span></div>`).join(''):'<p class="muted">Sin fechas de cierre registradas.</p>'}
+    </div></div>
+    <div class="card"><h2>Pipeline por etapa</h2><div class="list">
+      ${STAGES.map(s=>{const n=S.clients.filter(c=>c.stage===s.k).length;return `<div><div style="display:flex;justify-content:space-between"><span>${s.n}</span><span class="muted">${n}</span></div><div class="progress"><i style="width:${n/total*100}%"></i></div></div>`}).join('')}
+    </div></div>
+    <div class="card"><h2>Origen de leads</h2><div class="list">
+      ${Object.entries(bySource).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="row"><span>${esc(k)}</span><span class="pill">${v}</span></div>`).join('')||'<p class="muted">Sin datos.</p>'}
+    </div></div>
+  </div>`;
+};
+function taskRow(t){
+  return `<div class="row"><label class="check ${t.done?'done':''}" style="background:none;padding:0;flex:1" onclick="event.stopPropagation()">
+    <input type="checkbox" ${t.done?'checked':''} onchange="toggleTask('${t.cid}','${t.id}')"><span>${esc(t.text)}<br><small class="muted" style="cursor:pointer" onclick="openClient('${t.cid}')">${esc(t.cname)}</small></span></label>
+    <span class="pill ${dueClass(t)}">${t.due||'sin fecha'}</span></div>`;
+}
+views.pipeline=()=>{
+  return `<header class="top"><h1>Pipeline</h1><div style="display:flex;gap:8px"><select id="pf" onchange="render()" style="width:auto">${['<option value="">Todos los programas</option>',...Object.entries(LOAN_TYPES).map(([k,v])=>`<option value="${k}" ${window._pf===k?'selected':''}>${v.n}</option>`)].join('')}</select><button class="btn" onclick="newClient()">+ Nuevo</button></div></header>
+  <div class="board">${STAGES.map(s=>{
+    const cs=S.clients.filter(c=>c.stage===s.k&&(!window._pf||c.loanType===window._pf));
+    const sum=cs.reduce((a,c)=>a+Number(c.amount||0),0);
+    return `<div class="col" data-stage="${s.k}" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="dropDeal(event,'${s.k}')">
+      <div class="col-h"><span>${s.n} <span class="muted">${cs.length}</span></span><small class="muted">${money(sum)}</small></div>
+      <div class="col-b">${cs.map(c=>{const p=docProgress(c);return `<div class="deal" draggable="true" ondragstart="event.dataTransfer.setData('id','${c.id}')" onclick="openClient('${c.id}')">
+        <div class="n">${esc(c.name)}</div><div class="m">${esc((LOAN_TYPES[c.loanType]||{}).n||'')}</div>
+        <div class="b"><span>${money(c.amount)}</span><span class="pill ${p.p===100?'ok':''}">Docs ${p.d}/${p.t}</span></div></div>`}).join('')}</div></div>`}).join('')}</div>`;
+};
+views.clientes=()=>{
+  const q=(window._q||'').toLowerCase();
+  const cs=S.clients.filter(c=>!q||[c.name,c.phone,c.email,c.property].join(' ').toLowerCase().includes(q));
+  return `<header class="top"><h1>Clientes</h1><div style="display:flex;gap:8px"><input class="search" placeholder="Buscar…" value="${esc(window._q||'')}" oninput="window._q=this.value;render();this.focus();this.setSelectionRange(this.value.length,this.value.length)"><button class="btn" onclick="newClient()">+ Nuevo</button></div></header>
+  <div class="card" style="overflow-x:auto"><table><thead><tr><th>Cliente</th><th>Programa</th><th>Monto</th><th>Etapa</th><th>Docs</th><th>Origen</th><th>Realtor</th></tr></thead><tbody>
+  ${cs.map(c=>{const p=docProgress(c);return `<tr class="click" onclick="openClient('${c.id}')"><td><b>${esc(c.name)}</b><br><small class="muted">${esc(c.phone||c.email||'')}</small></td><td>${esc((LOAN_TYPES[c.loanType]||{}).n||'')}</td><td>${money(c.amount)}</td><td><span class="pill ${c.stage==='cerrado'?'ok':c.stage==='perdido'?'bad':''}">${stageName(c.stage)}</span></td><td>${p.p}%</td><td>${esc(c.source)}</td><td>${esc(realtorName(c.realtorId))}</td></tr>`}).join('')||'<tr><td colspan="7" class="muted">Sin clientes.</td></tr>'}
+  </tbody></table></div>`;
+};
+views.tareas=()=>{
+  const ts=allTasks().sort((a,b)=>(a.done-b.done)||(a.due||'9').localeCompare(b.due||'9'));
+  const open=ts.filter(t=>!t.done),done=ts.filter(t=>t.done);
+  return `<header class="top"><h1>Tareas</h1></header>
+  <div class="grid two"><div class="card"><h2>Pendientes (${open.length})</h2><div class="list">${open.map(taskRow).join('')||'<p class="muted">Todo al día 🎯</p>'}</div></div>
+  <div class="card"><h2>Completadas (${done.length})</h2><div class="list">${done.slice(0,30).map(taskRow).join('')||'<p class="muted">—</p>'}</div></div></div>`;
+};
+views.realtors=()=>`<header class="top"><h1>Realtors aliados</h1></header>
+  <div class="grid two"><div class="card"><h2>Agregar Realtor</h2><form class="form" onsubmit="addRealtor(event)">
+    <div><label>Nombre</label><input name="name" required></div><div><label>Compañía</label><input name="company"></div>
+    <div><label>Teléfono</label><input name="phone"></div><div><label>Email</label><input name="email" type="email"></div>
+    <div class="full"><button class="btn">Guardar</button></div></form></div>
+  <div class="card"><h2>Mis aliados</h2><div class="list">${S.realtors.map(r=>{
+    const cs=S.clients.filter(c=>c.realtorId===r.id);const cl=cs.filter(c=>c.stage==='cerrado').length;
+    return `<div class="row"><span><b>${esc(r.name)}</b> <small class="muted">${esc(r.company)}</small><br><small class="muted">${esc(r.phone)} ${esc(r.email)}</small></span><span><span class="pill">${cs.length} referidos</span> <span class="pill ok">${cl} cerrados</span> <button class="btn sm danger" onclick="delRealtor('${r.id}')">×</button></span></div>`}).join('')||'<p class="muted">Aún no hay Realtors.</p>'}</div></div></div>`;
+views.plantillas=()=>`<header class="top"><h1>Plantillas de mensajes</h1><button class="btn" onclick="editTpl()">+ Nueva plantilla</button></header>
+  <p class="muted" style="margin-bottom:16px">Variables: {nombre} {programa} {monto} {realtor} {etapa} {documentos_pendientes}. Desde la ficha de cada cliente se llenan solas y se envían por WhatsApp o SMS.</p>
+  <div class="grid two">${S.templates.map(t=>`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h3 style="margin:0">${esc(t.name)}</h3><span><button class="btn sm ghost" onclick="copy(S.templates.find(x=>x.id==='${t.id}').body)">Copiar</button> <button class="btn sm ghost" onclick="editTpl('${t.id}')">Editar</button> <button class="btn sm danger" onclick="delTpl('${t.id}')">×</button></span></div><div class="tpl">${esc(t.body)}</div></div>`).join('')}</div>`;
+views.calculadoras=()=>`<header class="top"><h1>Calculadoras</h1></header>
+  <div class="grid two">
+   <div class="card"><h2>Pago mensual (PITI)</h2><div class="form" oninput="calcPITI()">
+    <div><label>Precio</label><input id="p_price" type="number" value="350000"></div><div><label>Down payment %</label><input id="p_down" type="number" value="3.5"></div>
+    <div><label>Tasa %</label><input id="p_rate" type="number" step="0.01" value="6.75"></div><div><label>Años</label><input id="p_years" type="number" value="30"></div>
+    <div><label>Impuestos/año</label><input id="p_tax" type="number" value="4200"></div><div><label>Seguro/año</label><input id="p_ins" type="number" value="1800"></div>
+    <div><label>PMI/MIP mensual</label><input id="p_pmi" type="number" value="150"></div><div><label>HOA mensual</label><input id="p_hoa" type="number" value="0"></div></div>
+    <div class="calc-out" id="p_out"></div><div class="muted" id="p_det"></div></div>
+   <div class="card"><h2>DSCR</h2><div class="form" oninput="calcDSCR()">
+    <div><label>Renta mensual</label><input id="d_rent" type="number" value="2800"></div><div><label>Monto préstamo</label><input id="d_loan" type="number" value="240000"></div>
+    <div><label>Tasa %</label><input id="d_rate" type="number" step="0.01" value="7.5"></div><div><label>Impuestos+seguro+HOA mensual</label><input id="d_tih" type="number" value="550"></div></div>
+    <div class="calc-out" id="d_out"></div><div class="muted" id="d_det"></div></div>
+   <div class="card"><h2>Fix &amp; Flip</h2><div class="form" oninput="calcFlip()">
+    <div><label>Precio de compra</label><input id="f_buy" type="number" value="200000"></div><div><label>Remodelación</label><input id="f_reno" type="number" value="50000"></div>
+    <div><label>ARV (valor después)</label><input id="f_arv" type="number" value="330000"></div><div><label>Meses de proyecto</label><input id="f_months" type="number" value="6"></div>
+    <div><label>Tasa préstamo %</label><input id="f_rate" type="number" step="0.1" value="11"></div><div><label>Costos de cierre/venta %</label><input id="f_sell" type="number" value="8"></div></div>
+    <div class="calc-out" id="f_out"></div><div class="muted" id="f_det"></div></div>
+  </div>`;
+views.ajustes=()=>`<header class="top"><h1>Ajustes</h1></header>
+  <div class="grid two"><div class="card"><h2>Respaldo de datos</h2><p class="muted" style="margin-bottom:12px">Esta versión guarda todo en este navegador. Descarga un respaldo con frecuencia.</p>
+   <button class="btn" onclick="exportData()">Descargar respaldo (.json)</button> <label class="btn ghost" style="display:inline-block;color:var(--text);margin:0">Importar respaldo<input type="file" accept=".json" hidden onchange="importData(this)"></label></div>
+  <div class="card"><h2>Datos de ejemplo</h2><p class="muted" style="margin-bottom:12px">Borra todo y vuelve a cargar los clientes de ejemplo.</p><button class="btn danger" onclick="if(confirm('¿Borrar todos los datos?')){S=seed();save();render();toast('Datos reiniciados')}">Reiniciar</button>
+   <button class="btn ghost" onclick="if(confirm('¿Eliminar solo los clientes de ejemplo?')){S.clients=S.clients.filter(c=>!c.name.startsWith('Ejemplo'));save();render()}">Quitar ejemplos</button></div>
+  <div class="card"><h2>⚠️ Importante</h2><p class="muted">No guardes aquí números de Seguro Social, cuentas bancarias ni documentos de clientes. Para eso viene la fase 2 (servidor seguro con login y cifrado).</p></div></div>`;
+
+/* ================= FICHA DEL CLIENTE ================= */
+let tab='info';
+function openClient(id,t){tab=t||tab;const c=client(id);if(!c)return;
+  const lt=LOAN_TYPES[c.loanType]||{docs:[]};const p=docProgress(c);
+  const phone=(c.phone||'').replace(/\D/g,'');
+  $('#drawer').innerHTML=`
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+    <div><h1>${esc(c.name)}</h1><p class="muted">${esc(lt.n||'')} · ${money(c.amount)}</p></div>
+    <button class="btn ghost" onclick="closeDrawer()">Cerrar</button></div>
+  <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
+    <select style="width:auto" onchange="moveStage(client('${c.id}'),this.value);openClient('${c.id}');render();toast('Etapa actualizada + tarea creada')">${STAGES.map(s=>`<option value="${s.k}" ${s.k===c.stage?'selected':''}>${s.n}</option>`).join('')}</select>
+    ${phone?`<a class="btn ghost" href="https://wa.me/${phone.length===10?'1'+phone:phone}" target="_blank">WhatsApp</a><a class="btn ghost" href="tel:${phone}">Llamar</a>`:''}
+    ${c.email?`<a class="btn ghost" href="mailto:${esc(c.email)}">Email</a>`:''}
+  </div>
+  <div class="tabs">${[['info','Información'],['docs',`Documentos ${p.d}/${p.t}`],['tareas','Tareas'],['notas','Notas'],['mensajes','Mensajes']].map(([k,n])=>`<button class="${tab===k?'active':''}" onclick="openClient('${c.id}','${k}')">${n}</button>`).join('')}</div>
+  <div>${clientTab(c)}</div>`;
+  $('#drawer').classList.add('open');$('#overlay').classList.add('open');
+}
+function clientTab(c){
+  if(tab==='info')return `<form class="form" onsubmit="saveClient(event,'${c.id}')">
+    <div class="full"><label>Nombre completo</label><input name="name" value="${esc(c.name)}" required></div>
+    <div><label>Teléfono</label><input name="phone" value="${esc(c.phone)}"></div><div><label>Email</label><input name="email" type="email" value="${esc(c.email)}"></div>
+    <div><label>Programa</label><select name="loanType">${Object.entries(LOAN_TYPES).map(([k,v])=>`<option value="${k}" ${k===c.loanType?'selected':''}>${v.n}</option>`).join('')}</select></div>
+    <div><label>Idioma</label><select name="lang"><option value="es" ${c.lang==='es'?'selected':''}>Español</option><option value="en" ${c.lang==='en'?'selected':''}>English</option></select></div>
+    <div><label>Monto del préstamo</label><input name="amount" type="number" value="${esc(c.amount)}"></div><div><label>Precio de la propiedad</label><input name="price" type="number" value="${esc(c.price)}"></div>
+    <div class="full"><label>Dirección de la propiedad</label><input name="property" value="${esc(c.property)}"></div>
+    <div><label>Crédito aprox.</label><input name="credit" value="${esc(c.credit)}" placeholder="ej. 680"></div><div><label>Ingreso mensual aprox.</label><input name="income" type="number" value="${esc(c.income)}"></div>
+    <div><label>Origen</label><select name="source">${SOURCES.map(s=>`<option ${s===c.source?'selected':''}>${s}</option>`).join('')}</select></div>
+    <div><label>Realtor</label><select name="realtorId"><option value="">—</option>${S.realtors.map(r=>`<option value="${r.id}" ${r.id===c.realtorId?'selected':''}>${esc(r.name)}</option>`).join('')}</select></div>
+    <div><label>Fecha estimada de cierre</label><input name="closeDate" type="date" value="${esc(c.closeDate)}"></div><div><label>Creado</label><input value="${esc(c.createdAt)}" disabled></div>
+    <div class="full" style="display:flex;justify-content:space-between"><button class="btn">Guardar cambios</button><button type="button" class="btn danger" onclick="delClient('${c.id}')">Eliminar cliente</button></div></form>`;
+  if(tab==='docs'){const L=(LOAN_TYPES[c.loanType]||{docs:[]}).docs;const p=docProgress(c);
+    return `<div class="progress"><i style="width:${p.p}%"></i></div><div class="list">${L.map(d=>`<label class="check ${c.docs[d]?'done':''}"><input type="checkbox" ${c.docs[d]?'checked':''} onchange="toggleDoc('${c.id}',this.dataset.d)" data-d="${esc(d)}"><span>${esc(d)}</span></label>`).join('')}</div>
+    <p style="margin-top:14px"><button class="btn ghost" onclick="tab='mensajes';openClient('${c.id}')">Pedir documentos pendientes por mensaje →</button></p>`}
+  if(tab==='tareas')return `<form style="display:flex;gap:8px;margin-bottom:12px" onsubmit="addTask(event,'${c.id}')"><input name="text" placeholder="Nueva tarea…" required><input name="due" type="date" style="width:170px" value="${today()}"><button class="btn">+</button></form>
+    <div class="list">${c.tasks.slice().sort((a,b)=>(a.done-b.done)||(a.due||'').localeCompare(b.due||'')).map(t=>taskRow({...t,cid:c.id,cname:t.auto?'⚡ Automática':'Manual'})).join('')||'<p class="muted">Sin tareas.</p>'}</div>`;
+  if(tab==='notas')return `<form style="display:flex;gap:8px;margin-bottom:12px" onsubmit="addNote(event,'${c.id}')"><textarea name="text" rows="2" placeholder="Llamada, acuerdo, condición del lender…" required></textarea><button class="btn">Agregar</button></form>
+    <div class="list">${c.notes.map(n=>`<div class="note"><small>${esc(n.t)}</small>${esc(n.text)}</div>`).join('')||'<p class="muted">Sin notas.</p>'}</div>`;
+  if(tab==='mensajes'){const phone=(c.phone||'').replace(/\D/g,'');const wa=phone.length===10?'1'+phone:phone;
+    return `<div class="list">${S.templates.map(t=>{const txt=fillTemplate(t.body,c);return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap"><h3 style="margin:0">${esc(t.name)}</h3><span>
+      <button class="btn sm ghost" onclick="copy(fillTemplate(S.templates.find(x=>x.id==='${t.id}').body,client('${c.id}')))">Copiar</button>
+      ${wa?`<a class="btn sm" target="_blank" href="https://wa.me/${wa}?text=${encodeURIComponent(txt)}" onclick="logMsg('${c.id}','${t.id}')">WhatsApp</a> <a class="btn sm ghost" href="sms:${phone}?&body=${encodeURIComponent(txt)}" onclick="logMsg('${c.id}','${t.id}')">SMS</a>`:'<small class="muted">Agrega teléfono para enviar</small>'}
+      </span></div><div class="tpl">${esc(txt)}</div></div>`}).join('')}</div>`}
+}
+function closeDrawer(){$('#drawer').classList.remove('open');$('#overlay').classList.remove('open')}
+$('#overlay').onclick=closeDrawer;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer()});
+
+/* ================= ACCIONES ================= */
+function newClient(){
+  const c={id:uid(),name:'Nuevo cliente',phone:'',email:'',lang:'es',source:SOURCES[0],realtorId:'',loanType:'compra',amount:'',price:'',property:'',stage:'',createdAt:today(),closeDate:'',credit:'',income:'',docs:{},notes:[],tasks:[]};
+  S.clients.unshift(c);moveStage(c,'lead');tab='info';render();openClient(c.id);setTimeout(()=>{const i=$('#drawer input[name=name]');i.select();i.focus()},260);
+}
+function saveClient(e,id){e.preventDefault();const c=client(id);Object.assign(c,Object.fromEntries(new FormData(e.target)));save();render();openClient(id);toast('Guardado ✓')}
+function delClient(id){if(!confirm('¿Eliminar este cliente?'))return;S.clients=S.clients.filter(c=>c.id!==id);save();closeDrawer();render()}
+function dropDeal(e,k){e.preventDefault();document.querySelectorAll('.col').forEach(c=>c.classList.remove('over'));const c=client(e.dataTransfer.getData('id'));if(c&&c.stage!==k){moveStage(c,k);render();toast(stageName(k)+' · tarea automática creada')}}
+function toggleDoc(id,d){const c=client(id);c.docs[d]=!c.docs[d];save();openClient(id);render()}
+function toggleTask(cid,tid){const t=client(cid).tasks.find(t=>t.id===tid);t.done=!t.done;save();render();if($('#drawer').classList.contains('open'))openClient(cid)}
+function addTask(e,id){e.preventDefault();const f=new FormData(e.target);client(id).tasks.push({id:uid(),text:f.get('text'),due:f.get('due'),done:false});save();openClient(id);render()}
+function addNote(e,id){e.preventDefault();client(id).notes.unshift({t:new Date().toLocaleString('es-US'),text:new FormData(e.target).get('text')});save();openClient(id)}
+function logMsg(cid,tid){const c=client(cid);c.notes.unshift({t:new Date().toLocaleString('es-US'),text:'Mensaje enviado: '+S.templates.find(t=>t.id===tid).name});save()}
+function addRealtor(e){e.preventDefault();S.realtors.push({id:uid(),...Object.fromEntries(new FormData(e.target))});save();render();toast('Realtor agregado')}
+function delRealtor(id){if(!confirm('¿Eliminar Realtor?'))return;S.realtors=S.realtors.filter(r=>r.id!==id);S.clients.forEach(c=>{if(c.realtorId===id)c.realtorId=''});save();render()}
+function editTpl(id){const t=id?S.templates.find(x=>x.id===id):{id:uid(),name:'',body:''};
+  $('#drawer').innerHTML=`<div style="display:flex;justify-content:space-between"><h1>${id?'Editar':'Nueva'} plantilla</h1><button class="btn ghost" onclick="closeDrawer()">Cerrar</button></div>
+  <form class="form" style="margin-top:16px" onsubmit="saveTpl(event,'${t.id}')"><div class="full"><label>Nombre</label><input name="name" value="${esc(t.name)}" required></div>
+  <div class="full"><label>Mensaje</label><textarea name="body" rows="10" required>${esc(t.body)}</textarea></div>
+  <p class="full muted">Variables: {nombre} {programa} {monto} {realtor} {etapa} {documentos_pendientes}</p><div class="full"><button class="btn">Guardar</button></div></form>`;
+  $('#drawer').classList.add('open');$('#overlay').classList.add('open')}
+function saveTpl(e,id){e.preventDefault();const f=Object.fromEntries(new FormData(e.target));const t=S.templates.find(x=>x.id===id);if(t)Object.assign(t,f);else S.templates.push({id,...f});save();closeDrawer();render();toast('Plantilla guardada')}
+function delTpl(id){if(!confirm('¿Eliminar plantilla?'))return;S.templates=S.templates.filter(t=>t.id!==id);save();render()}
+function exportData(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));a.download='tvl-respaldo-'+today()+'.json';a.click()}
+function importData(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!d.clients)throw 0;S=d;save();render();toast('Respaldo importado')}catch(e){alert('Archivo inválido')}})}
+
+/* ================= CALCULADORAS ================= */
+const v=id=>Number($('#'+id)?.value||0);
+const pmt=(P,ratePct,years)=>{const r=ratePct/100/12,n=years*12;return r?P*r/(1-Math.pow(1+r,-n)):P/n};
+function calcPITI(){const P=v('p_price')*(1-v('p_down')/100);const pi=pmt(P,v('p_rate'),v('p_years'));const tot=pi+v('p_tax')/12+v('p_ins')/12+v('p_pmi')+v('p_hoa');
+  $('#p_out').textContent=money(tot)+'/mes';$('#p_det').textContent=`Préstamo ${money(P)} · Capital+interés ${money(pi)} · Down ${money(v('p_price')-P)}`}
+function calcDSCR(){const pi=pmt(v('d_loan'),v('d_rate'),30);const debt=pi+v('d_tih');const d=debt?v('d_rent')/debt:0;
+  $('#d_out').textContent=d.toFixed(2)+'x';$('#d_det').textContent=`Pago total ${money(debt)}/mes · ${d>=1.25?'✅ Fuerte (≥1.25)':d>=1?'🟡 Califica en muchos programas (≥1.0)':'🔴 Bajo 1.0: revisar renta, monto o programa sin ratio'}`}
+function calcFlip(){const buy=v('f_buy'),reno=v('f_reno'),arv=v('f_arv');const loan=Math.min((buy+reno)*0.9,arv*0.7);const interest=loan*v('f_rate')/100/12*v('f_months');const sell=arv*v('f_sell')/100;const profit=arv-buy-reno-interest-sell;const cash=buy+reno-loan;
+  $('#f_out').textContent=money(profit)+' ganancia';$('#f_det').textContent=`Regla 70%: oferta máx ${money(arv*0.7-reno)} · Préstamo est. ${money(loan)} · Cash necesario ${money(cash)} · Intereses ${money(interest)} · ROI ${cash>0?Math.round(profit/cash*100):0}%`}
+
+/* ================= ROUTER ================= */
+function render(){
+  const k=(location.hash.slice(1)||'dashboard');const name=views[k]?k:'dashboard';
+  if(name==='pipeline'&&$('#pf'))window._pf=$('#pf').value;
+  $('#view').innerHTML=views[name]();
+  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('active',a.dataset.v===name));
+  if(name==='calculadoras'){calcPITI();calcDSCR();calcFlip()}
+}
+window.addEventListener('hashchange',render);
+render();
+</script>
+</body>
+</html>
