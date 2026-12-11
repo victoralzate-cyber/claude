@@ -37,6 +37,7 @@ export function createLoan(data, userId) {
   db.prepare('INSERT INTO stage_history (loan_id, from_stage, to_stage, user_id) VALUES (?,?,?,?)').run(id, null, 'lead', userId);
   logActivity(id, 'system', `Préstamo ${number} creado`, { userId });
   runAutomations(id, 'lead', userId);
+  fire('onStage', id, 'lead', userId, { isNew: true });
   if (data.stage && data.stage !== 'lead') moveStage(id, data.stage, userId);
   return id;
 }
@@ -51,8 +52,14 @@ export function moveStage(loanId, stage, userId) {
   const name = (k) => STAGES.find((s) => s.key === k)?.name || k;
   logActivity(loanId, 'stage', `${name(loan.stage)} → ${name(stage)}`, { userId });
   runAutomations(loanId, stage, userId);
+  fire('onStage', loanId, stage, userId);
   return true;
 }
+
+/** Listeners for lead lifecycle events (the funnels module registers here; avoids a circular import). */
+export const loanHooks = { onStage: [], onStatus: [] };
+const fire = (name, ...args) => { let any = false; for (const fn of loanHooks[name]) { try { any = fn(...args) || any; } catch (e) { console.error(name, e); } } return any; };
+export const fireStatus = (loanId, status, reason, userId) => fire('onStatus', loanId, status, reason, userId);
 
 /** While true, automations create tasks but never send messages (used when loading example data). */
 export const automationGuard = { muted: false };

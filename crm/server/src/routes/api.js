@@ -3,7 +3,8 @@ import { db, audit, getSettings } from '../db.js';
 import { requireUser, publicUser, hashPassword, passwordProblem } from '../auth.js';
 import { STAGES, MILESTONES, PROGRAMS, LEAD_SOURCES, PARTNER_TYPES, ROLES, LOST_REASONS, SIGNATURE_TEMPLATES } from '../domain.js';
 import { runReminders } from '../reminders.js';
-import { createLoan, moveStage, logActivity, loanMetrics, seedChecklist } from '../loans.js';
+import { createLoan, moveStage, logActivity, loanMetrics, seedChecklist, fireStatus } from '../loans.js';
+import { funnelOverview, enroll, stopEnrollments, seqByKey, seedSequences, runSequences, SEQUENCES } from '../funnels.js';
 import { loanContext, renderTemplate, sendMessage, channelsAvailable, sendNotice } from '../notify.js';
 import { imapConfig, pollImap } from '../inbox.js';
 import { metaStatus, testMeta } from '../meta.js';
@@ -220,7 +221,8 @@ export default async function api(app) {
     db.prepare("UPDATE loans SET status = ?, lost_reason = ?, updated_at = datetime('now') WHERE id = ?").run(status, status === 'lost' ? reason || null : null, req.params.id);
     const txt = { active: 'Reactivado', lost: `Marcado como perdido${reason ? ': ' + reason : ''}`, on_hold: 'Puesto en pausa' }[status];
     logActivity(Number(req.params.id), 'system', txt, { userId: req.user.id });
-    if (status === 'lost') {
+    const followed = fireStatus(Number(req.params.id), status, reason, req.user.id);
+    if (status === 'lost' && !followed) {
       const d = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
       db.prepare('INSERT INTO tasks (loan_id, title, due_date, assigned_to, created_by, automated) VALUES (?,?,?,?,?,1)').run(req.params.id, 'Seguimiento 90 días a lead perdido', d, req.user.id, req.user.id);
     }
@@ -399,6 +401,74 @@ export default async function api(app) {
     audit(req, 'assign', 'messages', loan.id, { sender, n });
     return { ok: true, moved: n };
   });
+  // ---------- funnels & follow-up sequences ----------
+  app.get('/api/funnels', { preHandler: STAFF }, async () => funnelOverview());
+  app.get('/api/funnels/:slug/qr', { preHandler: STAFF }, async (req, reply) => {
+    const url = `${config.publicUrl}/f/${encodeURIComponent(req.params.slug)}${req.query.src ? `?utm_source=${encodeURIComponent(req.query.src)}` : ''}`;
+    const png = await QRCode.toBuffer(url, { width: 900, margin: 2, color: { dark: '#0b1530', light: '#ffffff' } });
+    reply.header('Content-Type', 'image/png').header('Content-Disposition', `attachment; filename="qr-${req.params.slug}.png"`);
+    return png;
+  });
+  app.put('/api/sequences/:key', { preHandler: MANAGERS }, async (req, reply) => {
+    if (!seqByKey(req.params.key)) return reply.code(404).send({ error: 'No existe' });
+    db.prepare('UPDATE sequences SET active = ? WHERE key = ?').run(req.body?.active ? 1 : 0, req.params.key);
+    audit(req, 'update', 'sequence', null, { key: req.params.key, active: !!req.body?.active });
+    return { ok: true };
+  });
+  app.post('/api/sequences/:key/reset', { preHandler: MANAGERS }, async (req, reply) => {
+    if (!seqByKey(req.params.key)) return reply.code(404).send({ error: 'No existe' });
+    seedSequences({ reset: req.params.key }); audit(req, 'reset', 'sequence', null, { key: req.params.key });
+    return { ok: true };
+  });
+  const stepFields = (b) => {
+    const ch = ['sms', 'email', 'task'].includes(b.channel) ? b.channel : null;
+    const delay = Math.round(Number(b.days || 0) * 1440 + Number(b.hours || 0) * 60 + Number(b.minutes || 0));
+    if (!ch) throw new Error('Canal inválido');
+    if (!String(b.body || '').trim()) throw new Error('El mensaje no puede estar vacío');
+    if (!(delay >= 0 && delay <= 3 * 365 * 1440)) throw new Error('Tiempo inválido');
+    return [delay, ch, b.subject || null, String(b.body).slice(0, 4000), b.subject_en || null, b.body_en ? String(b.body_en).slice(0, 4000) : null];
+  };
+  app.post('/api/sequences/:key/steps', { preHandler: MANAGERS }, async (req, reply) => {
+    if (!seqByKey(req.params.key)) return reply.code(404).send({ error: 'No existe' });
+    try {
+      const ord = (db.prepare('SELECT MAX(ord) m FROM sequence_steps WHERE seq_key = ?').get(req.params.key).m ?? -1) + 1;
+      db.prepare('INSERT INTO sequence_steps (seq_key, ord, delay_minutes, channel, subject, body, subject_en, body_en) VALUES (?,?,?,?,?,?,?,?)').run(req.params.key, ord, ...stepFields(req.body || {}));
+      return { ok: true };
+    } catch (e) { return reply.code(400).send({ error: e.message }); }
+  });
+  app.put('/api/sequence-steps/:id', { preHandler: MANAGERS }, async (req, reply) => {
+    try {
+      const r = db.prepare('UPDATE sequence_steps SET delay_minutes = ?, channel = ?, subject = ?, body = ?, subject_en = ?, body_en = ? WHERE id = ?').run(...stepFields(req.body || {}), req.params.id);
+      return r.changes ? { ok: true } : reply.code(404).send({ error: 'No existe' });
+    } catch (e) { return reply.code(400).send({ error: e.message }); }
+  });
+  app.delete('/api/sequence-steps/:id', { preHandler: MANAGERS }, async (req) => { db.prepare('DELETE FROM sequence_steps WHERE id = ?').run(req.params.id); return { ok: true }; });
+  app.post('/api/sequences/run', { preHandler: ADMIN }, async () => runSequences());
+  app.get('/api/loans/:id/sequences', { preHandler: STAFF }, async (req) => {
+    const rows = db.prepare('SELECT * FROM enrollments WHERE loan_id = ? ORDER BY id DESC LIMIT 20').all(req.params.id);
+    const total = Object.fromEntries(db.prepare('SELECT seq_key, COUNT(*) n FROM sequence_steps GROUP BY seq_key').all().map((r) => [r.seq_key, r.n]));
+    const b = db.prepare('SELECT b.opt_out FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.id = ?').get(req.params.id);
+    return { optOut: !!b?.opt_out, items: rows.map((r) => ({ ...r, name: seqByKey(r.seq_key)?.name || r.seq_key, steps: total[r.seq_key] || 0 })),
+      available: SEQUENCES.map((s) => ({ key: s.key, name: s.name })) };
+  });
+  app.post('/api/loans/:id/sequences', { preHandler: STAFF }, async (req, reply) => {
+    try {
+      const id = enroll(Number(req.params.id), req.body?.key, { userId: req.user.id, force: true });
+      if (!id) return reply.code(400).send({ error: 'Ya está activo en esa secuencia' });
+      return { ok: true, id };
+    } catch (e) { return reply.code(400).send({ error: e.message }); }
+  });
+  app.delete('/api/loans/:id/sequences/:eid', { preHandler: STAFF }, async (req) => {
+    const e = db.prepare("SELECT seq_key FROM enrollments WHERE id = ? AND loan_id = ? AND status = 'active'").get(req.params.eid, req.params.id);
+    if (e) stopEnrollments(Number(req.params.id), `detenido por ${req.user.name}`, (d) => d.key === e.seq_key);
+    return { ok: true };
+  });
+  app.post('/api/loans/:id/opt-in', { preHandler: STAFF }, async (req) => {
+    db.prepare('UPDATE borrowers SET opt_out = 0 WHERE id = (SELECT borrower_id FROM loans WHERE id = ?)').run(req.params.id);
+    logActivity(Number(req.params.id), 'system', 'El cliente volvió a aceptar mensajes', { userId: req.user.id });
+    return { ok: true };
+  });
+
   app.get('/api/demo', { preHandler: STAFF }, async () => ({ loaded: demoLoaded() }));
   app.post('/api/demo', { preHandler: requireUser(['admin']) }, async (req, reply) => {
     try { const r = loadDemo(req.user.id); audit(req, 'load', 'demo', null, r); return r; } catch (e) { return reply.code(400).send({ error: e.message }); }

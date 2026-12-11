@@ -1,3 +1,4 @@
+import { onReply } from './funnels.js';
 import crypto from 'node:crypto';
 import { db, getSettings } from './db.js';
 import { config } from './config.js';
@@ -30,6 +31,7 @@ export function recordInbound({ channel, sender, body, subject = null, extId = n
       const label = { sms: 'SMS', whatsapp: 'WhatsApp', email: 'Email', portal: 'Portal' }[channel] || channel;
       db.prepare('INSERT INTO activities (loan_id, type, body, meta, actor) VALUES (?,?,?,?,?)')
         .run(loanId, 'inbound', `Mensaje del cliente (${label}):\n${body}`, JSON.stringify({ channel, sender }), 'Cliente');
+      onReply(loanId, body);
     }
     return r.lastInsertRowid;
   } catch (e) {

@@ -69,6 +69,7 @@ export default function LoanDetail() {
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-[26px] leading-tight font-extrabold">{name}</h1>
               <StageBadge stage={l.stage} status={l.status} />
+              {(l as any).lead_score != null && <Badge tone={(l as any).lead_score >= 65 ? 'red' : (l as any).lead_score >= 40 ? 'amber' : 'gray'}>{(l as any).lead_score >= 65 ? '🔥 ' : ''}Puntaje {(l as any).lead_score}</Badge>}
               {l.priority === 'high' && <Badge tone="red">Prioridad alta</Badge>}
             </div>
             <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-stone-500">
@@ -224,6 +225,7 @@ function Summary({ data, refresh, goDocs, goMsg }: { data: Detail; refresh: () =
           </div>
         </Card>
         <SignaturesCard loanId={l.id} sigs={data.signatures} onChange={refresh} />
+        <FollowUpCard loanId={l.id} onChange={refresh} />
         <Card>
           <CardHeader title="Equipo y aliados" />
           <div className="space-y-3 px-5 pb-5 text-sm">
@@ -664,6 +666,36 @@ function SignaturesCard({ loanId, sigs, onChange }: { loanId: number; sigs: Sig[
           <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Úsalo para autorizaciones internas. Las divulgaciones reguladas (Loan Estimate, Closing Disclosure, etc.) se firman en el sistema del lender.</p>
         </div>
       </Modal>
+    </Card>
+  );
+}
+
+type Enrollment = { id: number; seq_key: string; name: string; status: string; step: number; steps: number; next_at?: string; stop_reason?: string; started_at: string };
+function FollowUpCard({ loanId, onChange }: { loanId: number; onChange: () => void }) {
+  const toast = useToast();
+  const { data, refetch } = useQuery({ queryKey: ['loan-seq', loanId], queryFn: () => api.get<{ optOut: boolean; items: Enrollment[]; available: { key: string; name: string }[] }>(`/api/loans/${loanId}/sequences`) });
+  const [pick, setPick] = useState('');
+  if (!data) return null;
+  const active = data.items.filter((i) => i.status === 'active');
+  const past = data.items.filter((i) => i.status !== 'active').slice(0, 3);
+  const done = () => { refetch(); onChange(); };
+  async function add() { if (!pick) return; try { await api.post(`/api/loans/${loanId}/sequences`, { key: pick }); setPick(''); toast('Inscrito en el seguimiento'); done(); } catch (e: any) { toast(e.message, 'error'); } }
+  async function stop(e: Enrollment) { await api.del(`/api/loans/${loanId}/sequences/${e.id}`); toast('Seguimiento detenido'); done(); }
+  async function optIn() { await api.post(`/api/loans/${loanId}/opt-in`, {}); toast('Listo'); done(); }
+  return (
+    <Card>
+      <CardHeader title="Seguimiento automático" action={<Link to="/funnels" className="text-sm font-medium text-gold-700 hover:underline">Embudos</Link>} />
+      <div className="space-y-3 px-5 pb-5 text-sm">
+        {data.optOut && <div className="rounded-lg bg-red-50 px-3 py-2 text-red-700">El cliente pidió no recibir mensajes (STOP). <button onClick={optIn} className="font-semibold underline">Volvió a aceptar</button></div>}
+        {active.length ? active.map((e) => (
+          <div key={e.id} className="rounded-lg bg-emerald-50 px-3 py-2.5 ring-1 ring-emerald-200">
+            <div className="flex items-center justify-between gap-2"><span className="font-semibold text-emerald-900">{e.name}</span><button onClick={() => stop(e)} className="text-xs font-medium text-stone-500 hover:text-red-600">Detener</button></div>
+            <div className="mt-0.5 text-xs text-emerald-800">Paso {Math.min(e.step + 1, e.steps)} de {e.steps}{e.next_at ? ` · siguiente: ${fdatetime(e.next_at)}` : ''}</div>
+          </div>
+        )) : <p className="text-stone-500">Sin seguimiento activo.</p>}
+        {past.map((e) => <div key={e.id} className="text-xs text-stone-500">{e.name}: {e.status === 'completed' ? 'completado' : `detenido (${e.stop_reason})`}</div>)}
+        {!data.optOut && <div className="flex gap-2"><Select className="h-9 flex-1 text-sm" value={pick} onChange={(e) => setPick(e.target.value)}><option value="">Inscribir en…</option>{data.available.map((a) => <option key={a.key} value={a.key}>{a.name}</option>)}</Select><Button size="sm" onClick={add} disabled={!pick}>Inscribir</Button></div>}
+      </div>
     </Card>
   );
 }

@@ -39,6 +39,9 @@ export function renderTemplate(text, ctx) {
     portal: `${config.publicUrl}/p/${loan.portal_token}`,
     documentos_pendientes: pending.length ? pending.map((p) => '• ' + p.name).join('\n') : '¡Ya tenemos todo lo necesario! ✅',
     empresa: s.company_name,
+    calculadora: `${config.publicUrl}/calculadora`,
+    aplicar: `${config.publicUrl}/apply`,
+    review: s.review_url || `${config.publicUrl}/p/${loan.portal_token}`,
   };
   return text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
 }

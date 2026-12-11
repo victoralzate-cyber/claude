@@ -137,6 +137,7 @@ export function loadDemo(userId) {
         // each stage-change entry gets the date of the stage it records (history row 0 is the creation)
         db.prepare("SELECT id FROM activities WHERE loan_id = ? AND type = 'stage' ORDER BY id").all(id)
           .forEach((a, k) => db.prepare('UPDATE activities SET created_at = ? WHERE id = ?').run(when[Math.min(k + 1, when.length - 1)] || ago(x.daysAgo), a.id));
+        db.prepare("UPDATE activities SET created_at = ? WHERE loan_id = ? AND type = 'sequence'").run(when[when.length - 1] || ago(x.daysAgo), id);
         db.prepare('UPDATE loans SET created_at = ?, stage_changed_at = ?, last_activity_at = ?, rate = ?, comp_bps = ?, lender = ?, title_partner_id = ? WHERE id = ?')
           .run(ago(x.daysAgo), ago(Math.min(x.daysAgo, 2 + (i % 4))), ago(0.2 * (i % 5)), [6.5, 6.75, 6.875, 6.25, 6.99, 7.5, 7.625, 7.875, 6.625, 9.99][i], 150, x.lender || null, target >= 5 ? title : null, id);
         if (x.closeIn != null) db.prepare('UPDATE loans SET contract_date = ?, closing_date = ?, lock_date = ?, lock_expires = ?, appraisal_due = ? WHERE id = ?')

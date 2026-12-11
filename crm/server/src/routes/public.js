@@ -5,6 +5,8 @@ import { createLoan, logActivity } from '../loans.js';
 import { sendNotice } from '../notify.js';
 import { config } from '../config.js';
 import { recordInbound, validTwilioSignature } from '../inbox.js';
+import { funnelBySlug, publicFunnel, trackVisit, scoreLead, scoreLabel, enroll, stopEnrollments } from '../funnels.js';
+import { token } from '../crypto.js';
 
 const ALLOWED_MIME = /^(application\/pdf|image\/(jpeg|png|heic|heif|webp)|application\/(msword|vnd\.openxmlformats-officedocument\.[\w.]+|vnd\.ms-excel)|text\/csv)$/;
 const companyInfo = () => {
@@ -143,6 +145,38 @@ export default async function publicRoutes(app) {
     };
   });
 
+  // ---------- funnel landing pages ----------
+  app.get('/api/public/funnel/:slug', async (req, reply) => {
+    const f = publicFunnel(req.params.slug);
+    return f ? { ...f, company: companyInfo() } : reply.code(404).send({ error: 'No encontrado' });
+  });
+  app.post('/api/public/funnel/:slug/visit', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => { trackVisit(req.params.slug); return { ok: true }; });
+
+  app.post('/api/public/partner', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } }, bodyLimit: 16 * 1024 }, async (req, reply) => {
+    const d = req.body || {};
+    if (d.website) return { ok: true };
+    const clip = (v, n = 120) => String(v || '').trim().slice(0, n);
+    const name = clip(d.name, 100), email = clip(d.email), phone = clip(d.phone, 25).replace(/[^\d+()\- ]/g, '');
+    if (!name || (!email && !phone)) return reply.code(400).send({ error: 'Nombre y email o teléfono son obligatorios.' });
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return reply.code(400).send({ error: 'Email inválido.' });
+    if (!d.consent) return reply.code(400).send({ error: 'Debes aceptar ser contactado.' });
+    const notes = ['Embudo Realtors', d.market && `Mercado: ${clip(d.market)}`, d.volume && `Cierres al año: ${clip(d.volume, 30)}`, d.language && `Idioma de sus clientes: ${clip(d.language, 40)}`, d.message && `Mensaje: ${clip(d.message, 800)}`].filter(Boolean).join(' · ');
+    const lo = db.prepare("SELECT id FROM users WHERE active = 1 AND role IN ('lo','admin') ORDER BY role = 'lo' DESC, id LIMIT 1").get();
+    db.transaction(() => {
+      db.prepare("INSERT INTO partners (type, name, company, email, phone, license, notes, portal_token) VALUES ('realtor',?,?,?,?,?,?,?)")
+        .run(name, clip(d.company) || null, email || null, phone || null, clip(d.license, 40) || null, notes, token(18));
+      const t = db.prepare('INSERT INTO tasks (title, notes, due_date, priority, assigned_to, automated) VALUES (?,?,?,?,?,1)');
+      const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+      t.run(`🤝 Llamar a ${name} (Realtor nuevo del embudo) hoy`, notes, day(0), 'high', lo?.id ?? null);
+      t.run(`Enviar a ${name} el kit de aliado: link de pre-aprobación, portal y programas`, null, day(1), 'normal', lo?.id ?? null);
+      t.run(`Invitar a ${name} a café / almuerzo y proponer taller para compradores`, null, day(7), 'normal', lo?.id ?? null);
+    })();
+    audit({ ip: req.ip, actor: 'partner-form' }, 'partner_signup', 'partner', null);
+    const s = getSettings();
+    if (s.company_email) sendNotice('email', s.company_email, `Nuevo Realtor interesado: ${name}`, `${name}${d.company ? ' (' + clip(d.company) + ')' : ''} quiere trabajar contigo.\n${phone ? 'Tel: ' + phone + '\n' : ''}${email ? 'Email: ' + email + '\n' : ''}${notes}`);
+    return { ok: true };
+  });
+
   // ---------- public lead / pre-qualification form ----------
   app.post('/api/public/lead', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } } }, async (req, reply) => {
     const d = req.body || {};
@@ -153,6 +187,9 @@ export default async function publicRoutes(app) {
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return reply.code(400).send({ error: 'Email inválido.' });
     if (!d.consent) return reply.code(400).send({ error: 'Debes aceptar ser contactado.' });
     const program = PROGRAMS[d.program] ? d.program : 'conventional';
+    const funnel = funnelBySlug(d.funnel) && !funnelBySlug(d.funnel).partner ? funnelBySlug(d.funnel) : null;
+    const utm = Object.fromEntries(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].filter((k) => d[k]).map((k) => [k, String(d[k]).slice(0, 80)]));
+    const score = scoreLead({ ...d, phone, email });
     const source = LEAD_SOURCES.includes(d.source) ? d.source : 'Web / Formulario';
     const lo = db.prepare("SELECT id FROM users WHERE active = 1 AND role IN ('lo','admin') ORDER BY role = 'lo' DESC, id LIMIT 1").get();
     const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
@@ -163,13 +200,18 @@ export default async function publicRoutes(app) {
         borrower_id: bid, program, purpose: d.purpose === 'refi' ? 'refi' : 'purchase', occupancy: ['primary', 'investment', 'second'].includes(d.occupancy) ? d.occupancy : 'primary',
         purchase_price: num(d.price), down_payment: num(d.down_payment), amount: num(d.price) && num(d.down_payment) != null ? num(d.price) - num(d.down_payment) : num(d.amount),
         credit_score: num(d.credit_score), monthly_income: num(d.monthly_income), property_state: d.state || null, source, lo_id: lo?.id ?? null,
+        priority: scoreLabel(score) === 'hot' ? 'high' : 'normal',
       }, null);
+      db.prepare('UPDATE loans SET funnel = ?, lead_score = ?, utm = ? WHERE id = ?').run(funnel?.slug || (d.funnel === 'apply' ? 'apply' : null), score, Object.keys(utm).length ? JSON.stringify(utm) : null, loanId);
+      if (scoreLabel(score) === 'hot') db.prepare("UPDATE tasks SET title = ?, priority = 'high' WHERE loan_id = ? AND automated = 1 AND title LIKE 'Contactar al lead%'").run(`🔥 Lead caliente (${score}/100): llamar en menos de 5 minutos`, loanId);
+      if (funnel?.sequence) { stopEnrollments(loanId, `embudo ${funnel.name}`, (x) => x.key === 'nuevo_lead'); enroll(loanId, funnel.sequence); }
       const answers = [
         d.timeline && `Plazo para comprar: ${d.timeline}`, d.first_time && `Comprador primerizo: ${d.first_time}`,
         d.employment && `Tipo de ingreso: ${d.employment}`, d.credit_range && `Crédito aprox.: ${d.credit_range}`,
         d.has_realtor && `¿Tiene Realtor?: ${d.has_realtor}`, d.message && `Mensaje: ${String(d.message).slice(0, 1000)}`,
       ].filter(Boolean).join('\n');
-      logActivity(loanId, 'portal', `Nuevo lead desde el formulario web\n${answers}`, { actor: 'Formulario web' });
+      const label = { hot: '🔥 Caliente', warm: 'Tibio', cold: 'Frío' }[scoreLabel(score)];
+      logActivity(loanId, 'portal', `Nuevo lead desde ${funnel ? `el embudo "${funnel.name}"` : 'el formulario web'} · Puntaje ${score}/100 (${label})${utm.utm_source ? ` · Origen: ${utm.utm_source}${utm.utm_campaign ? ' / ' + utm.utm_campaign : ''}` : ''}\n${answers}`, { actor: funnel ? 'Embudo' : 'Formulario web' });
       return loanId;
     })();
     audit({ ip: req.ip, actor: 'lead-form' }, 'lead_created', 'loan', id);

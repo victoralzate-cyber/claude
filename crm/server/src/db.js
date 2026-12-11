@@ -143,6 +143,26 @@ const MIGRATIONS = [
   );
   CREATE INDEX social_loan ON social_contacts(loan_id);
   `,
+  `
+  CREATE TABLE sequences (key TEXT PRIMARY KEY, active INTEGER NOT NULL DEFAULT 1);
+  CREATE TABLE sequence_steps (
+    id INTEGER PRIMARY KEY, seq_key TEXT NOT NULL REFERENCES sequences(key) ON DELETE CASCADE, ord INTEGER NOT NULL,
+    delay_minutes INTEGER NOT NULL DEFAULT 0, channel TEXT NOT NULL, subject TEXT, body TEXT NOT NULL, subject_en TEXT, body_en TEXT
+  );
+  CREATE INDEX seq_steps ON sequence_steps(seq_key, ord);
+  CREATE TABLE enrollments (
+    id INTEGER PRIMARY KEY, loan_id INTEGER NOT NULL REFERENCES loans(id) ON DELETE CASCADE, seq_key TEXT NOT NULL,
+    step INTEGER NOT NULL DEFAULT 0, next_at TEXT, status TEXT NOT NULL DEFAULT 'active', stop_reason TEXT,
+    started_at TEXT NOT NULL DEFAULT (datetime('now')), ended_at TEXT
+  );
+  CREATE INDEX enroll_due ON enrollments(status, next_at);
+  CREATE INDEX enroll_loan ON enrollments(loan_id);
+  CREATE TABLE funnel_stats (funnel TEXT NOT NULL, day TEXT NOT NULL, visits INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (funnel, day));
+  ALTER TABLE loans ADD COLUMN funnel TEXT;
+  ALTER TABLE loans ADD COLUMN lead_score INTEGER;
+  ALTER TABLE loans ADD COLUMN utm TEXT;
+  ALTER TABLE borrowers ADD COLUMN opt_out INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 function migrate() {
@@ -169,7 +189,7 @@ function migrate() {
     company_phone: '', company_email: '', company_nmls: '', company_website: '', company_address: '',
     disclaimer: 'Esto no es un compromiso de préstamo. Sujeto a aprobación de crédito, verificación y evaluación de la propiedad. Equal Housing Opportunity.',
     stale_days: '14', lock_warning_days: '7', goal_monthly_volume: '', goal_monthly_units: '',
-    reminders_enabled: '0', reminder_channels: 'email,sms', reminder_docs_days: '3', reminder_closing_days: '3', reminder_hour: '10', reminder_tz: 'America/New_York', inbox_notify_lo: '1', social_autolead: '1',
+    reminders_enabled: '0', reminder_channels: 'email,sms', reminder_docs_days: '3', reminder_closing_days: '3', reminder_hour: '10', reminder_tz: 'America/New_York', inbox_notify_lo: '1', social_autolead: '1', sequences_enabled: '1', review_url: '',
   };
   const ins = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(defaults)) ins.run(k, v);

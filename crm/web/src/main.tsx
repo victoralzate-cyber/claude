@@ -27,6 +27,8 @@ const Settings = lazy(() => import('./pages/Settings'));
 const Portal = lazy(() => import('./public/Portal'));
 const PartnerPortal = lazy(() => import('./public/PartnerPortal'));
 const Apply = lazy(() => import('./public/Apply'));
+const Funnel = lazy(() => import('./public/Funnel'));
+const Funnels = lazy(() => import('./pages/Funnels'));
 
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true, staleTime: 15e3 } } });
 
@@ -52,6 +54,7 @@ function Staff() {
           <Route path="/reports" element={<Reports />} />
           <Route path="/calculators" element={<Calculators />} />
           <Route path="/inbox" element={<Inbox />} />
+          <Route path="/funnels" element={<Funnels />} />
           <Route path="/settings/*" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
@@ -71,6 +74,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/p/:token" element={<Portal />} />
                 <Route path="/r/:token" element={<PartnerPortal />} />
                 <Route path="/apply" element={<Apply />} />
+                <Route path="/f/:slug" element={<Funnel />} />
                 <Route path="/calculadora" element={<PublicCalculator />} />
                 <Route path="/*" element={<SessionProvider><Staff /></SessionProvider>} />
               </Routes>
