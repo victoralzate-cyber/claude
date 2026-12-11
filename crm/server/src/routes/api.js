@@ -7,6 +7,7 @@ import { createLoan, moveStage, logActivity, loanMetrics, seedChecklist } from '
 import { loanContext, renderTemplate, sendMessage, channelsAvailable, sendNotice } from '../notify.js';
 import { imapConfig, pollImap } from '../inbox.js';
 import { metaStatus, testMeta } from '../meta.js';
+import { loadDemo, removeDemo, demoLoaded } from '../demo.js';
 import { DOC_LIBRARY, DOC_CATEGORIES, DOC_PACKAGES, docText } from '../doclib.js';
 import { storeFile, readFile, deleteFile, token, encryptText, decryptText, newTotpSecret, verifyTotp, sha256 } from '../crypto.js';
 import { config } from '../config.js';
@@ -398,6 +399,11 @@ export default async function api(app) {
     audit(req, 'assign', 'messages', loan.id, { sender, n });
     return { ok: true, moved: n };
   });
+  app.get('/api/demo', { preHandler: STAFF }, async () => ({ loaded: demoLoaded() }));
+  app.post('/api/demo', { preHandler: requireUser(['admin']) }, async (req, reply) => {
+    try { const r = loadDemo(req.user.id); audit(req, 'load', 'demo', null, r); return r; } catch (e) { return reply.code(400).send({ error: e.message }); }
+  });
+  app.delete('/api/demo', { preHandler: requireUser(['admin']) }, async (req) => { const r = removeDemo(); audit(req, 'remove', 'demo', null, r); return r; });
   app.post('/api/meta/test', { preHandler: MANAGERS }, async () => testMeta());
   app.post('/api/inbox/poll-email', { preHandler: MANAGERS }, async (req, reply) => {
     if (!imapConfig()) return reply.code(400).send({ error: 'La lectura de correo (IMAP) no está configurada' });

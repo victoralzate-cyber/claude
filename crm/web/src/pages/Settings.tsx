@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Route, Routes, Navigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { User, Shield, Building2, Users, MessageSquareText, Zap, Globe, ScrollText, Plus, Trash2, Copy, KeyRound, CheckCircle2 } from 'lucide-react';
+import { User, Shield, Building2, Users, MessageSquareText, Zap, Globe, ScrollText, Plus, Trash2, Copy, KeyRound, CheckCircle2, Sparkles } from 'lucide-react';
 import { api } from '../lib/api';
 import { useMeta, useSession, stageName } from '../lib/session';
 import { fdatetime, relTime } from '../lib/format';
@@ -144,6 +144,7 @@ function Company() {
   if (!meta) return <PageLoader />;
   return (
     <div className="space-y-6">
+      <DemoData />
       <Card><CardHeader title="Empresa" subtitle="Aparece en el portal del cliente, portal de aliados y formulario web" />
         <div className="grid gap-4 px-5 pb-5 sm:grid-cols-2">
           <Field label="Nombre comercial"><Input value={f.company_name ?? ''} onChange={s('company_name')} /></Field>
@@ -180,6 +181,35 @@ function Company() {
       </Card>
       <div className="text-right"><Button variant="primary" onClick={save}>Guardar cambios</Button></div>
     </div>
+  );
+}
+
+function DemoData() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [busy, setBusy] = useState(false);
+  const { data, refetch } = useQuery({ queryKey: ['demo'], queryFn: () => api.get<{ loaded: boolean }>('/api/demo') });
+  async function run(load: boolean) {
+    const ok = await confirm(load
+      ? { title: 'Cargar 10 ejemplos', text: 'Se crearán 10 clientes de ejemplo en todas las etapas, con documentos, conversaciones, firmas y 4 aliados. Los datos son ficticios y no se envía ningún mensaje real. Tú quedas como Loan Officer.', confirm: 'Cargar ejemplos' }
+      : { title: 'Borrar ejemplos', text: 'Se eliminarán solo los 10 clientes de ejemplo, sus préstamos, documentos, mensajes, firmas y los 4 aliados de ejemplo. Tus clientes reales no se tocan.', confirm: 'Borrar ejemplos', danger: true });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      if (load) { await api.post('/api/demo', {}); toast('10 ejemplos cargados'); } else { await api.del('/api/demo'); toast('Ejemplos eliminados'); }
+      await refetch(); qc.invalidateQueries();
+    } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
+  }
+  return (
+    <Card><CardHeader title="Ejemplos de demostración" subtitle="10 casos completos para mostrar el CRM: lead de Instagram, FHA, VA, DSCR, ITIN, Fix & Flip, refinanciamiento y más" />
+      <div className="flex flex-wrap items-center gap-3 px-5 pb-5">
+        <Badge tone={data?.loaded ? 'green' : 'gray'}>{data?.loaded ? 'Ejemplos cargados' : 'Sin ejemplos'}</Badge>
+        {!data?.loaded && <Button variant="primary" disabled={busy} onClick={() => run(true)}><Sparkles className="size-4" />Cargar 10 ejemplos</Button>}
+        {data?.loaded && <Button variant="danger" disabled={busy} onClick={() => run(false)}><Trash2 className="size-4" />Borrar ejemplos</Button>}
+        <span className="text-xs text-stone-500">Bórralos antes de trabajar con clientes reales.</span>
+      </div>
+    </Card>
   );
 }
 

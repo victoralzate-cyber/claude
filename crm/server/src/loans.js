@@ -54,6 +54,9 @@ export function moveStage(loanId, stage, userId) {
   return true;
 }
 
+/** While true, automations create tasks but never send messages (used when loading example data). */
+export const automationGuard = { muted: false };
+
 export function runAutomations(loanId, stage, userId) {
   const rules = db.prepare('SELECT * FROM automations WHERE stage = ? AND active = 1').all(stage);
   const loan = db.prepare('SELECT lo_id, processor_id FROM loans WHERE id = ?').get(loanId);
@@ -62,7 +65,7 @@ export function runAutomations(loanId, stage, userId) {
       const assignee = /processor|condiciones/i.test(r.title || '') && loan.processor_id ? loan.processor_id : loan.lo_id;
       db.prepare('INSERT INTO tasks (loan_id, title, due_date, assigned_to, created_by, automated) VALUES (?,?,?,?,?,1)')
         .run(loanId, r.title, addDays(r.days), assignee ?? userId ?? null, userId ?? null);
-    } else if (r.action === 'message') {
+    } else if (r.action === 'message' && !automationGuard.muted) {
       queueTemplateMessage(loanId, r.template, r.recipient || 'borrower');
     }
   }
