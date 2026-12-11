@@ -32,7 +32,7 @@ export default function Login() {
     <div className="grid min-h-full lg:grid-cols-[1.1fr_1fr]">
       <section className="relative hidden overflow-hidden bg-brand-navy p-12 text-white lg:flex lg:flex-col">
         <img src="/brand/mark.png" alt="" aria-hidden className="pointer-events-none absolute -right-28 -bottom-24 w-[620px] opacity-[0.07]" />
-        <Logo size="lg" />
+        <Logo size="xl" className="relative z-10 mt-6" />
         <div className="relative z-10 mt-auto max-w-lg">
           <div className="mb-5 h-[3px] w-20 bg-brand-gold" />
           <h1 className="text-[42px] leading-[1.08] font-extrabold text-balance">Cada préstamo, cada cliente, cada fecha. <span className="text-brand-gold">Bajo control.</span></h1>

@@ -13,7 +13,8 @@ import { Button, Card, CardHeader, Field, Input, MoneyInput, Modal, PageLoader, 
 import { StageBadge, LockBadge, KV } from '../components/bits';
 import type { Loan, Item, FileRec, Task, Activity, Partner, Template, Borrower } from '../lib/types';
 
-type Detail = { loan: Loan; borrower: Borrower; coBorrower?: Borrower; realtor?: Partner; title?: Partner; items: Item[]; files: FileRec[]; tasks: Task[]; activities: Activity[]; history: any[]; otherLoans: any[]; portalUrl: string };
+type Sig = { id: number; title: string; status: string; signer_name?: string; signed_at?: string; created_at: string };
+type Detail = { signatures: Sig[]; loan: Loan; borrower: Borrower; coBorrower?: Borrower; realtor?: Partner; title?: Partner; items: Item[]; files: FileRec[]; tasks: Task[]; activities: Activity[]; history: any[]; otherLoans: any[]; portalUrl: string };
 const ITEM_STATUS: Record<string, { label: string; tone: any }> = {
   needed: { label: 'Pendiente', tone: 'gray' }, received: { label: 'Recibido', tone: 'blue' }, review: { label: 'En revisión', tone: 'violet' },
   approved: { label: 'Aprobado', tone: 'green' }, rejected: { label: 'Rechazado', tone: 'red' }, waived: { label: 'No aplica', tone: 'gray' },
@@ -222,6 +223,7 @@ function Summary({ data, refresh, goDocs, goMsg }: { data: Detail; refresh: () =
             {docsPct < 100 && <Button size="sm" className="mt-4 w-full" icon={<Send className="size-4" />} onClick={goMsg}>Pedir documentos pendientes</Button>}
           </div>
         </Card>
+        <SignaturesCard loanId={l.id} sigs={data.signatures} onChange={refresh} />
         <Card>
           <CardHeader title="Equipo y aliados" />
           <div className="space-y-3 px-5 pb-5 text-sm">
@@ -615,5 +617,50 @@ function Messages({ data, refresh }: { data: Detail; refresh: () => void }) {
         <Timeline items={data.activities.filter((a) => ['email', 'sms', 'whatsapp'].includes(a.type))} />
       </Card>
     </div>
+  );
+}
+
+function SignaturesCard({ loanId, sigs, onChange }: { loanId: number; sigs: Sig[]; onChange: () => void }) {
+  const meta = useMeta();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [open, setOpen] = useState(false);
+  const [tpl, setTpl] = useState('credit');
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const pick = (k: string) => { setTpl(k); const t = meta?.signatureTemplates.find((x) => x.key === k); setTitle(t?.title || ''); setBody(t?.body || ''); };
+  async function create() {
+    try { await api.post(`/api/loans/${loanId}/signatures`, { title, body }); setOpen(false); onChange(); toast('Listo: el cliente lo verá en su portal para firmar'); }
+    catch (e: any) { toast(e.message, 'error'); }
+  }
+  const tone: Record<string, any> = { pending: 'amber', signed: 'green', void: 'gray' };
+  const label: Record<string, string> = { pending: 'Pendiente', signed: 'Firmado', void: 'Anulado' };
+  return (
+    <Card>
+      <CardHeader title="Firmas electrónicas" action={<button onClick={() => { pick('credit'); setOpen(true); }} className="text-sm font-medium text-gold-700 hover:underline">+ Solicitar</button>} />
+      <div className="px-5 pb-5">
+        {!sigs.length ? <p className="text-sm text-stone-500">Pide al cliente que firme autorizaciones desde su portal: crédito, consentimiento electrónico o compartir información con el Realtor.</p> : (
+          <ul className="space-y-2">
+            {sigs.map((sg) => (
+              <li key={sg.id} className="flex items-center gap-2 text-sm">
+                <span className="min-w-0 flex-1"><span className="block truncate font-medium">{sg.title}</span><span className="text-xs text-stone-500">{sg.status === 'signed' ? `${sg.signer_name} · ${fdatetime(sg.signed_at)}` : `Enviado ${fdate(sg.created_at)}`}</span></span>
+                <Badge tone={tone[sg.status]}>{label[sg.status] ?? sg.status}</Badge>
+                {sg.status === 'signed' && <Link to={`/signatures/${sg.id}`} className="text-xs font-medium text-gold-700 hover:underline">Certificado</Link>}
+                {sg.status === 'pending' && <button className="text-xs text-stone-500 hover:text-red-700" onClick={async () => { if (await confirm({ title: 'Anular solicitud de firma', text: 'El cliente ya no podrá firmarla.' })) { await api.post(`/api/signatures/${sg.id}/void`); onChange(); } }}>Anular</button>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <Modal open={open} onClose={() => setOpen(false)} title="Solicitar firma electrónica" size="lg"
+        footer={<><Button onClick={() => setOpen(false)}>Cancelar</Button><Button variant="gold" onClick={create} disabled={!title.trim() || !body.trim()}>Enviar al portal del cliente</Button></>}>
+        <div className="space-y-4">
+          <Field label="Plantilla"><Select value={tpl} onChange={(e) => pick(e.target.value)}>{meta?.signatureTemplates.map((t) => <option key={t.key} value={t.key}>{t.title}</option>)}<option value="custom">Documento personalizado</option></Select></Field>
+          <Field label="Título"><Input value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
+          <Field label="Texto del documento" hint="Variables como {nombre_completo}, {numero}, {empresa} se completan automáticamente."><Textarea rows={9} value={body} onChange={(e) => setBody(e.target.value)} /></Field>
+          <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Úsalo para autorizaciones internas. Las divulgaciones reguladas (Loan Estimate, Closing Disclosure, etc.) se firman en el sistema del lender.</p>
+        </div>
+      </Modal>
+    </Card>
   );
 }

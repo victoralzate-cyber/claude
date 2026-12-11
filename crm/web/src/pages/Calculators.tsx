@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import clsx from 'clsx';
-import { Copy } from 'lucide-react';
+import { Copy, Printer } from 'lucide-react';
+import { useMeta } from '../lib/session';
+import { PrintLetterhead } from '../components/charts';
 import { money } from '../lib/format';
 import { Button, Card, Field, Input, MoneyInput, Tabs, copyText, useToast } from '../components/ui';
 import { PageHeader } from '../components/bits';
@@ -12,12 +14,12 @@ const usePersist = <T,>(key: string, init: T) => {
 };
 
 export default function Calculators() {
-  const [tab, setTab] = useState<'piti' | 'afford' | 'dscr' | 'flip' | 'refi'>('piti');
+  const [tab, setTab] = useState<'piti' | 'afford' | 'dscr' | 'flip' | 'refi' | 'compare'>('piti');
   return (
     <div className="mx-auto max-w-[1200px]">
-      <PageHeader title="Calculadoras" subtitle="Para llamadas con clientes y análisis de inversiones. Los resultados son estimados." />
-      <Tabs className="mb-6" value={tab} onChange={setTab} tabs={[{ key: 'piti', label: 'Pago mensual' }, { key: 'afford', label: '¿Cuánto califico?' }, { key: 'dscr', label: 'DSCR' }, { key: 'flip', label: 'Fix & Flip' }, { key: 'refi', label: 'Refinanciamiento' }]} />
-      {tab === 'piti' && <Piti />}{tab === 'afford' && <Afford />}{tab === 'dscr' && <Dscr />}{tab === 'flip' && <Flip />}{tab === 'refi' && <Refi />}
+      <div className="no-print"><PageHeader title="Calculadoras" subtitle="Para llamadas con clientes y análisis de inversiones. Los resultados son estimados." /></div>
+      <Tabs className="no-print mb-6" value={tab} onChange={setTab} tabs={[{ key: 'piti', label: 'Pago mensual' }, { key: 'afford', label: '¿Cuánto califico?' }, { key: 'dscr', label: 'DSCR' }, { key: 'flip', label: 'Fix & Flip' }, { key: 'refi', label: 'Refinanciamiento' }, { key: 'compare', label: 'Comparar programas' }]} />
+      {tab === 'piti' && <Piti />}{tab === 'afford' && <Afford />}{tab === 'dscr' && <Dscr />}{tab === 'flip' && <Flip />}{tab === 'refi' && <Refi />}{tab === 'compare' && <Compare />}
     </div>
   );
 }
@@ -150,4 +152,101 @@ function Refi() {
     note={be && be <= 36 ? '✅ Recuperas los costos en menos de 3 años.' : save <= 0 && s.cashout ? 'El pago sube, pero recibe cash. Evalúa el uso del dinero (deudas caras, inversión).' : 'Revisa si el cliente planea quedarse en la casa más tiempo que el punto de equilibrio.'}
     summary={`Refinanciando ${money(s.balance)} de ${s.curRate}% a ${s.newRate}%: pago de ${money(cur)} a ${money(nw)} (${save >= 0 ? 'ahorro' : 'aumento'} de ${money(Math.abs(save))}/mes)${be ? `, recuperas costos en ${be} meses` : ''}${s.cashout ? `, con ${money(s.cashout)} de cash-out` : ''}.`}
   />;
+}
+
+type Prog = { key: string; name: string; down: number; rate: number; upfront: number; upfrontFinanced: boolean; mi: number; note: string };
+const PROGRAMS: Prog[] = [
+  { key: 'conv', name: 'Convencional', down: 5, rate: 6.875, upfront: 0, upfrontFinanced: false, mi: 0.5, note: 'PMI se puede quitar al llegar a 20% de equity' },
+  { key: 'fha', name: 'FHA', down: 3.5, rate: 6.5, upfront: 1.75, upfrontFinanced: true, mi: 0.55, note: 'Crédito desde 580; MIP de por vida si das menos de 10%' },
+  { key: 'va', name: 'VA', down: 0, rate: 6.25, upfront: 2.15, upfrontFinanced: true, mi: 0, note: 'Solo veteranos/militares; sin PMI. Funding fee exento con discapacidad' },
+  { key: 'usda', name: 'USDA', down: 0, rate: 6.375, upfront: 1, upfrontFinanced: true, mi: 0.35, note: 'Zonas rurales elegibles y límites de ingreso' },
+  { key: 'bank', name: 'Bank Statement', down: 10, rate: 7.75, upfront: 0, upfrontFinanced: false, mi: 0, note: 'Self-employed: califica con 12–24 meses de estados de cuenta' },
+  { key: 'dscr', name: 'DSCR (inversión)', down: 25, rate: 7.625, upfront: 0, upfrontFinanced: false, mi: 0, note: 'Califica con la renta de la propiedad, sin declarar ingresos' },
+];
+
+function Compare() {
+  const meta = useMeta();
+  const [s, set] = usePersist('compare', { client: '', price: 400000, tax: 1.2, ins: 2000, hoa: 0, closingPct: 3, picks: ['conv', 'fha', 'va'] as string[], over: {} as Record<string, Partial<Prog>> });
+  const progs = s.picks.map((k) => ({ ...PROGRAMS.find((p) => p.key === k)!, ...(s.over[k] || {}) }));
+  const ov = (k: string, f: keyof Prog, v: number) => set({ ...s, over: { ...s.over, [k]: { ...(s.over[k] || {}), [f]: v } } });
+  const togglePick = (k: string) => set({ ...s, picks: s.picks.includes(k) ? s.picks.filter((x) => x !== k) : s.picks.length >= 4 ? s.picks : [...s.picks, k] });
+  const calc = (p: Prog) => {
+    const down = s.price * p.down / 100;
+    const base = s.price - down;
+    const upfront = base * p.upfront / 100;
+    const loan = base + (p.upfrontFinanced ? upfront : 0);
+    const pi = pmt(loan, p.rate, 360);
+    const mi = loan * p.mi / 100 / 12;
+    const ti = (s.price * s.tax / 100 + s.ins) / 12;
+    const total = pi + mi + ti + s.hoa;
+    const cash = down + s.price * s.closingPct / 100 + (p.upfrontFinanced ? 0 : upfront);
+    return { down, loan, upfront, pi, mi, ti, total, cash };
+  };
+  const res = progs.map(calc);
+  const best = res.length ? Math.min(...res.map((r) => r.total)) : 0;
+  const bestCash = res.length ? Math.min(...res.map((r) => r.cash)) : 0;
+  const st = meta?.settings || {};
+  const rows: [string, (r: ReturnType<typeof calc>, p: Prog) => React.ReactNode, boolean?][] = [
+    ['Enganche', (r, p) => `${money(r.down)} (${p.down}%)`],
+    ['Monto del préstamo', (r) => money(r.loan)],
+    ['Cargo inicial del programa', (r, p) => p.upfront ? `${money(r.upfront)}${p.upfrontFinanced ? ' (financiado)' : ''}` : '—'],
+    ['Capital + interés', (r) => money(r.pi)],
+    ['Seguro hipotecario (PMI/MIP)', (r) => r.mi ? money(r.mi) : '—'],
+    ['Impuestos + seguro casa', (r) => money(r.ti)],
+    ['Pago mensual total', (r) => <span className={clsx('font-display text-lg font-extrabold', r.total === best && 'text-gold-700')}>{money(r.total)}</span>, true],
+    ['Efectivo para cerrar (aprox.)', (r) => <span className={clsx('font-bold', r.cash === bestCash && 'text-gold-700')}>{money(r.cash)}</span>, true],
+  ];
+  return (
+    <div>
+      <div className="no-print mb-6 grid gap-6 lg:grid-cols-[1fr_320px]">
+        <Card className="p-5">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="Nombre del cliente (opcional)"><Input value={s.client} onChange={(e) => set({ ...s, client: e.target.value })} placeholder="Ej. Familia Rodríguez" /></Field>
+            <M label="Precio de la casa" value={s.price} onChange={(v) => set({ ...s, price: v })} />
+            <NumIn label="Impuestos de propiedad (anual)" value={s.tax} onChange={(v) => set({ ...s, tax: v })} suffix="%" />
+            <M label="Seguro de la casa (año)" value={s.ins} onChange={(v) => set({ ...s, ins: v })} />
+            <M label="HOA (mes)" value={s.hoa} onChange={(v) => set({ ...s, hoa: v })} />
+            <NumIn label="Costos de cierre estimados" value={s.closingPct} onChange={(v) => set({ ...s, closingPct: v })} suffix="%" />
+          </div>
+        </Card>
+        <Card className="p-5">
+          <div className="mb-2 text-sm font-semibold">Programas a comparar (máx. 4)</div>
+          <div className="flex flex-wrap gap-2">{PROGRAMS.map((p) => <button key={p.key} type="button" onClick={() => togglePick(p.key)} className={clsx('rounded-full px-3 py-1.5 text-sm ring-1 transition', s.picks.includes(p.key) ? 'bg-ink-950 text-white ring-ink-950' : 'ring-stone-300 hover:bg-stone-50')}>{p.name}</button>)}</div>
+          <Button variant="gold" className="mt-5 w-full" icon={<Printer className="size-4" />} onClick={() => window.print()} disabled={!progs.length}>Descargar hoja para el cliente</Button>
+        </Card>
+      </div>
+
+      <PrintLetterhead title="Comparación de programas" subtitle={s.client ? `Preparado para ${s.client}` : `Casa de ${money(s.price)}`} company={{ name: st.company_name, nmls: st.company_nmls, phone: st.company_phone, email: st.company_email, website: st.company_website }} />
+      {!progs.length ? <Card className="p-10 text-center text-sm text-stone-500">Elige al menos un programa.</Card> : (
+        <Card className="overflow-x-auto print:shadow-none print:ring-0">
+          <table className="w-full min-w-[640px] text-sm print:min-w-0 print:text-[11.5px] [&_td]:print:!py-1.5 [&_th]:print:!py-2.5">
+            <thead>
+              <tr className="bg-brand-navy text-white" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}>
+                <th className="p-4 text-left font-normal text-indigo-100/70">Precio {money(s.price)}</th>
+                {progs.map((p, i) => <th key={p.key} className="p-4 text-left"><div className="font-display text-base font-extrabold">{p.name}</div>{res[i].total === best && <div className="mt-0.5 text-xs font-semibold text-gold-300">★ Pago más bajo</div>}</th>)}
+              </tr>
+              <tr className="no-print border-b border-stone-200 bg-stone-50 text-xs">
+                <td className="px-4 py-2 text-stone-500">Ajustar tasa / enganche</td>
+                {progs.map((p) => <td key={p.key} className="px-4 py-2"><div className="flex gap-2">
+                  <label className="flex items-center gap-1"><input type="number" step="0.125" value={p.rate} onChange={(e) => ov(p.key, 'rate', Number(e.target.value))} className="w-16 rounded border border-stone-300 px-1.5 py-1 tabular" />%</label>
+                  <label className="flex items-center gap-1"><input type="number" step="0.5" value={p.down} onChange={(e) => ov(p.key, 'down', Number(e.target.value))} className="w-14 rounded border border-stone-300 px-1.5 py-1 tabular" />% dn</label>
+                </div></td>)}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-100">
+              <tr><td className="px-4 py-3 text-stone-500">Tasa estimada (30 años)</td>{progs.map((p) => <td key={p.key} className="px-4 py-3 font-semibold tabular">{p.rate.toFixed(3)}%</td>)}</tr>
+              {rows.map(([label, f, strong]) => (
+                <tr key={label} className={clsx(strong && 'bg-gold-50/60')} style={strong ? { printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' } : undefined}>
+                  <td className={clsx('px-4 py-3', strong ? 'font-semibold text-ink-950' : 'text-stone-500')}>{label}</td>
+                  {progs.map((p, i) => <td key={p.key} className="px-4 py-3 tabular">{f(res[i], p)}</td>)}
+                </tr>
+              ))}
+              <tr><td className="px-4 py-3 align-top text-stone-500">A tener en cuenta</td>{progs.map((p) => <td key={p.key} className="px-4 py-3 align-top text-xs text-stone-600">{p.note}</td>)}</tr>
+            </tbody>
+          </table>
+        </Card>
+      )}
+      <p className="mt-4 text-xs text-stone-500">Estimado con fines educativos; no es una oferta de crédito ni un Loan Estimate. Tasas, seguro hipotecario y requisitos dependen de crédito, propiedad, ocupación y condiciones del mercado al momento de bloquear la tasa. {st.disclaimer || ''}</p>
+    </div>
+  );
 }

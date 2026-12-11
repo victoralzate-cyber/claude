@@ -9,6 +9,7 @@ import fstatic from '@fastify/static';
 import { config } from './config.js';
 import { db } from './db.js';
 import { registerAuth } from './auth.js';
+import { startReminderScheduler } from './reminders.js';
 import api from './routes/api.js';
 import publicRoutes from './routes/public.js';
 
@@ -66,6 +67,7 @@ export async function build() {
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   const app = await build();
   await app.listen({ port: config.port, host: config.host });
+  startReminderScheduler();
   const users = db.prepare('SELECT COUNT(*) n FROM users').get().n;
   console.log(`TVL CRM escuchando en ${config.publicUrl} (puerto ${config.port})`);
   if (!users) console.log('⚠️  No hay usuarios. Crea el administrador con: npm run create-admin');

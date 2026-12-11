@@ -89,3 +89,13 @@ export const DEFAULT_TEMPLATES = [
   { key: 'followup', name: 'Seguimiento (sin respuesta)', channel: 'any', subject: '¿Seguimos, {nombre}?',
     body: 'Hola {nombre}, te escribo para dar seguimiento a tu {programa}. ¿Sigues interesado? Si tu situación cambió, también puedo ayudarte a armar un plan para calificar más adelante.' },
 ];
+
+/** Simple authorizations the borrower can e-sign in the portal. Regulated disclosures (LE, CD, etc.) must go through the lender's LOS. */
+export const SIGNATURE_TEMPLATES = [
+  { key: 'credit', title: 'Autorización para consultar crédito',
+    body: 'Yo, {nombre_completo}, autorizo a {empresa} y a sus socios hipotecarios a obtener mi reporte de crédito de una o más agencias de crédito, y a verificar la información de empleo, ingresos y activos que he proporcionado, con el propósito de evaluar mi solicitud de préstamo hipotecario (préstamo {numero}).\n\nEntiendo que esta autorización permanece vigente durante el proceso de mi solicitud y que una consulta de crédito puede afectar mi puntaje.' },
+  { key: 'esign', title: 'Consentimiento para comunicaciones y firmas electrónicas',
+    body: 'Yo, {nombre_completo}, acepto recibir comunicaciones, avisos y documentos relacionados con mi préstamo ({numero}) de forma electrónica, y acepto que mi firma electrónica tiene la misma validez que mi firma manuscrita.\n\nPuedo retirar este consentimiento en cualquier momento contactando a {lo_nombre}, y puedo solicitar copias en papel sin costo.' },
+  { key: 'thirdparty', title: 'Autorización para compartir información con terceros',
+    body: 'Yo, {nombre_completo}, autorizo a {empresa} a compartir el estado de mi solicitud de préstamo ({numero}) con mi agente de bienes raíces ({realtor}), la compañía de título y las demás partes necesarias para completar la transacción de la propiedad en {direccion}.\n\nEsta autorización no incluye compartir mi número de Seguro Social ni mis documentos financieros completos.' },
+];

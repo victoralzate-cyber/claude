@@ -5,7 +5,7 @@ export interface Program { name: string; group: string; docs: string[] }
 export interface Meta {
   stages: Stage[]; milestones: { es: string; en: string }[]; programs: Record<string, Program>; sources: string[];
   partnerTypes: Record<string, string>; roles: Record<string, string>; lostReasons: string[];
-  settings: Record<string, string>; channels: { email: boolean; sms: boolean };
+  settings: Record<string, string>; channels: { email: boolean; sms: boolean; whatsapp?: boolean }; signatureTemplates: { key: string; title: string; body: string }[];
   users: { id: number; name: string; role: Role; email: string; phone?: string; nmls?: string; title?: string }[]; publicUrl: string;
 }
 export interface Loan {

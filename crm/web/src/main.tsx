@@ -12,6 +12,9 @@ const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Pipeline = lazy(() => import('./pages/Pipeline'));
 const LoanDetail = lazy(() => import('./pages/LoanDetail'));
 const PreapprovalLetter = lazy(() => import('./pages/PreapprovalLetter'));
+const SignatureCertificate = lazy(() => import('./pages/SignatureCertificate'));
+const PartnerReport = lazy(() => import('./pages/PartnerReport'));
+const PublicCalculator = lazy(() => import('./public/PublicCalculator'));
 const Contacts = lazy(() => import('./pages/Contacts'));
 const ContactDetail = lazy(() => import('./pages/ContactDetail'));
 const Partners = lazy(() => import('./pages/Partners'));
@@ -38,6 +41,8 @@ function Staff() {
           <Route path="/pipeline" element={<Pipeline />} />
           <Route path="/loans/:id" element={<LoanDetail />} />
           <Route path="/loans/:id/letter" element={<PreapprovalLetter />} />
+          <Route path="/signatures/:id" element={<SignatureCertificate />} />
+          <Route path="/partners/:id/report" element={<PartnerReport />} />
           <Route path="/contacts" element={<Contacts />} />
           <Route path="/contacts/:id" element={<ContactDetail />} />
           <Route path="/partners" element={<Partners />} />
@@ -64,6 +69,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/p/:token" element={<Portal />} />
                 <Route path="/r/:token" element={<PartnerPortal />} />
                 <Route path="/apply" element={<Apply />} />
+                <Route path="/calculadora" element={<PublicCalculator />} />
                 <Route path="/*" element={<SessionProvider><Staff /></SessionProvider>} />
               </Routes>
             </Suspense>

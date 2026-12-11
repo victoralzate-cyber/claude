@@ -168,15 +168,70 @@ function Company() {
           <Field label="Avisar cuando el rate lock venza en (días)"><Input type="number" value={f.lock_warning_days ?? ''} onChange={s('lock_warning_days')} /></Field>
         </div>
       </Card>
+      <Reminders f={f} setF={setF} />
       <Card><CardHeader title="Canales de envío" subtitle="Se configuran en el servidor (archivo .env)" />
         <div className="flex flex-wrap gap-3 px-5 pb-5 text-sm">
           <Badge tone={meta.channels.email ? 'green' : 'gray'}>Email (SMTP): {meta.channels.email ? 'configurado' : 'no configurado'}</Badge>
           <Badge tone={meta.channels.sms ? 'green' : 'gray'}>SMS (Twilio): {meta.channels.sms ? 'configurado' : 'no configurado'}</Badge>
-          <Badge tone="green">WhatsApp: click-to-chat</Badge>
+          <Badge tone={meta.channels.whatsapp ? 'green' : 'gray'}>WhatsApp automático (Twilio): {meta.channels.whatsapp ? 'configurado' : 'no configurado'}</Badge>
+          <Badge tone="green">WhatsApp manual: click-to-chat</Badge>
         </div>
       </Card>
       <div className="text-right"><Button variant="primary" onClick={save}>Guardar cambios</Button></div>
     </div>
+  );
+}
+
+function Reminders({ f, setF }: { f: Record<string, string>; setF: (v: Record<string, string>) => void }) {
+  const meta = useMeta()!;
+  const toast = useToast();
+  const [plan, setPlan] = useState<any[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const chans = (f.reminder_channels || '').split(',').filter(Boolean);
+  const toggle = (c: string) => setF({ ...f, reminder_channels: (chans.includes(c) ? chans.filter((x) => x !== c) : [...chans, c]).join(',') });
+  const on = f.reminders_enabled === '1';
+  async function run(dryRun: boolean) {
+    setBusy(true);
+    try {
+      const r = await api.post('/api/reminders/run', { dryRun });
+      setPlan(r.plan || []);
+      toast(dryRun ? `Vista previa: ${(r.plan || []).length} recordatorios` : `Enviados: ${(r.sent || []).filter((x: any) => x.status !== "failed").length} mensajes`);
+      if (!dryRun) setPlan(null);
+    } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
+  }
+  const avail: Record<string, boolean> = { email: !!meta.channels.email, sms: !!meta.channels.sms, whatsapp: !!meta.channels.whatsapp };
+  return (
+    <Card><CardHeader title="Recordatorios automáticos" subtitle="Documentos pendientes y fecha de cierre. Se envían una vez al día al cliente." action={
+      <button type="button" onClick={() => setF({ ...f, reminders_enabled: on ? '0' : '1' })} className={clsx('relative h-6 w-11 rounded-full transition', on ? 'bg-gold-600' : 'bg-stone-300')} aria-pressed={on} aria-label="Activar recordatorios">
+        <span className={clsx('absolute top-0.5 size-5 rounded-full bg-white shadow transition-all', on ? 'left-[22px]' : 'left-0.5')} />
+      </button>} />
+      <div className="space-y-4 px-5 pb-5">
+        <div className="flex flex-wrap gap-2">
+          {['email', 'sms', 'whatsapp'].map((c) => (
+            <label key={c} className={clsx('flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm ring-1', chans.includes(c) ? 'bg-gold-50 ring-gold-500' : 'ring-stone-200')}>
+              <input type="checkbox" checked={chans.includes(c)} onChange={() => toggle(c)} className="accent-gold-600" />
+              {c === 'email' ? 'Email' : c === 'sms' ? 'SMS' : 'WhatsApp'}
+              {!avail[c] && <span className="text-xs text-amber-600">(falta configurar)</span>}
+            </label>
+          ))}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-4">
+          <Field label="Docs pendientes: cada (días)"><Input type="number" min={1} value={f.reminder_docs_days ?? ''} onChange={(e) => setF({ ...f, reminder_docs_days: e.target.value })} /></Field>
+          <Field label="Avisar cierre (días antes)"><Input type="number" min={1} value={f.reminder_closing_days ?? ''} onChange={(e) => setF({ ...f, reminder_closing_days: e.target.value })} /></Field>
+          <Field label="Hora de envío"><Select value={f.reminder_hour ?? '10'} onChange={(e) => setF({ ...f, reminder_hour: e.target.value })}>{Array.from({ length: 13 }, (_, i) => i + 8).map((h) => <option key={h} value={h}>{h > 12 ? `${h - 12}:00 pm` : `${h}:00 ${h === 12 ? 'pm' : 'am'}`}</option>)}</Select></Field>
+          <Field label="Zona horaria"><Select value={f.reminder_tz ?? 'America/New_York'} onChange={(e) => setF({ ...f, reminder_tz: e.target.value })}>{[['America/New_York', 'Este (Miami, NY)'], ['America/Chicago', 'Centro (Houston)'], ['America/Denver', 'Montaña'], ['America/Phoenix', 'Arizona'], ['America/Los_Angeles', 'Pacífico (LA)'], ['America/Puerto_Rico', 'Puerto Rico']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
+        </div>
+        <p className="text-xs text-stone-500">El aviso de cierre incluye alerta de fraude de wire. Recuerda pulsar "Guardar cambios" abajo.{meta.settings.reminders_last_run ? ` Última ejecución: ${fdatetime(meta.settings.reminders_last_run)}.` : ''}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" loading={busy} onClick={() => run(true)}>Vista previa</Button>
+          <Button size="sm" variant="gold" loading={busy} onClick={() => run(false)}>Enviar ahora</Button>
+        </div>
+        {plan && (plan.length ? (
+          <ul className="max-h-60 divide-y divide-stone-100 overflow-auto rounded-lg ring-1 ring-stone-200 text-sm">
+            {plan.map((p: any, i: number) => <li key={i} className="flex justify-between gap-3 px-3 py-2"><span><b>{p.name}</b> · {p.kind === 'closing' ? 'Cierre próximo' : 'Documentos pendientes'}</span><span className="text-stone-500">{(p.channels || []).join(', ')}</span></li>)}
+          </ul>) : <p className="text-sm text-stone-500">No hay recordatorios para enviar hoy.</p>)}
+      </div>
+    </Card>
   );
 }
 

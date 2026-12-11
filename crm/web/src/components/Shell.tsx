@@ -45,7 +45,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   const sidebar = (
     <div className="relative flex h-full flex-col overflow-hidden bg-brand-navy px-3 py-5 text-stone-300">
       <img src="/brand/mark.png" alt="" aria-hidden className="pointer-events-none absolute -bottom-10 -left-16 w-[300px] opacity-[0.05]" />
-      <div className="relative px-3 pt-1"><Logo size="md" /></div>
+      <div className="relative flex justify-center pt-1 pb-1"><Logo size="md" /></div>
       <Button variant="gold" className="mx-1 mt-6" icon={<Plus className="size-4" />} onClick={() => setNewLoan(true)}>Nuevo préstamo</Button>
       <nav className="mt-6 flex flex-1 flex-col gap-0.5">
         {NAV.map((n) => (

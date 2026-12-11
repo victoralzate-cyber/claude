@@ -1,10 +1,11 @@
 import QRCode from 'qrcode';
 import { db, audit, getSettings } from '../db.js';
 import { requireUser, publicUser, hashPassword, passwordProblem } from '../auth.js';
-import { STAGES, MILESTONES, PROGRAMS, LEAD_SOURCES, PARTNER_TYPES, ROLES, LOST_REASONS } from '../domain.js';
+import { STAGES, MILESTONES, PROGRAMS, LEAD_SOURCES, PARTNER_TYPES, ROLES, LOST_REASONS, SIGNATURE_TEMPLATES } from '../domain.js';
+import { runReminders } from '../reminders.js';
 import { createLoan, moveStage, logActivity, loanMetrics, seedChecklist } from '../loans.js';
 import { loanContext, renderTemplate, sendMessage, channelsAvailable } from '../notify.js';
-import { storeFile, readFile, deleteFile, token, encryptText, decryptText, newTotpSecret, verifyTotp } from '../crypto.js';
+import { storeFile, readFile, deleteFile, token, encryptText, decryptText, newTotpSecret, verifyTotp, sha256 } from '../crypto.js';
 import { config } from '../config.js';
 import bcrypt from 'bcryptjs';
 
@@ -46,7 +47,7 @@ export default async function api(app) {
   // ---------- meta ----------
   app.get('/api/meta', { preHandler: STAFF }, async () => ({
     stages: STAGES, milestones: MILESTONES, programs: PROGRAMS, sources: LEAD_SOURCES, partnerTypes: PARTNER_TYPES,
-    roles: ROLES, lostReasons: LOST_REASONS, settings: getSettings(), channels: channelsAvailable(),
+    roles: ROLES, lostReasons: LOST_REASONS, settings: getSettings(), channels: channelsAvailable(), signatureTemplates: SIGNATURE_TEMPLATES,
     users: db.prepare('SELECT id, name, role, email, phone, nmls, title FROM users WHERE active = 1 ORDER BY name').all(),
     publicUrl: config.publicUrl,
   }));
@@ -183,6 +184,7 @@ export default async function api(app) {
       history: db.prepare('SELECT * FROM stage_history WHERE loan_id = ? ORDER BY id').all(loan.id),
       otherLoans: db.prepare('SELECT id, number, program, stage, status, amount FROM loans WHERE borrower_id = ? AND id != ?').all(loan.borrower_id, loan.id),
       portalUrl: `${config.publicUrl}/p/${loan.portal_token}`,
+      signatures: db.prepare('SELECT id, title, status, signer_name, signed_at, created_at FROM signatures WHERE loan_id = ? ORDER BY id DESC').all(loan.id),
     };
   });
 
@@ -436,6 +438,43 @@ export default async function api(app) {
       borrowers: db.prepare(`SELECT id, first_name || ' ' || last_name AS name, email, phone FROM borrowers WHERE first_name || ' ' || last_name LIKE ? OR email LIKE ? OR phone LIKE ? LIMIT 6`).all(q, q, q),
       partners: db.prepare('SELECT id, name, company, type FROM partners WHERE name LIKE ? OR company LIKE ? LIMIT 6').all(q, q),
     };
+  });
+
+  // ---------- e-signatures ----------
+  app.post('/api/loans/:id/signatures', { preHandler: STAFF }, async (req, reply) => {
+    const ctx = loanContext(Number(req.params.id));
+    if (!ctx) return notFound(reply);
+    const tpl = SIGNATURE_TEMPLATES.find((t) => t.key === req.body?.template);
+    const title = String(req.body?.title || tpl?.title || '').trim().slice(0, 200);
+    const body = renderTemplate(String(req.body?.body || tpl?.body || ''), ctx).trim().slice(0, 20000);
+    if (!title || !body) return reply.code(400).send({ error: 'Título y texto son obligatorios' });
+    const id = db.prepare('INSERT INTO signatures (loan_id, title, body, doc_hash, created_by) VALUES (?,?,?,?,?)').run(ctx.loan.id, title, body, sha256(title + '\n' + body), req.user.id).lastInsertRowid;
+    logActivity(ctx.loan.id, 'system', `Firma solicitada: ${title}`, { userId: req.user.id });
+    audit(req, 'create', 'signature', Number(id));
+    return { id };
+  });
+  app.get('/api/signatures/:id', { preHandler: STAFF }, async (req, reply) => {
+    const sg = db.prepare('SELECT * FROM signatures WHERE id = ?').get(req.params.id);
+    if (!sg) return notFound(reply);
+    audit(req, 'view', 'signature', sg.id);
+    const ctx = loanContext(sg.loan_id);
+    return { ...sg, signature: sg.signature ? decryptText(sg.signature) : null, hash_ok: sha256(sg.title + '\n' + sg.body) === sg.doc_hash,
+      loan: { id: ctx.loan.id, number: ctx.loan.number }, borrower: { name: `${ctx.borrower.first_name} ${ctx.borrower.last_name}`.trim(), email: ctx.borrower.email } };
+  });
+  app.post('/api/signatures/:id/void', { preHandler: STAFF }, async (req, reply) => {
+    const sg = db.prepare('SELECT * FROM signatures WHERE id = ?').get(req.params.id);
+    if (!sg) return notFound(reply);
+    if (sg.status !== 'pending') return reply.code(400).send({ error: 'Solo se pueden anular firmas pendientes' });
+    db.prepare("UPDATE signatures SET status = 'void' WHERE id = ?").run(sg.id);
+    logActivity(sg.loan_id, 'system', `Firma anulada: ${sg.title}`, { userId: req.user.id });
+    return { ok: true };
+  });
+
+  // ---------- reminders ----------
+  app.post('/api/reminders/run', { preHandler: MANAGERS }, async (req) => {
+    const r = await runReminders({ force: true, dryRun: !!req.body?.dryRun });
+    audit(req, 'run', 'reminders', null, { dryRun: !!req.body?.dryRun, planned: r.plan?.length ?? r.planned });
+    return r;
   });
 
   // ---------- reports ----------

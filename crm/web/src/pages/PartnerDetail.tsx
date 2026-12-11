@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Pencil, Link2, ExternalLink, MessageCircle, Phone, Mail, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowLeft, Pencil, Link2, ExternalLink, MessageCircle, Phone, Mail, RefreshCw, Trash2, FileBarChart } from 'lucide-react';
 import { api } from '../lib/api';
 import { useMeta, programName } from '../lib/session';
 import { money, fdate, formatPhone, waLink } from '../lib/format';
@@ -40,6 +40,7 @@ export default function PartnerDetail() {
           <div className="flex flex-wrap gap-2">
             {waLink(p.phone) && <a href={waLink(p.phone)!} target="_blank" rel="noreferrer"><Button size="sm" icon={<MessageCircle className="size-4" />}>WhatsApp</Button></a>}
             <Button size="sm" icon={<Pencil className="size-4" />} onClick={() => setEdit(true)}>Editar</Button>
+            <Link to={`/partners/${p.id}/report`}><Button size="sm" variant="gold" icon={<FileBarChart className="size-4" />}>Reporte PDF</Button></Link>
           </div>
         </div>
         {p.notes && <p className="mt-4 rounded-lg bg-stone-50 p-3 text-sm whitespace-pre-line">{p.notes}</p>}

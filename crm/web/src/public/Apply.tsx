@@ -23,7 +23,7 @@ export default function Apply() {
   const { data: info } = useQuery({ queryKey: ['public-info'], queryFn: () => api.get('/api/public/info') });
   const [lang, setLang] = useState<'es' | 'en'>(params.get('lang') === 'en' ? 'en' : 'es');
   const [step, setStep] = useState(0);
-  const [f, setF] = useState<any>({ source: params.get('source') || undefined, consent: false });
+  const [f, setF] = useState<any>({ source: params.get('source') || undefined, consent: false, goal: params.get('goal') || undefined, price: Number(params.get('price')) || undefined, down_payment: Number(params.get('down')) || undefined, monthly_income: Number(params.get('income')) || undefined });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [done, setDone] = useState<string | null>(null);
@@ -52,10 +52,10 @@ export default function Apply() {
     <div className={clsx('min-h-full', embed ? 'bg-white' : 'bg-canvas')}>
       {!embed && (
         <header className="relative overflow-hidden border-b-[3px] border-gold-500 bg-brand-navy text-white">
-          <div className="mx-auto flex max-w-2xl items-center justify-between px-5 py-4"><Logo size="sm" sub={null} />
-            <div className="flex rounded-lg bg-ink-800 p-0.5 text-xs">{(['es', 'en'] as const).map((k) => <button key={k} onClick={() => setLang(k)} className={clsx('rounded-md px-2.5 py-1 font-semibold uppercase', lang === k ? 'bg-gold-400 text-ink-950' : 'text-stone-400')}>{k}</button>)}</div>
+          <div className="relative mx-auto flex max-w-2xl items-center justify-center px-5 pt-7 pb-4"><Logo size="md" sub={null} />
+            <div className="absolute top-5 right-5 flex rounded-lg bg-ink-800 p-0.5 text-xs">{(['es', 'en'] as const).map((k) => <button key={k} onClick={() => setLang(k)} className={clsx('rounded-md px-2.5 py-1 font-semibold uppercase', lang === k ? 'bg-gold-400 text-ink-950' : 'text-stone-400')}>{k}</button>)}</div>
           </div>
-          <div className="mx-auto max-w-2xl px-5 pt-3 pb-20">
+          <div className="mx-auto max-w-2xl px-5 pt-3 pb-20 text-center">
             <h1 className="text-[32px] leading-tight font-extrabold text-balance">{es ? 'Descubre para cuánto calificas' : 'Find out how much you qualify for'}</h1>
             <p className="mt-2 text-stone-400">{es ? '2 minutos · Sin afectar tu crédito · Sin compromiso' : '2 minutes · No credit impact · No obligation'}</p>
           </div>

@@ -42,8 +42,10 @@ export function renderTemplate(text, ctx) {
   return text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
 }
 
-async function sendSms(to, body) {
-  const { sid, token, from } = config.twilio;
+async function sendSms(to, body, whatsapp = false) {
+  const { sid, token } = config.twilio;
+  const from = whatsapp ? `whatsapp:${config.twilio.whatsappFrom}` : config.twilio.from;
+  if (whatsapp) to = `whatsapp:${to}`;
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
     method: 'POST',
     headers: { Authorization: 'Basic ' + Buffer.from(`${sid}:${token}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -76,7 +78,7 @@ export function brandedEmail(subject, body) {
 </table></td></tr></table></body></html>`;
 }
 
-export const channelsAvailable = () => ({ email: !!transport, sms: !!config.twilio });
+export const channelsAvailable = () => ({ email: !!transport, sms: !!config.twilio, whatsapp: !!config.twilio?.whatsappFrom });
 
 /**
  * Sends (or logs) a message. Channels: email | sms. If the provider is not configured,
@@ -94,6 +96,9 @@ export async function sendMessage({ loanId, channel, to, subject, body, userId }
     } else if (channel === 'sms') {
       if (!config.twilio) throw new Error('SMS (Twilio) no configurado');
       await sendSms(to, body);
+    } else if (channel === 'whatsapp') {
+      if (!config.twilio?.whatsappFrom) throw new Error('WhatsApp (Twilio) no configurado');
+      await sendSms(to, body, true);
     } else throw new Error('Canal no soportado');
   } catch (e) { status = 'not_sent'; error = e.message; }
   db.prepare('UPDATE messages SET status = ?, error = ? WHERE id = ?').run(status, error, id);

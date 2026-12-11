@@ -1,6 +1,6 @@
 import { db, audit, getSettings } from '../db.js';
 import { STAGES, MILESTONES, PROGRAMS, LEAD_SOURCES } from '../domain.js';
-import { storeFile } from '../crypto.js';
+import { storeFile, encryptText, sha256 } from '../crypto.js';
 import { createLoan, logActivity } from '../loans.js';
 
 const ALLOWED_MIME = /^(application\/pdf|image\/(jpeg|png|heic|heif|webp)|application\/(msword|vnd\.openxmlformats-officedocument\.[\w.]+|vnd\.ms-excel)|text\/csv)$/;
@@ -33,7 +33,27 @@ export default async function publicRoutes(app) {
       milestones: MILESTONES,
       items: db.prepare("SELECT id, name, description, status, due_date, kind FROM items WHERE loan_id = ? AND borrower_visible = 1 AND status != 'waived' ORDER BY sort, id").all(l.id),
       files: db.prepare("SELECT id, item_id, name, created_at FROM files WHERE loan_id = ? AND uploaded_by = 'borrower' ORDER BY id DESC").all(l.id),
+      signatures: db.prepare("SELECT id, title, body, status, signer_name, signed_at FROM signatures WHERE loan_id = ? AND status != 'void' ORDER BY status = 'signed', id").all(l.id),
     };
+  });
+
+  app.post('/api/portal/:token/sign/:id', { config: { rateLimit: { max: 20, timeWindow: '10 minutes' } }, bodyLimit: 600 * 1024 }, async (req, reply) => {
+    const l = loanByToken(req.params.token);
+    if (!l) return reply.code(404).send({ error: 'Enlace inválido o expirado' });
+    const sg = db.prepare('SELECT * FROM signatures WHERE id = ? AND loan_id = ?').get(req.params.id, l.id);
+    if (!sg) return reply.code(404).send({ error: 'Documento no encontrado' });
+    if (sg.status !== 'pending') return reply.code(400).send({ error: 'Este documento ya no está pendiente de firma' });
+    const { name, signature, consent } = req.body || {};
+    if (!consent) return reply.code(400).send({ error: 'Debes aceptar firmar electrónicamente' });
+    if (!name || String(name).trim().length < 3) return reply.code(400).send({ error: 'Escribe tu nombre completo' });
+    if (typeof signature !== 'string' || !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(signature) || signature.length > 500 * 1024 || signature.length < 1500)
+      return reply.code(400).send({ error: 'Dibuja tu firma en el recuadro' });
+    if (sha256(sg.title + '\n' + sg.body) !== sg.doc_hash) return reply.code(409).send({ error: 'El documento fue modificado. Pide uno nuevo.' });
+    db.prepare("UPDATE signatures SET status = 'signed', signer_name = ?, signature = ?, signed_at = datetime('now'), ip = ?, user_agent = ? WHERE id = ?")
+      .run(String(name).trim().slice(0, 120), encryptText(signature), req.ip, String(req.headers['user-agent'] || '').slice(0, 300), sg.id);
+    logActivity(l.id, 'portal', `Firmó electrónicamente: ${sg.title}`, { actor: 'Portal del cliente' });
+    audit({ ip: req.ip, actor: 'borrower-portal' }, 'sign', 'signature', sg.id, { loan: l.id });
+    return { ok: true };
   });
 
   app.post('/api/portal/:token/upload', { config: { rateLimit: { max: 30, timeWindow: '10 minutes' } } }, async (req, reply) => {

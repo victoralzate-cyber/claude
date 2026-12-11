@@ -51,6 +51,6 @@ export const config = {
     auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
     from: env.SMTP_FROM || env.SMTP_USER,
   } : null,
-  twilio: env.TWILIO_SID ? { sid: env.TWILIO_SID, token: env.TWILIO_TOKEN, from: env.TWILIO_FROM } : null,
+  twilio: env.TWILIO_SID ? { sid: env.TWILIO_SID, token: env.TWILIO_TOKEN, from: env.TWILIO_FROM, whatsappFrom: env.TWILIO_WHATSAPP_FROM || null } : null,
   webDist: path.resolve(root, '..', 'web', 'dist'),
 };

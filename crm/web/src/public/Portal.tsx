@@ -2,15 +2,16 @@ import { useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { Check, Upload, Phone, Mail, ShieldCheck, Loader2, FileCheck2, Clock, AlertCircle, Home, MessageCircle } from 'lucide-react';
+import { Check, Upload, Phone, Mail, ShieldCheck, Loader2, FileCheck2, Clock, AlertCircle, Home, MessageCircle, PenLine, X } from 'lucide-react';
+import { SignaturePad } from '../components/SignaturePad';
 import { api } from '../lib/api';
 import { money, fdate, formatPhone, waLink } from '../lib/format';
 import { Logo } from '../components/Brand';
 import { PageLoader } from '../components/ui';
 
 const T = {
-  es: { hi: 'Hola', status: 'Estado de tu préstamo', docs: 'Documentos que necesitamos', docsDone: '¡Tenemos todo lo necesario! Te avisaremos si hace falta algo más.', upload: 'Subir', uploading: 'Subiendo…', received: 'Recibido', approved: 'Aprobado', review: 'En revisión', needed: 'Pendiente', rejected: 'Necesitamos otro', secure: 'Tus archivos se envían cifrados y solo tu equipo de préstamo puede verlos.', team: 'Tu equipo', loan: 'Préstamo', amount: 'Monto', closing: 'Cierre estimado', property: 'Propiedad', done: 'archivo(s) enviado(s). ¡Gracias!', tip: 'Puedes tomar una foto con tu teléfono o subir un PDF.', other: 'Enviar otro documento', closed: '¡Felicidades! Tu préstamo está cerrado. 🏡', invalid: 'Este enlace no es válido o expiró. Contacta a tu Loan Officer.' },
-  en: { hi: 'Hi', status: 'Your loan status', docs: 'Documents we need', docsDone: 'We have everything we need! We will let you know if anything else comes up.', upload: 'Upload', uploading: 'Uploading…', received: 'Received', approved: 'Approved', review: 'In review', needed: 'Needed', rejected: 'Need a new one', secure: 'Your files are encrypted and only your loan team can see them.', team: 'Your team', loan: 'Loan', amount: 'Amount', closing: 'Estimated closing', property: 'Property', done: 'file(s) sent. Thank you!', tip: 'You can take a photo with your phone or upload a PDF.', other: 'Send another document', closed: 'Congratulations! Your loan has closed. 🏡', invalid: 'This link is invalid or expired. Please contact your Loan Officer.' },
+  es: { hi: 'Hola', status: 'Estado de tu préstamo', docs: 'Documentos que necesitamos', docsDone: '¡Tenemos todo lo necesario! Te avisaremos si hace falta algo más.', upload: 'Subir', uploading: 'Subiendo…', received: 'Recibido', approved: 'Aprobado', review: 'En revisión', needed: 'Pendiente', rejected: 'Necesitamos otro', secure: 'Tus archivos se envían cifrados y solo tu equipo de préstamo puede verlos.', team: 'Tu equipo', loan: 'Préstamo', amount: 'Monto', closing: 'Cierre estimado', property: 'Propiedad', done: 'archivo(s) enviado(s). ¡Gracias!', tip: 'Puedes tomar una foto con tu teléfono o subir un PDF.', other: 'Enviar otro documento', closed: '¡Felicidades! Tu préstamo está cerrado. 🏡', invalid: 'Este enlace no es válido o expiró. Contacta a tu Loan Officer.', sign: 'Documentos para firmar', signBtn: 'Revisar y firmar', signed: 'Firmado', signTitle: 'Firma electrónica', fullName: 'Tu nombre completo', consent: 'Acepto firmar este documento electrónicamente y que mi firma electrónica tiene la misma validez que mi firma escrita.', submitSign: 'Firmar documento', clear: 'Borrar', hint: 'Firma aquí con tu dedo o el mouse', signedOk: '¡Documento firmado! Gracias.' },
+  en: { hi: 'Hi', status: 'Your loan status', docs: 'Documents we need', docsDone: 'We have everything we need! We will let you know if anything else comes up.', upload: 'Upload', uploading: 'Uploading…', received: 'Received', approved: 'Approved', review: 'In review', needed: 'Needed', rejected: 'Need a new one', secure: 'Your files are encrypted and only your loan team can see them.', team: 'Your team', loan: 'Loan', amount: 'Amount', closing: 'Estimated closing', property: 'Property', done: 'file(s) sent. Thank you!', tip: 'You can take a photo with your phone or upload a PDF.', other: 'Send another document', closed: 'Congratulations! Your loan has closed. 🏡', invalid: 'This link is invalid or expired. Please contact your Loan Officer.', sign: 'Documents to sign', signBtn: 'Review & sign', signed: 'Signed', signTitle: 'Electronic signature', fullName: 'Your full legal name', consent: 'I agree to sign this document electronically and that my electronic signature is as valid as my handwritten signature.', submitSign: 'Sign document', clear: 'Clear', hint: 'Sign here with your finger or mouse', signedOk: 'Document signed! Thank you.' },
 };
 
 export default function Portal() {
@@ -21,6 +22,7 @@ export default function Portal() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [target, setTarget] = useState<number | null>(null);
+  const [signing, setSigning] = useState<any>(null);
 
   if (isLoading) return <PageLoader />;
   const L = lang ?? (data?.borrower?.language === 'en' ? 'en' : 'es');
@@ -45,11 +47,11 @@ export default function Portal() {
     <div className="min-h-full bg-canvas">
       <input ref={fileRef} type="file" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv" hidden onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
       <header className="relative overflow-hidden border-b-[3px] border-gold-500 bg-brand-navy text-white">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-4">
-          <Logo size="sm" sub="Portal del cliente" />
-          <div className="flex rounded-lg bg-ink-800 p-0.5 text-xs">{(['es', 'en'] as const).map((k) => <button key={k} onClick={() => setLang(k)} className={clsx('rounded-md px-2.5 py-1 font-semibold uppercase', L === k ? 'bg-gold-400 text-ink-950' : 'text-stone-400')}>{k}</button>)}</div>
+        <div className="relative mx-auto flex max-w-3xl items-center justify-center px-5 pt-7 pb-4">
+          <Logo size="md" sub="Portal del cliente" />
+          <div className="absolute top-5 right-5 flex rounded-lg bg-ink-800 p-0.5 text-xs">{(['es', 'en'] as const).map((k) => <button key={k} onClick={() => setLang(k)} className={clsx('rounded-md px-2.5 py-1 font-semibold uppercase', L === k ? 'bg-gold-400 text-ink-950' : 'text-stone-400')}>{k}</button>)}</div>
         </div>
-        <div className="mx-auto max-w-3xl px-5 pt-4 pb-24">
+        <div className="mx-auto max-w-3xl px-5 pt-4 pb-24 text-center">
           <p className="text-gold-300">{t.hi}, {data.borrower.first_name} 👋</p>
           <h1 className="mt-1 text-[32px] leading-tight font-extrabold">{loan.status === 'closed' ? t.closed : (L === 'en' ? loan.stage_en : loan.stage)}</h1>
           <p className="mt-2 text-sm text-stone-400">{t.loan} {loan.number} · {loan.program}</p>
@@ -72,6 +74,22 @@ export default function Portal() {
             })}
           </ol>
         </section>
+
+        {data.signatures?.length > 0 && (
+          <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
+            <h2 className="mb-3 text-lg font-bold">{t.sign}</h2>
+            <ul className="space-y-2">
+              {data.signatures.map((sg: any) => (
+                <li key={sg.id} className={clsx('flex flex-wrap items-center gap-3 rounded-xl border p-3', sg.status === 'pending' ? 'border-gold-300 bg-gold-50/50' : 'border-transparent bg-stone-50')}>
+                  <span className={clsx('flex size-9 shrink-0 items-center justify-center rounded-lg', sg.status === 'pending' ? 'bg-brand-gold text-ink-950' : 'bg-emerald-50 text-emerald-700')}>{sg.status === 'pending' ? <PenLine className="size-4" /> : <Check className="size-4" />}</span>
+                  <div className="min-w-0 flex-1 basis-40"><div className="text-[15px] leading-snug font-medium">{sg.title}</div>{sg.status === 'signed' && <div className="text-xs text-stone-500">{t.signed} · {fdate(sg.signed_at)}</div>}</div>
+                  {sg.status === 'pending' && <button onClick={() => setSigning(sg)} className="flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-ink-950 px-4 text-sm font-semibold text-white hover:bg-ink-800 sm:w-auto"><PenLine className="size-4" />{t.signBtn}</button>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {signing && <SignModal sg={signing} t={t} token={token!} onClose={() => setSigning(null)} onDone={() => { setSigning(null); setMsg({ ok: true, text: t.signedOk }); refetch(); }} />}
 
         {loan.status !== 'closed' && (
           <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
@@ -127,6 +145,41 @@ export default function Portal() {
           {company.disclaimer && <p className="mx-auto mt-1 max-w-xl">{company.disclaimer}</p>}
         </footer>
       </main>
+    </div>
+  );
+}
+
+function SignModal({ sg, t, token, onClose, onDone }: { sg: any; t: any; token: string; onClose: () => void; onDone: () => void }) {
+  const [name, setName] = useState('');
+  const [png, setPng] = useState<string | null>(null);
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  async function submit() {
+    setBusy(true); setErr('');
+    try { await api.post(`/api/portal/${token}/sign/${sg.id}`, { name, signature: png, consent }); onDone(); }
+    catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+  }
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink-950/60 p-0 sm:items-center sm:p-4" role="dialog" aria-modal>
+      <div className="anim-fade flex max-h-[95vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white sm:rounded-2xl">
+        <div className="flex items-center justify-between border-b-[3px] border-gold-500 bg-ink-950 px-5 py-4 text-white">
+          <div><div className="text-xs font-semibold tracking-wider text-gold-300 uppercase">{t.signTitle}</div><div className="font-display text-lg font-bold">{sg.title}</div></div>
+          <button onClick={onClose} className="rounded-lg p-2 text-indigo-100/70 hover:bg-white/10" aria-label="Cerrar"><X className="size-5" /></button>
+        </div>
+        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+          <div className="max-h-56 overflow-y-auto rounded-xl bg-stone-50 p-4 text-[14px] leading-relaxed whitespace-pre-wrap text-ink-900 ring-1 ring-stone-200">{sg.body}</div>
+          <label className="block"><span className="mb-1.5 block text-sm font-medium">{t.fullName}</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className="h-12 w-full rounded-xl border border-stone-300 px-4 text-[16px] outline-none focus:border-gold-500 focus:ring-3 focus:ring-gold-200/60" /></label>
+          <SignaturePad onChange={setPng} clearLabel={t.clear} hint={t.hint} />
+          <label className="flex items-start gap-3 text-sm text-stone-700"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-5 accent-gold-600" />{t.consent}</label>
+          {err && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{err}</p>}
+        </div>
+        <div className="border-t border-stone-200 p-4">
+          <button onClick={submit} disabled={!consent || !png || name.trim().length < 3 || busy} className="bg-brand-gold flex h-12 w-full items-center justify-center gap-2 rounded-xl font-semibold text-ink-950 disabled:opacity-40">
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <PenLine className="size-4" />}{t.submitSign}</button>
+        </div>
+      </div>
     </div>
   );
 }

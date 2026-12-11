@@ -109,6 +109,21 @@ const MIGRATIONS = [
   );
   CREATE INDEX audit_at ON audit_log(created_at);
   `,
+  `
+  CREATE TABLE signatures (
+    id INTEGER PRIMARY KEY, loan_id INTEGER NOT NULL REFERENCES loans(id) ON DELETE CASCADE,
+    title TEXT NOT NULL, body TEXT NOT NULL, doc_hash TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending', signer_name TEXT, signature TEXT,
+    signed_at TEXT, ip TEXT, user_agent TEXT,
+    created_by INTEGER REFERENCES users(id), created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX signatures_loan ON signatures(loan_id);
+  CREATE TABLE reminder_log (
+    id INTEGER PRIMARY KEY, loan_id INTEGER NOT NULL REFERENCES loans(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL, channel TEXT, status TEXT, sent_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX reminder_loan ON reminder_log(loan_id, kind);
+  `,
 ];
 
 function migrate() {
@@ -131,6 +146,7 @@ function migrate() {
     company_phone: '', company_email: '', company_nmls: '', company_website: '', company_address: '',
     disclaimer: 'Esto no es un compromiso de préstamo. Sujeto a aprobación de crédito, verificación y evaluación de la propiedad. Equal Housing Opportunity.',
     stale_days: '14', lock_warning_days: '7', goal_monthly_volume: '', goal_monthly_units: '',
+    reminders_enabled: '0', reminder_channels: 'email,sms', reminder_docs_days: '3', reminder_closing_days: '3', reminder_hour: '10', reminder_tz: 'America/New_York',
   };
   const ins = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(defaults)) ins.run(k, v);
