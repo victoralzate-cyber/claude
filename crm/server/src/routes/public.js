@@ -6,6 +6,8 @@ import { createLoan, logActivity } from '../loans.js';
 import { sendNotice } from '../notify.js';
 import { config } from '../config.js';
 import { recordInbound, validTwilioSignature, matchSender } from '../inbox.js';
+import { queueAiReply, autoAnalyze } from '../aiagent.js';
+import { newLead } from '../meta.js';
 import { funnelBySlug, publicFunnel, trackVisit, scoreLead, scoreLabel, enroll, stopEnrollments } from '../funnels.js';
 import { token, checkRef } from '../crypto.js';
 import { referrerByCode, creditReferral, ensureRefCode, referralUrl } from '../growth.js';
@@ -71,7 +73,15 @@ export default async function publicRoutes(app) {
     let body = String(params.Body || '');
     const media = Number(params.NumMedia || 0);
     if (media > 0) body += `${body ? '\n\n' : ''}📎 El cliente envió ${media} archivo(s) por ${whatsapp ? 'WhatsApp' : 'MMS'}. Pídele que lo suba a su portal para guardarlo cifrado.`;
-    const id = recordInbound({ channel: whatsapp ? 'whatsapp' : 'sms', sender: from.replace(/^whatsapp:/, ''), body, extId: params.MessageSid ? 'tw:' + params.MessageSid : null });
+    const sender = from.replace(/^whatsapp:/, '');
+    const id = recordInbound({ channel: whatsapp ? 'whatsapp' : 'sms', sender, body, extId: params.MessageSid ? 'tw:' + params.MessageSid : null });
+    if (id && whatsapp && getSettings().social_autolead !== '0' && !db.prepare('SELECT loan_id FROM messages WHERE id = ?').get(id).loan_id) {
+      const name = String(params.ProfileName || 'WhatsApp').slice(0, 80);
+      const [first, ...rest] = name.split(' ');
+      const loanId = newLead({ first, last: rest.join(' '), phone: sender, source: 'WhatsApp', actor: 'WhatsApp', note: 'Nuevo lead que escribió por WhatsApp' }).loanId;
+      db.prepare('UPDATE messages SET loan_id = ? WHERE loan_id IS NULL AND sender = ?').run(loanId, sender);
+    }
+    if (id) { const m = db.prepare('SELECT loan_id FROM messages WHERE id = ?').get(id); queueAiReply(m?.loan_id, whatsapp ? 'whatsapp' : 'sms', sender); }
     if (id && getSettings().inbox_notify_lo !== '0') {
       const m = db.prepare('SELECT m.loan_id, l.number, l.lo_id, b.first_name FROM messages m LEFT JOIN loans l ON l.id = m.loan_id LEFT JOIN borrowers b ON b.id = l.borrower_id WHERE m.id = ?').get(id);
       const lo = m?.lo_id ? db.prepare('SELECT email FROM users WHERE id = ?').get(m.lo_id) : null;
@@ -120,6 +130,7 @@ export default async function publicRoutes(app) {
         logActivity(l.id, 'portal', `El cliente subió: ${part.filename}`, { actor: 'Portal del cliente' });
       }
     }
+    autoAnalyze(saved);
     if (saved.length) {
       db.prepare('INSERT INTO tasks (loan_id, title, due_date, assigned_to, automated) VALUES (?,?,date(\'now\'),?,1)')
         .run(l.id, `Revisar ${saved.length} documento(s) subido(s) por el cliente`, l.processor_id || l.lo_id);

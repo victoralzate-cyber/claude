@@ -7,6 +7,7 @@ import { PROGRAMS } from './domain.js';
 import { createLoan, logActivity } from './loans.js';
 import { recordInbound } from './inbox.js';
 import { sendNotice } from './notify.js';
+import { queueAiReply } from './aiagent.js';
 
 const M = config.meta;
 export const metaStatus = () => ({
@@ -35,7 +36,7 @@ async function graph(path, { method = 'GET', body, token = M.pageToken } = {}) {
 
 const defaultLo = () => db.prepare("SELECT id FROM users WHERE active = 1 AND role IN ('lo','admin') ORDER BY role = 'lo' DESC, id LIMIT 1").get();
 
-function newLead({ first, last = '', email = null, phone = null, source, note, program = 'conventional', purpose = 'purchase', actor }) {
+export function newLead({ first, last = '', email = null, phone = null, source, note, program = 'conventional', purpose = 'purchase', actor }) {
   const lo = defaultLo();
   return db.transaction(() => {
     const bid = db.prepare('INSERT INTO borrowers (first_name, last_name, email, phone, source, owner_id) VALUES (?,?,?,?,?,?)')
@@ -83,6 +84,7 @@ async function handleMessaging(platform, ev) {
   const c = await socialContact(platform, psid);
   db.prepare("UPDATE social_contacts SET last_in_at = datetime('now') WHERE id = ?").run(c.id);
   const id = recordInbound({ channel: platform, sender: `${platform}:${psid}`, body, extId: msg.mid ? 'meta:' + msg.mid : null, loanId: c.loan_id });
+  if (id) queueAiReply(c.loan_id, platform, psid);
   if (id) notifyLo(c.loan_id, `Nuevo mensaje de ${c.name || 'un cliente'} por ${platform === 'instagram' ? 'Instagram' : 'Messenger'}`, body);
 }
 
@@ -100,6 +102,7 @@ async function handleWhatsappCloud(value) {
       loanId = newLead({ first, last: rest.join(' '), phone, source: 'WhatsApp', actor: 'WhatsApp', note: 'Nuevo lead que escribió por WhatsApp' }).loanId;
       db.prepare('UPDATE messages SET loan_id = ? WHERE loan_id IS NULL AND sender = ?').run(loanId, phone);
     }
+    queueAiReply(loanId, 'whatsapp', phone);
     notifyLo(loanId, `Nuevo WhatsApp de ${names[m.from] || phone}`, body);
   }
 }

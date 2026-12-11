@@ -1,12 +1,16 @@
 import { db, audit, getSettings } from '../db.js';
 import { requireUser } from '../auth.js';
-import { readFile, token } from '../crypto.js';
+import { token } from '../crypto.js';
 import { logActivity } from '../loans.js';
 import { renderTemplate, loanContext } from '../notify.js';
-import { aiStatus, chatTurn, analyzeDocument, suggestReply, AiError, AI_DOC_MIME } from '../ai.js';
+import { aiStatus, chatTurn, suggestReply, reviewLoan, AiError } from '../ai.js';
+import { analyzeFile, aiReply, setAiPause, aiThread, inboxAiActive } from '../aiagent.js';
 import { createPublicLead, bookingRef } from './public.js';
 
 const STAFF = requireUser();
+const MANAGERS = requireUser(['admin', 'lo']);
+const FILE_TEAM = requireUser(['admin', 'lo', 'processor']);
+const AI_CHANNELS = ['whatsapp', 'sms', 'messenger', 'instagram'];
 const fail = (reply, e) => {
   if (e instanceof AiError) return reply.code(e.code).send({ error: e.message });
   throw e;
@@ -21,7 +25,23 @@ const GOAL_MAP = {
 const transcriptOf = (msgs) => msgs.map((m) => `${m.role === 'user' ? '👤' : '🤖'} ${m.content}`).join('\n');
 
 export default async function aiRoutes(app) {
-  app.get('/api/ai/status', { preHandler: STAFF }, async () => aiStatus());
+  app.get('/api/ai/status', { preHandler: STAFF }, async () => {
+    const s = getSettings();
+    return { ...aiStatus(), inbox: { mode: s.ai_inbox_mode, channels: String(s.ai_inbox_channels || '').split(',').filter(Boolean), start: Number(s.ai_inbox_start), end: Number(s.ai_inbox_end), tz: s.reminder_tz, active_now: AI_CHANNELS.filter((c) => inboxAiActive(c)) }, auto_analyze: s.ai_auto_analyze === '1' };
+  });
+  app.put('/api/ai/settings', { preHandler: MANAGERS }, async (req, reply) => {
+    const b = req.body || {};
+    const up = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+    if (b.mode !== undefined) { if (!['off', 'after_hours', 'always'].includes(b.mode)) return reply.code(400).send({ error: 'Modo inválido' }); up.run('ai_inbox_mode', b.mode); }
+    if (Array.isArray(b.channels)) up.run('ai_inbox_channels', b.channels.filter((c) => AI_CHANNELS.includes(c)).join(','));
+    for (const k of ['start', 'end']) if (b[k] !== undefined) {
+      const n = Number(b[k]); if (!Number.isInteger(n) || n < 0 || n > 24) return reply.code(400).send({ error: 'Horario inválido' });
+      up.run('ai_inbox_' + k, String(n));
+    }
+    if (b.auto_analyze !== undefined) up.run('ai_auto_analyze', b.auto_analyze ? '1' : '0');
+    audit(req, 'ai_settings', 'settings', null, b);
+    return { ok: true };
+  });
 
   // ---------- website chat ----------
   app.get('/api/public/chat/status', async () => ({ enabled: aiStatus().enabled && getSettings().ai_chat_enabled !== '0' }));
@@ -74,22 +94,65 @@ export default async function aiRoutes(app) {
 
   // ---------- document reading ----------
   app.post('/api/files/:id/analyze', { preHandler: STAFF, config: { rateLimit: { max: 20, timeWindow: '10 minutes' } } }, async (req, reply) => {
-    const f = db.prepare('SELECT * FROM files WHERE id = ?').get(req.params.id);
-    if (!f) return reply.code(404).send({ error: 'Archivo no encontrado' });
-    if (!AI_DOC_MIME.test(f.mime || '')) return reply.code(400).send({ error: 'Solo se pueden analizar PDF o fotos (JPG, PNG, WEBP).' });
-    const loan = db.prepare('SELECT l.number, l.program, b.first_name, b.last_name FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.id = ?').get(f.loan_id);
-    const item = f.item_id ? db.prepare('SELECT name FROM items WHERE id = ?').get(f.item_id) : null;
     let out;
-    try {
-      out = await analyzeDocument({ buffer: readFile(f.storage_key), mime: f.mime, name: f.name, loanHint: `Cliente del préstamo: ${loan.first_name} ${loan.last_name}.${item ? ` Se subió para: ${item.name}.` : ''}` });
-    } catch (e) { return fail(reply, e); }
-    db.prepare("UPDATE files SET ai_json = ?, ai_at = datetime('now') WHERE id = ?").run(JSON.stringify(out), f.id);
-    const money = (n) => (n ? '$' + Math.round(n).toLocaleString('en-US') : null);
-    logActivity(f.loan_id, 'note', [`🤖 Análisis con IA de "${f.name}" (${out.doc_type_label}, confianza ${out.confidence})`, out.summary,
-      out.gross_monthly_income ? `Ingreso bruto mensual estimado: ${money(out.gross_monthly_income)} — ${out.monthly_income_method}` : null,
-      out.red_flags.length ? `Revisar: ${out.red_flags.join('; ')}` : null].filter(Boolean).join('\n'), { userId: req.user.id });
-    audit(req, 'ai_analyze', 'file', f.id);
+    try { out = await analyzeFile(Number(req.params.id), { userId: req.user.id }); } catch (e) { return fail(reply, e); }
+    audit(req, 'ai_analyze', 'file', Number(req.params.id));
     return { ok: true, analysis: out };
+  });
+  // ---------- whole-file review ----------
+  app.get('/api/loans/:id/ai-review', { preHandler: FILE_TEAM }, async (req) => {
+    const l = db.prepare('SELECT ai_review, ai_review_at, monthly_income, monthly_debts FROM loans WHERE id = ?').get(req.params.id);
+    const analyzed = db.prepare('SELECT COUNT(*) n FROM files WHERE loan_id = ? AND ai_json IS NOT NULL').get(req.params.id).n;
+    return { review: l?.ai_review ? JSON.parse(l.ai_review) : null, at: l?.ai_review_at || null, monthly_income: l?.monthly_income ?? null, monthly_debts: l?.monthly_debts ?? null, analyzed };
+  });
+  app.post('/api/loans/:id/ai-review', { preHandler: FILE_TEAM, config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req, reply) => {
+    const id = Number(req.params.id);
+    let out;
+    try { out = await reviewLoan(id); } catch (e) { return fail(reply, e); }
+    db.prepare("UPDATE loans SET ai_review = ?, ai_review_at = datetime('now') WHERE id = ?").run(JSON.stringify(out), id);
+    const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
+    logActivity(id, 'note', [`🤖 Revisión del expediente con IA`, out.summary, out.monthly_income_total ? `Ingreso calificable estimado: ${money(out.monthly_income_total)}/mes` : null,
+      out.missing.length ? `Falta: ${out.missing.join('; ')}` : null, out.issues.length ? `Revisar: ${out.issues.join('; ')}` : null].filter(Boolean).join('\n'), { userId: req.user.id });
+    audit(req, 'ai_review', 'loan', id);
+    return { review: out };
+  });
+  app.post('/api/loans/:id/apply-income', { preHandler: FILE_TEAM }, async (req, reply) => {
+    const id = Number(req.params.id);
+    const n = Number(req.body?.monthly_income);
+    if (!Number.isFinite(n) || n <= 0 || n > 10_000_000) return reply.code(400).send({ error: 'Ingreso inválido' });
+    const l = db.prepare('SELECT monthly_income FROM loans WHERE id = ?').get(id);
+    if (!l) return reply.code(404).send({ error: 'Préstamo no encontrado' });
+    db.prepare("UPDATE loans SET monthly_income = ?, updated_at = datetime('now') WHERE id = ?").run(Math.round(n * 100) / 100, id);
+    logActivity(id, 'note', `Ingreso mensual actualizado con la revisión de IA: $${Math.round(l.monthly_income || 0).toLocaleString('en-US')} → $${Math.round(n).toLocaleString('en-US')}`, { userId: req.user.id });
+    audit(req, 'apply_income', 'loan', id, { from: l.monthly_income, to: n });
+    return { ok: true };
+  });
+  app.post('/api/loans/:id/ai-tasks', { preHandler: FILE_TEAM }, async (req, reply) => {
+    const id = Number(req.params.id);
+    const titles = (Array.isArray(req.body?.titles) ? req.body.titles : []).map((t) => String(t).trim().slice(0, 200)).filter(Boolean).slice(0, 20);
+    if (!titles.length) return reply.code(400).send({ error: 'Elige al menos una tarea' });
+    const l = db.prepare('SELECT lo_id, processor_id FROM loans WHERE id = ?').get(id);
+    if (!l) return reply.code(404).send({ error: 'Préstamo no encontrado' });
+    const ins = db.prepare("INSERT INTO tasks (loan_id, title, due_date, assigned_to, created_by) VALUES (?,?,date('now','+1 day'),?,?)");
+    db.transaction(() => titles.forEach((t) => ins.run(id, t, l.processor_id || l.lo_id || null, req.user.id)))();
+    return { ok: true, created: titles.length };
+  });
+
+  // ---------- inbox assistant per conversation ----------
+  app.get('/api/loans/:id/ai-inbox', { preHandler: STAFF }, async (req) => {
+    const t = aiThread(Number(req.params.id));
+    const paused = !!(t?.paused_until && new Date(t.paused_until.replace(' ', 'T') + 'Z') > new Date());
+    return { mode: getSettings().ai_inbox_mode, paused, paused_until: paused ? t.paused_until : null, total: t?.total || 0, last_at: t?.last_at || null };
+  });
+  app.post('/api/loans/:id/ai-inbox', { preHandler: STAFF }, async (req, reply) => {
+    const id = Number(req.params.id);
+    if (!db.prepare('SELECT 1 FROM loans WHERE id = ?').get(id)) return reply.code(404).send({ error: 'Préstamo no encontrado' });
+    const h = req.body?.pause_hours;
+    if (h === 0 || h === null) setAiPause(id, 0);
+    else if ([1, 24, 72, 720, 87600].includes(Number(h))) setAiPause(id, Number(h));
+    else return reply.code(400).send({ error: 'Opción inválida' });
+    logActivity(id, 'note', h ? `Asistente IA pausado en esta conversación${Number(h) >= 87600 ? '' : ` por ${h} h`}` : 'Asistente IA reactivado en esta conversación', { userId: req.user.id });
+    return { ok: true };
   });
 
   // ---------- reply drafts (never sent automatically) ----------

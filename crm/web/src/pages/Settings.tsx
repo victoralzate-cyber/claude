@@ -8,6 +8,7 @@ import { useMeta, useSession, stageName } from '../lib/session';
 import { fdatetime, relTime } from '../lib/format';
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, PageLoader, Select, Textarea, copyText, useConfirm, useToast } from '../components/ui';
 import { PageHeader } from '../components/bits';
+import { useAi, AiInboxSettings } from '../components/ai';
 import type { Automation, Template, User as U } from '../lib/types';
 
 export default function Settings() {
@@ -501,7 +502,7 @@ function Audit() {
 type Backups = { backups: { name: string; size: number; at: string }[]; last: { name: string; at: string; remote: string | null } | null; keepDays: number; s3: { bucket: string; endpoint: string } | null };
 function SystemTab() {
   const { data, refetch } = useQuery({ queryKey: ['backups'], queryFn: () => api.get<Backups>('/api/backups') });
-  const ai = useQuery({ queryKey: ['ai-status'], queryFn: () => api.get<{ enabled: boolean; model: string }>('/api/ai/status') }).data;
+  const ai = useAi();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   if (!data) return <PageLoader />;
@@ -517,11 +518,13 @@ function SystemTab() {
           <ul className="list-disc space-y-1 pl-5">
             <li><strong>Chat de la web</strong>: responde 24/7 y crea el lead solo si el visitante acepta ser contactado (Sitio web → Contacto, agenda y conexiones).</li>
             <li><strong>Analizar con IA</strong>: en los documentos del préstamo (PDF o foto) extrae ingreso, periodo y depósitos grandes.</li>
-            <li><strong>Sugerir con IA</strong>: en Conversaciones te deja un borrador; nunca envía nada solo.</li>
+            <li><strong>Sugerir con IA</strong>: en Conversaciones te deja un borrador.</li>
+            <li><strong>Revisar con IA</strong>: en cada préstamo suma el ingreso de todos los documentos, dice qué falta y lo pasa al préstamo o a tareas.</li>
           </ul>
           <p className="text-xs text-stone-500">Si el modelo principal rechaza una solicitud, la API la reintenta con un modelo de respaldo automáticamente.</p>
         </div>
       </Card>
+      <AiInboxSettings />
       <Card>
         <CardHeader title={<span className="flex items-center gap-2"><DatabaseBackup className="size-5 text-gold-600" />Respaldos de la base de datos</span>}
           subtitle={`Copia diaria automática; se guardan ${data.keepDays} días.`}

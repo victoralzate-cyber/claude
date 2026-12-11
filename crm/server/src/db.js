@@ -207,6 +207,11 @@ const MIGRATIONS = [
   ALTER TABLE files ADD COLUMN ai_json TEXT;
   ALTER TABLE files ADD COLUMN ai_at TEXT;
   `,
+  `
+  CREATE TABLE ai_threads (loan_id INTEGER PRIMARY KEY REFERENCES loans(id) ON DELETE CASCADE, day TEXT, replies INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, paused_until TEXT, last_at TEXT);
+  ALTER TABLE loans ADD COLUMN ai_review TEXT;
+  ALTER TABLE loans ADD COLUMN ai_review_at TEXT;
+  `,
 ];
 
 function migrate() {
@@ -234,7 +239,7 @@ function migrate() {
     disclaimer: 'Esto no es un compromiso de préstamo. Sujeto a aprobación de crédito, verificación y evaluación de la propiedad. Equal Housing Opportunity.',
     stale_days: '14', lock_warning_days: '7', goal_monthly_volume: '', goal_monthly_units: '',
     reminders_enabled: '0', reminder_channels: 'email,sms', reminder_docs_days: '3', reminder_closing_days: '3', reminder_hour: '10', reminder_tz: 'America/New_York', inbox_notify_lo: '1', social_autolead: '1', sequences_enabled: '1', review_url: '', site_tools: '1',
-    market_rate_30y: '', refi_threshold: '0.75', refi_alerts_auto: '0', referral_reward: '', celebrations_enabled: '0', celebration_channels: 'email,sms', site_pixel_id: '', site_ga4_id: '', site_reviews: '1', ai_chat_enabled: '1',
+    market_rate_30y: '', refi_threshold: '0.75', refi_alerts_auto: '0', referral_reward: '', celebrations_enabled: '0', celebration_channels: 'email,sms', site_pixel_id: '', site_ga4_id: '', site_reviews: '1', ai_chat_enabled: '1', ai_inbox_mode: 'off', ai_inbox_channels: 'whatsapp,messenger,instagram,sms', ai_inbox_start: '9', ai_inbox_end: '18', ai_auto_analyze: '0',
   };
   const ins = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(defaults)) ins.run(k, v);

@@ -8,7 +8,7 @@ import { useMeta, stageName } from '../lib/session';
 import { fdate, formatPhone, waLink } from '../lib/format';
 import { Avatar, Badge, Button, Input, Modal, Spinner, copyText, useToast } from './ui';
 import type { Template } from '../lib/types';
-import { useAi } from './ai';
+import { useAi, AiInboxToggle } from './ai';
 
 export type Channel = 'portal' | 'whatsapp' | 'whatsapp_link' | 'sms' | 'email' | 'messenger' | 'instagram';
 type Msg = { id: number | string; channel: Channel; subject?: string; body: string; status: string; error?: string; direction: 'in' | 'out'; sender?: string; created_at: string; author?: string };
@@ -140,6 +140,7 @@ export function ConversationPanel({ loanId, showLoanLink = false, className }: {
             {b!.email && <span className="truncate">{b!.email}</span>}
           </div>
         </div>
+        <AiInboxToggle loanId={loanId} />
         {b!.phone && <a href={`tel:${b!.phone}`} className="rounded-lg p-2 text-stone-500 hover:bg-stone-100 hover:text-ink-950" title="Llamar"><Phone className="size-4" /></a>}
         {showLoanLink && <Link to={`/loans/${loanId}`} className="flex items-center gap-1 rounded-lg px-2.5 py-2 text-sm font-medium text-gold-700 hover:bg-gold-50"><ExternalLink className="size-4" /><span className="hidden sm:inline">Préstamo</span></Link>}
       </div>
@@ -166,7 +167,7 @@ export function ConversationPanel({ loanId, showLoanLink = false, className }: {
                   <div className="break-words whitespace-pre-wrap"><Linkify text={m.body} /></div>
                   <div className={clsx('mt-1.5 flex items-center justify-end gap-1.5 text-[11px]', out && m.status !== 'not_sent' ? 'text-indigo-100/60' : 'text-stone-400')}>
                     <C.icon className="size-3" /><span>{C.label}</span><span>·</span>
-                    {out && m.author && <><span>{m.author.split(' ')[0]}</span><span>·</span></>}
+                    {out && m.sender === 'ai' ? <><span>🤖 IA</span><span>·</span></> : out && m.author && <><span>{m.author.split(' ')[0]}</span><span>·</span></>}
                     <span>{hhmm(m.created_at)}</span>
                     {out && (m.status === 'not_sent' ? <span className="flex items-center gap-0.5 font-semibold text-red-600" title={m.error}><AlertTriangle className="size-3" />No enviado</span>
                       : m.status === 'opened' ? <Check className="size-3.5" /> : <CheckCheck className="size-3.5 text-gold-300" />)}
