@@ -1,48 +1,27 @@
 import { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
 import clsx from 'clsx';
 import { Globe, Eye, Users, MousePointerClick, PenLine, ExternalLink, Search, Undo2, Save, ImageUp, Phone, Mail, Calendar, Camera, PlayCircle, ThumbsUp, MessageCircle, Info, Copy, History, Check } from 'lucide-react';
 import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 import { fdatetime } from '../lib/format';
 import { Badge, Button, Card, CardHeader, Empty, Field, Input, PageLoader, Select, Stat, Tabs, Textarea, copyText, useConfirm, useToast } from '../components/ui';
-import { PageHeader } from '../components/bits';
 import { Segmented, TrendChart, fmtInt } from '../components/charts';
 
-type Lang = 'es' | 'en' | 'pt';
-type PageRow = { page: string; label: string; url: string; visits7: number; visits30: number; leads30: number; conv30: number; edits: number; last_edit: string | null; texts: number; clicks: Record<string, number> };
+export type Lang = 'es' | 'en' | 'pt';
+export type PageRow = { page: string; label: string; url: string; visits7: number; visits30: number; leads30: number; conv30: number; edits: number; last_edit: string | null; texts: number; clicks: Record<string, number> };
 type Contact = { key: string; label: string; type: string; original: string; value: string };
-type Overview = { pages: PageRow[]; daily: { day: string; visits: number }[]; dailyLeads: { day: string; n: number }[]; changes: { page: string; key: string; lang: string; updated_at: string; by_name: string }[]; recentLeads: { id: number; funnel: string; program: string; lead_score: number; created_at: string; name: string }[]; contact: Contact[]; tools: boolean; analytics: { pixel: string; ga4: string }; chat: { enabled: boolean; ai: boolean }; domain: { webHost: string; publicUrl: string }; booking: { provider: string; leads30: number; visits30: number }; totalsClicks: Record<string, number> };
+export type Overview = { pages: PageRow[]; daily: { day: string; visits: number }[]; dailyLeads: { day: string; n: number }[]; changes: { page: string; key: string; lang: string; updated_at: string; by_name: string }[]; recentLeads: { id: number; funnel: string; program: string; lead_score: number; created_at: string; name: string }[]; contact: Contact[]; tools: boolean; analytics: { pixel: string; ga4: string }; chat: { enabled: boolean; ai: boolean }; domain: { webHost: string; publicUrl: string }; booking: { provider: string; leads30: number; visits30: number }; totalsClicks: Record<string, number> };
 type Item = { key: string; kind: 'seo' | 'html' | 'option' | 'alt' | 'aria' | 'error' | 'legal'; section: string; original: Record<Lang, string>; value: Record<Lang, string | null>; preview: string };
 type Img = { name: string; pages: string[]; size: number; replaced: boolean; replaced_size?: number; updated_at?: string; by?: string; url: string };
 
-const LANGS: { key: Lang; label: string }[] = [{ key: 'es', label: 'Español' }, { key: 'en', label: 'English' }, { key: 'pt', label: 'Português' }];
+export const LANGS: { key: Lang; label: string }[] = [{ key: 'es', label: 'Español' }, { key: 'en', label: 'English' }, { key: 'pt', label: 'Português' }];
 const KIND: Record<Item['kind'], string> = { seo: 'SEO', html: 'Texto', option: 'Opción del formulario', alt: 'Texto de imagen', aria: 'Accesibilidad', error: 'Mensaje de error', legal: 'Texto legal' };
 const CONTACT_ICON: Record<string, any> = { site_phone: Phone, site_whatsapp: MessageCircle, site_email: Mail, site_booking_url: Calendar, site_instagram: Camera, site_youtube: PlayCircle, site_facebook: ThumbsUp };
 const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
 const pageName = (pages: PageRow[], f: string) => pages.find((p) => 'web-' + p.page === f)?.label || f.replace(/^web-/, '');
 
-export default function Site() {
-  const [tab, setTab] = useState<'overview' | 'texts' | 'contact' | 'images'>('overview');
-  const [page, setPage] = useState('inicio');
-  const { data, refetch } = useQuery({ queryKey: ['site'], queryFn: () => api.get<Overview>('/api/site') });
-  if (!data) return <PageLoader />;
-  const edit = (p: string) => { setPage(p); setTab('texts'); };
-  return (
-    <div className="mx-auto max-w-[1200px]">
-      <PageHeader title="Sitio web" subtitle="Edita los textos, datos de contacto e imágenes de tu página. Los cambios se publican al guardar."
-        actions={<a href="/web" target="_blank" rel="noopener"><Button variant="primary" icon={<ExternalLink className="size-4" />}>Ver sitio</Button></a>} />
-      <Tabs value={tab} onChange={setTab} className="mb-5" tabs={[{ key: 'overview', label: 'Resumen' }, { key: 'texts', label: 'Textos' }, { key: 'contact', label: 'Contacto, agenda y conexiones' }, { key: 'images', label: 'Imágenes' }]} />
-      {tab === 'overview' && <OverviewTab data={data} edit={edit} />}
-      {tab === 'texts' && <TextsTab pages={data.pages} page={page} setPage={setPage} onSaved={refetch} />}
-      {tab === 'contact' && <ContactTab data={data} onSaved={refetch} />}
-      {tab === 'images' && <ImagesTab pages={data.pages} onSaved={refetch} />}
-    </div>
-  );
-}
-
-function OverviewTab({ data, edit }: { data: Overview; edit: (p: string) => void }) {
+export function OverviewTab({ data, edit }: { data: Overview; edit: (p: string) => void }) {
   const { user } = useSession();
   const toast = useToast();
   const v30 = data.pages.reduce((a, p) => a + p.visits30, 0);
@@ -113,12 +92,12 @@ function OverviewTab({ data, edit }: { data: Overview; edit: (p: string) => void
           <Card>
             <CardHeader title="Últimos leads del sitio" />
             {data.recentLeads.length ? <ul className="divide-y divide-stone-100">{data.recentLeads.map((l) => (
-              <li key={l.id}><Link to={`/loans/${l.id}`} className="flex items-center gap-3 px-5 py-2.5 text-sm hover:bg-stone-50">
+              <li key={l.id}><a href={`/loans/${l.id}`} className="flex items-center gap-3 px-5 py-2.5 text-sm hover:bg-stone-50">
                 <span className="flex-1 font-medium text-ink-900">{l.name}</span>
                 <Badge tone="blue">{pageName(data.pages, l.funnel)}</Badge>
                 {l.lead_score != null && <Badge tone={l.lead_score >= 65 ? 'red' : l.lead_score >= 40 ? 'gold' : 'gray'}>{l.lead_score}/100</Badge>}
                 <span className="w-28 text-right text-xs text-stone-500">{fdatetime(l.created_at)}</span>
-              </Link></li>
+              </a></li>
             ))}</ul> : <div className="px-5 pb-5 text-sm text-stone-500">Aún no llegan leads del sitio.</div>}
           </Card>
         )}
@@ -137,7 +116,7 @@ function OverviewTab({ data, edit }: { data: Overview; edit: (p: string) => void
   );
 }
 
-function TextsTab({ pages, page, setPage, onSaved }: { pages: PageRow[]; page: string; setPage: (p: string) => void; onSaved: () => void }) {
+export function TextsTab({ pages, page, setPage, onSaved }: { pages: PageRow[]; page: string; setPage: (p: string) => void; onSaved: () => void }) {
   const [lang, setLang] = useState<Lang>('es');
   const [q, setQ] = useState('');
   const [onlyEdited, setOnlyEdited] = useState(false);
@@ -219,7 +198,7 @@ function TextRow({ it, lang, page, onSaved }: { it: Item; lang: Lang; page: stri
   );
 }
 
-function ContactTab({ data, onSaved }: { data: Overview; onSaved: () => void }) {
+export function ContactTab({ data, onSaved }: { data: Overview; onSaved: () => void }) {
   const toast = useToast();
   const contact = data.contact;
   const [f, setF] = useState<Record<string, any>>({ ...Object.fromEntries(contact.map((c) => [c.key, c.value])), site_tools: data.tools, ai_chat_enabled: data.chat.enabled, site_pixel_id: data.analytics.pixel, site_ga4_id: data.analytics.ga4 });
@@ -310,7 +289,7 @@ function ContactTab({ data, onSaved }: { data: Overview; onSaved: () => void }) 
   );
 }
 
-function ImagesTab({ pages, onSaved }: { pages: PageRow[]; onSaved: () => void }) {
+export function ImagesTab({ pages, onSaved }: { pages: PageRow[]; onSaved: () => void }) {
   const toast = useToast();
   const confirm = useConfirm();
   const { data, refetch } = useQuery({ queryKey: ['site-images'], queryFn: () => api.get<Img[]>('/api/site/images') });

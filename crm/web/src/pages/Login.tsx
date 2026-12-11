@@ -1,11 +1,24 @@
 import { useState, type FormEvent } from 'react';
+import type React from 'react';
 import { ShieldCheck, Lock, Mail, KeyRound } from 'lucide-react';
 import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 import { Button, Input, Field } from '../components/ui';
 import { Logo } from '../components/Brand';
 
-export default function Login() {
+type Copy = { headline: React.ReactNode; text: string; subtitle: string; footer: string };
+const CRM: Copy = {
+  headline: <>Cada préstamo, cada cliente, cada fecha. <span className="text-brand-gold">Bajo control.</span></>,
+  text: 'Pipeline, documentos cifrados, portal del cliente, Realtors y reportes en un solo lugar.',
+  subtitle: 'Accede al centro de operaciones.', footer: 'Acceso exclusivo para el equipo. Toda actividad queda registrada.',
+};
+export const PANEL_COPY: Copy = {
+  headline: <>Tu página web, <span className="text-brand-gold">siempre al día.</span></>,
+  text: 'Textos, secciones, botones, imágenes, anuncios, reseñas y contacto: todo se edita aquí y se publica al guardar.',
+  subtitle: 'Panel de administración de la página web.', footer: 'Acceso solo para administradores y editores del sitio. Toda actividad queda registrada.',
+};
+
+export default function Login({ copy = CRM }: { copy?: Copy }) {
   const { setUser } = useSession();
   const [step, setStep] = useState<'login' | 'mfa'>('login');
   const [email, setEmail] = useState('');
@@ -35,8 +48,8 @@ export default function Login() {
         <Logo size="xl" className="relative z-10 mt-6" />
         <div className="relative z-10 mt-auto max-w-lg">
           <div className="mb-5 h-[3px] w-20 bg-brand-gold" />
-          <h1 className="text-[42px] leading-[1.08] font-extrabold text-balance">Cada préstamo, cada cliente, cada fecha. <span className="text-brand-gold">Bajo control.</span></h1>
-          <p className="mt-5 text-lg text-indigo-100/70">Pipeline, documentos cifrados, portal del cliente, Realtors y reportes en un solo lugar.</p>
+          <h1 className="text-[42px] leading-[1.08] font-extrabold text-balance">{copy.headline}</h1>
+          <p className="mt-5 text-lg text-indigo-100/70">{copy.text}</p>
         </div>
         <div className="relative z-10 mt-10 flex gap-6 text-sm text-indigo-100/70">
           <span className="flex items-center gap-2"><ShieldCheck className="size-4 text-gold-300" /> Cifrado AES-256</span>
@@ -47,7 +60,7 @@ export default function Login() {
         <form onSubmit={submit} className="w-full max-w-sm">
           <div className="mb-8 lg:hidden"><Logo size="lg" light={false} /></div>
           <h2 className="text-[28px] font-extrabold">{step === 'login' ? 'Iniciar sesión' : 'Verificación en 2 pasos'}</h2>
-          <p className="mt-1.5 text-stone-500">{step === 'login' ? 'Accede al centro de operaciones.' : 'Escribe el código de 6 dígitos de tu app autenticadora.'}</p>
+          <p className="mt-1.5 text-stone-500">{step === 'login' ? copy.subtitle : 'Escribe el código de 6 dígitos de tu app autenticadora.'}</p>
           <div className="mt-8 space-y-4">
             {step === 'login' ? (
               <>
@@ -70,7 +83,7 @@ export default function Login() {
             <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy}>{step === 'login' ? 'Entrar' : 'Verificar'}</Button>
             {step === 'mfa' && <button type="button" className="w-full text-sm text-stone-500 hover:text-ink-900" onClick={() => { setStep('login'); setCode(''); }}>← Volver</button>}
           </div>
-          <p className="mt-10 text-xs text-stone-400">Acceso exclusivo para el equipo. Toda actividad queda registrada.</p>
+          <p className="mt-10 text-xs text-stone-400">{copy.footer}</p>
         </form>
       </section>
     </div>

@@ -58,3 +58,11 @@ html[data-tl="es"] .tvlx [data-tl="es"],html[data-tl="en"] .tvlx [data-tl="en"],
 .tvlx-ck button{padding:9px 14px;border-radius:9px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font-weight:700;cursor:pointer;font-family:inherit}
 .tvlx-ck .tvlx-ck-yes{background:linear-gradient(90deg,#B07908,#D9B23F 50%,#F4E478);color:#03002E;border:0}
 @media (max-width:560px){.tvlx-chat{right:8px;left:8px;width:auto;bottom:90px;height:calc(100vh - 110px)}.tvlx-cb{right:22px;bottom:92px}}
+/* Barra de anuncio (panel de la web) */
+.tvlx.tvlx-ann{padding:10px 16px;text-align:center;font-size:14px;font-weight:600;line-height:1.4}
+.tvlx-ann-gold{background:linear-gradient(90deg,#B07908,#D9B23F 50%,#F4E478);color:#03002E}
+.tvlx-ann-dark{background:#03002E;color:#F4E478;border-bottom:1px solid rgba(244,228,120,.25)}
+.tvlx-ann a{color:inherit;text-decoration:none}.tvlx-ann a:hover,.tvlx-ann a:focus-visible{text-decoration:underline}
+.tvlx-ann [data-tl]{display:none}
+html[data-tl="es"] .tvlx-ann [data-tl="es"],html[data-tl="en"] .tvlx-ann [data-tl="en"],html[data-tl="pt"] .tvlx-ann [data-tl="pt"]{display:inline}
+html:not([data-tl]) .tvlx-ann [data-tl="es"]{display:inline}

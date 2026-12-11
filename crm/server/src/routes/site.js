@@ -4,7 +4,7 @@ import { requireUser } from '../auth.js';
 import { bookingProvider } from './public.js';
 import { aiStatus } from '../ai.js';
 import { config } from '../config.js';
-import { sitePages, pageTexts, PAGE_LABELS, LANGS, CONTACT_FIELDS, sanitizeHtml, plainText, invalidateSite, siteImages, sniffImage, saveImage, removeImage } from '../site.js';
+import { sitePages, pageTexts, PAGE_LABELS, LANGS, CONTACT_FIELDS, sanitizeHtml, plainText, invalidateSite, siteImages, sniffImage, saveImage, removeImage, pageSections, pageLinks, siteLayout, siteAnnounce, validHref } from '../site.js';
 
 const EDITORS = requireUser(['admin', 'web']);
 
@@ -115,6 +115,77 @@ export default async function siteRoutes(app) {
   app.delete('/api/site/images/:name', { preHandler: EDITORS }, async (req) => {
     removeImage(req.params.name);
     audit(req, 'restore', 'site_image', null, { name: req.params.name });
+    return { ok: true };
+  });
+
+  // ---------- sections, buttons and links ----------
+  app.get('/api/site/pages/:page/layout', { preHandler: EDITORS }, async (req, reply) => {
+    const sections = pageSections(req.params.page);
+    if (!sections) return reply.code(404).send({ error: 'Página no encontrada' });
+    return { sections, links: pageLinks(req.params.page) };
+  });
+  app.put('/api/site/pages/:page/layout', { preHandler: EDITORS }, async (req, reply) => {
+    const { page } = req.params;
+    const sections = pageSections(page); const links = pageLinks(page);
+    if (!sections) return reply.code(404).send({ error: 'Página no encontrada' });
+    const b = req.body || {}; const keys = new Set(sections.map((s) => s.key));
+    const all = siteLayout(); const cur = all[page] || {};
+    if (Array.isArray(b.order)) cur.order = b.order.filter((k) => keys.has(k));
+    if (Array.isArray(b.hidden)) {
+      cur.hidden = b.hidden.filter((k) => keys.has(k));
+      if (cur.hidden.length >= keys.size) return reply.code(400).send({ error: 'La página debe tener al menos una sección visible.' });
+    }
+    if (b.links && typeof b.links === 'object') {
+      const known = new Set(links.map((l) => l.href)); const out = { ...(cur.links || {}) };
+      for (const [from, to] of Object.entries(b.links)) {
+        if (!known.has(from)) continue;
+        const v = String(to ?? '').trim();
+        if (!v || v === from) { delete out[from]; continue; }
+        if (!validHref(v)) return reply.code(400).send({ error: `Enlace no válido: “${v.slice(0, 60)}”. Usa https://…, /pagina o #seccion.` });
+        out[from] = v;
+      }
+      cur.links = out;
+    }
+    all[page] = cur;
+    db.prepare("INSERT INTO settings (key, value) VALUES ('site_layout', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(all));
+    invalidateSite();
+    audit(req, 'update', 'site_layout', null, { page, fields: Object.keys(b) });
+    return { ok: true, sections: pageSections(page), links: pageLinks(page) };
+  });
+
+  // ---------- announcement bar, custom CSS, reviews ----------
+  app.get('/api/site/extras', { preHandler: EDITORS }, async () => {
+    const s = getSettings();
+    return {
+      announce: siteAnnounce(), css: s.site_custom_css || '',
+      reviews: db.prepare('SELECT * FROM reviews ORDER BY sort, id DESC').all(), site_reviews: s.site_reviews !== '0', review_url: s.review_url || '',
+    };
+  });
+  app.put('/api/site/extras', { preHandler: EDITORS, bodyLimit: 128 * 1024 }, async (req, reply) => {
+    const b = req.body || {}; const up = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+    const clip = (v, n) => String(v ?? '').replace(/<[^>]*>/g, '').replace(/[<>]/g, '').trim().slice(0, n);
+    const sets = [];
+    if (b.announce) {
+      const a = b.announce; const link = String(a.link || '').trim();
+      if (link && !validHref(link)) return reply.code(400).send({ error: 'El enlace del anuncio debe empezar con https://, / o #.' });
+      if (a.on && !clip(a.es, 200)) return reply.code(400).send({ error: 'Escribe el texto del anuncio en español.' });
+      sets.push(['site_announce', JSON.stringify({ on: !!a.on, es: clip(a.es, 200), en: clip(a.en, 200), pt: clip(a.pt, 200), link, style: a.style === 'dark' ? 'dark' : 'gold' })]);
+    }
+    if ('css' in b) {
+      const css = String(b.css ?? '');
+      if (css.length > 50000) return reply.code(400).send({ error: 'El CSS es demasiado largo (máximo 50 000 caracteres).' });
+      if (/<\/?(style|script)|@import|javascript:|expression\s*\(/i.test(css)) return reply.code(400).send({ error: 'El CSS no puede llevar <style>, <script>, @import ni javascript:.' });
+      sets.push(['site_custom_css', css.trim()]);
+    }
+    if ('site_reviews' in b) sets.push(['site_reviews', b.site_reviews ? '1' : '0']);
+    if ('review_url' in b) {
+      const u = String(b.review_url || '').trim();
+      if (u && !/^https:\/\/[^\s"'<>]+$/.test(u)) return reply.code(400).send({ error: 'El enlace de Google debe empezar con https://' });
+      sets.push(['review_url', u]);
+    }
+    db.transaction(() => { for (const [k, v] of sets) up.run(k, v); })();
+    invalidateSite();
+    audit(req, 'update', 'site_extras', null, { fields: sets.map((x) => x[0]) });
     return { ok: true };
   });
 }

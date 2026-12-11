@@ -18,7 +18,7 @@ const NAV = [
   { to: '/contacts', label: 'Clientes', icon: Users },
   { to: '/funnels', label: 'Embudos', icon: Funnel },
   { to: '/crecimiento', label: 'Crecimiento', icon: Sprout },
-  { to: '/sitio', label: 'Sitio web', icon: Globe },
+  { to: '/web/panel', label: 'Página web', icon: Globe },
   { to: '/partners', label: 'Aliados', icon: Handshake },
   { to: '/reports', label: 'Reportes', icon: BarChart3 },
   { to: '/calculators', label: 'Calculadoras', icon: Calculator },
@@ -33,7 +33,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   const [search, setSearch] = useState(false);
   const loc = useLocation();
   const webOnly = user!.role === 'web';
-  const navItems = webOnly ? NAV.filter((n) => ['/sitio', '/settings'].includes(n.to)) : NAV;
+  const navItems = NAV;
   const { data: tasks } = useQuery({ queryKey: ['tasks', 'mine', 'open'], queryFn: () => api.get('/api/tasks' + qs({ scope: 'mine', status: 'open' })), enabled: !webOnly });
   const today = new Date(); const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   const { data: inbox } = useQuery<{ unread: number }>({ queryKey: ['inbox-count'], queryFn: () => api.get('/api/inbox/count'), refetchInterval: 20_000, enabled: !webOnly });

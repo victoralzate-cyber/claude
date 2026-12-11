@@ -31,7 +31,7 @@ const Apply = lazy(() => import('./public/Apply'));
 const Funnel = lazy(() => import('./public/Funnel'));
 const Agendar = lazy(() => import('./public/Agendar'));
 const Funnels = lazy(() => import('./pages/Funnels'));
-const Site = lazy(() => import('./pages/Site'));
+const PanelApp = lazy(() => import('./panel/PanelApp'));
 const Growth = lazy(() => import('./pages/Growth'));
 const Flyer = lazy(() => import('./pages/Flyer'));
 const Guide = lazy(() => import('./public/Guide'));
@@ -44,17 +44,8 @@ function Staff() {
   const { user, loading } = useSession();
   if (loading) return <PageLoader />;
   if (!user) return <Login />;
-  if (user.role === 'web') return (
-    <Shell>
-      <Suspense fallback={<PageLoader />}>
-        <Routes>
-          <Route path="/sitio" element={<Site />} />
-          <Route path="/settings/*" element={<Settings />} />
-          <Route path="*" element={<Navigate to="/sitio" replace />} />
-        </Routes>
-      </Suspense>
-    </Shell>
-  );
+  // Website editors only use the website panel (/web/panel), outside the CRM.
+  if (user.role === 'web') return <Navigate to="/web/panel" replace />;
   return (
     <Shell>
       <Suspense fallback={<PageLoader />}>
@@ -74,7 +65,7 @@ function Staff() {
           <Route path="/calculators" element={<Calculators />} />
           <Route path="/inbox" element={<Inbox />} />
           <Route path="/funnels" element={<Funnels />} />
-          <Route path="/sitio" element={<Site />} />
+          <Route path="/sitio" element={<Navigate to="/web/panel" replace />} />
           <Route path="/crecimiento" element={<Growth />} />
           <Route path="/partners/:id/flyer" element={<Flyer />} />
           <Route path="/settings/*" element={<Settings />} />
@@ -104,6 +95,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/guia/:slug" element={<Guide />} />
                 <Route path="/alerta-tasa" element={<RateAlert />} />
                 <Route path="/ref/:code" element={<Referral />} />
+                <Route path="/web/panel/*" element={<SessionProvider><PanelApp /></SessionProvider>} />
                 <Route path="/*" element={<SessionProvider><Staff /></SessionProvider>} />
               </Routes>
             </Suspense>

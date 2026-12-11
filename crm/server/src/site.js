@@ -175,6 +175,7 @@ export function renderPage(page) {
   if (cache.has('p:' + page)) return cache.get('p:' + page);
   let html = loadBase().pages.get(page);
   if (html == null) return null;
+  html = applyLayout(html, page);
   const ov = overrides(page);
   const es = ov.es;
   const legal = scanLegal(html).flatMap((g) => LANGS.filter((l) => g[l] && ov[l][g.key] != null).map((l) => ({ ...g[l], value: ov[l][g.key] })));
@@ -307,4 +308,73 @@ export function removeImage(name) {
   db.prepare('DELETE FROM site_images WHERE name = ?').run(name);
   try { fs.unlinkSync(path.join(IMG_DIR, name)); } catch { /* already gone */ }
   invalidateSite();
+}
+
+// ---------- layout: sections (show/hide/order), button links, announcement bar, custom CSS ----------
+const json = (v, d) => { try { return v ? JSON.parse(v) : d; } catch { return d; } };
+export const siteLayout = () => json(getSettings().site_layout, {});
+export const siteAnnounce = () => ({ on: false, es: '', en: '', pt: '', link: '', style: 'gold', ...json(getSettings().site_announce, {}) });
+
+/** Top-level <section> blocks of a page (they are siblings inside <main>). */
+function scanSections(html) {
+  const out = []; const re = /<section\b[^>]*>/g; let m; let i = 0;
+  while ((m = re.exec(html))) {
+    const tok = /<(\/?)section\b[^>]*>/g; tok.lastIndex = m.index + m[0].length;
+    let depth = 1, t, end = -1;
+    while ((t = tok.exec(html))) { depth += t[1] ? -1 : 1; if (!depth) { end = t.index + t[0].length; break; } }
+    if (end < 0) break;
+    i++;
+    const id = (m[0].match(/\sid="([^"]+)"/) || [])[1];
+    const inner = html.slice(m.index, end);
+    const h = (inner.match(/<h[12]\b[^>]*>([\s\S]*?)<\/h[12]>/) || [])[1] || (inner.match(/<p class="eyebrow[^"]*"[^>]*>([\s\S]*?)<\/p>/) || [])[1] || '';
+    out.push({ key: id || 's' + i, id: id || null, start: m.index, end, label: textOf(h).slice(0, 90) || (id ? id.replace(/-/g, ' ') : `Sección ${i}`) });
+    re.lastIndex = end;
+  }
+  return out;
+}
+export function pageSections(page) {
+  const html = loadBase().pages.get(page); if (html == null) return null;
+  const lay = siteLayout()[page] || {}; const hidden = new Set(lay.hidden || []);
+  const secs = scanSections(html).map(({ key, id, label }) => ({ key, id, label, hidden: hidden.has(key) }));
+  const ord = (lay.order || []).filter((k) => secs.some((s) => s.key === k));
+  return [...ord.map((k) => secs.find((s) => s.key === k)), ...secs.filter((s) => !ord.includes(s.key))];
+}
+const MANAGED_LINK = (h) => h === '#main' || /^(tel:|mailto:|https:\/\/(wa\.me|api\.whatsapp\.com)\/)/i.test(h) || h === GHL_BOOKING || CONTACT_FIELDS.some((f) => f.original && f.original === h) || h.startsWith('/web/assets/');
+/** Buttons and links of a page, grouped by destination. */
+export function pageLinks(page) {
+  const html = loadBase().pages.get(page); if (html == null) return null;
+  const map = (siteLayout()[page] || {}).links || {};
+  const by = new Map(); const re = /<a\b[^>]*\shref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g; let m;
+  while ((m = re.exec(html))) {
+    const href = m[1].trim(); if (!href || MANAGED_LINK(href)) continue;
+    const label = textOf(m[2]) || (m[0].match(/aria-label="([^"]*)"/) || [])[1] || '(ícono)';
+    if (!by.has(href)) by.set(href, { href, value: map[href] || null, labels: [], count: 0, section: sectionAt(html, m.index) });
+    const e = by.get(href); e.count++; if (e.labels.length < 4 && !e.labels.includes(label)) e.labels.push(label.slice(0, 60));
+  }
+  return [...by.values()];
+}
+export const validHref = (h) => /^(https?:\/\/[^\s"'<>]+|\/[^\s"'<>]*|#[\w-]*|mailto:[^\s"'<>]+|tel:\+?[\d-]+)$/i.test(h);
+
+function applyLayout(html, page) {
+  const lay = siteLayout()[page];
+  if (lay) {
+    const secs = scanSections(html);
+    const hidden = new Set(lay.hidden || []); const ord = (lay.order || []).filter((k) => secs.some((s) => s.key === k));
+    if (secs.length && (hidden.size || ord.length)) {
+      const seq = [...ord.map((k) => secs.find((s) => s.key === k)), ...secs.filter((s) => !ord.includes(s.key))];
+      let out = ''; let pos = 0;
+      secs.forEach((slot, i) => { const s = seq[i]; out += html.slice(pos, slot.start) + (hidden.has(s.key) ? '' : html.slice(s.start, s.end)); pos = slot.end; });
+      html = out + html.slice(pos);
+    }
+    for (const [from, to] of Object.entries(lay.links || {})) if (validHref(to)) html = html.split(`href="${from}"`).join(`href="${esc(to)}"`);
+  }
+  const a = siteAnnounce();
+  if (a.on && a.es) {
+    const tx = T3(escHtml(a.es), escHtml(a.en || a.es), escHtml(a.pt || a.es));
+    const inner = a.link && validHref(a.link) ? `<a href="${esc(a.link)}" data-ev="announce">${tx} <b aria-hidden="true">→</b></a>` : tx;
+    html = html.replace(/<body\b[^>]*>/, (b) => `${b}\n<div class="tvlx tvlx-ann tvlx-ann-${a.style === 'dark' ? 'dark' : 'gold'}" role="region" aria-label="Aviso">${inner}</div>`);
+  }
+  const css = String(getSettings().site_custom_css || '').replace(/<\/?style/gi, '').trim();
+  if (css) html = html.replace('</head>', `<style id="tvl-custom">${css}</style>\n</head>`);
+  return html;
 }
