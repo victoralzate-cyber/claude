@@ -249,3 +249,20 @@ ${docs}`;
     messages: [{ role: 'user', content: ctx }],
   });
 }
+
+// ---------------------------------------------------------------- newsletter draft
+const NEWS_SCHEMA = {
+  type: 'object',
+  properties: { subject: { type: 'string', description: 'Asunto corto y atractivo, máximo 70 caracteres, puede llevar un emoji.' }, body: { type: 'string', description: 'Cuerpo del correo en texto plano.' } },
+  required: ['subject', 'body'], additionalProperties: false,
+};
+export async function draftNewsletter({ segmentLabel, topic, rate, month, lang = 'es' }) {
+  const s = getSettings();
+  return structured({
+    system: `Escribes el newsletter mensual "Reporte del mercado" de Tony Valdes, Loan Officer de ${s.company_name} (con Loan Factory), para la comunidad latina en EE. UU. Tono: cercano, humano, educativo, seguro; un experto que quiere ayudar a crecer. ${lang === 'en' ? 'Write in English.' : 'Español latino neutro.'}
+Formato: texto plano para correo (sin markdown, sin asteriscos ni #), 150 a 260 palabras. Empieza con "Hola {nombre}," y termina con una invitación clara usando {aplicar} (pre-calificación) o {calculadora}, y la firma "Tony Valdes". Puedes usar esas variables tal cual. Párrafos cortos; puedes usar viñetas con "•".
+Reglas: no prometas tasas, pagos ni aprobaciones. Si mencionas la tasa de referencia, di que es un promedio aproximado del mes, que no es una oferta y que depende de cada perfil; no menciones APR ni pagos mensuales concretos. No inventes estadísticas ni noticias: usa solo lo que te doy o consejos generales y atemporales. No incluyas el enlace de baja ni la dirección: se agregan solos.`,
+    schema: NEWS_SCHEMA, effort: 'low', maxTokens: 6000,
+    messages: [{ role: 'user', content: `Mes: ${month}. Público: ${segmentLabel}. Tasa de referencia a 30 años que maneja Tony: ${rate ? rate + '%' : 'no la menciones'}.${topic ? `\nTema o ideas de Tony: ${String(topic).slice(0, 1500)}` : ''}\nEscribe el newsletter.` }],
+  });
+}

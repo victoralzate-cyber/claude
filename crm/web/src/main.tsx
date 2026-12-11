@@ -26,6 +26,7 @@ const Inbox = lazy(() => import('./pages/Inbox'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Portal = lazy(() => import('./public/Portal'));
 const PartnerPortal = lazy(() => import('./public/PartnerPortal'));
+const PartnerFlyer = lazy(() => import('./public/PartnerFlyer'));
 const Apply = lazy(() => import('./public/Apply'));
 const Funnel = lazy(() => import('./public/Funnel'));
 const Agendar = lazy(() => import('./public/Agendar'));
@@ -94,6 +95,7 @@ createRoot(document.getElementById('root')!).render(
               <Routes>
                 <Route path="/p/:token" element={<Portal />} />
                 <Route path="/r/:token" element={<PartnerPortal />} />
+                <Route path="/r/:token/flyer" element={<PartnerFlyer />} />
                 <Route path="/apply" element={<Apply />} />
                 <Route path="/f/:slug" element={<Funnel />} />
                 <Route path="/calculadora" element={<PublicCalculator />} />

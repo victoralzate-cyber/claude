@@ -1,6 +1,6 @@
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, CalendarDays, Home, Phone } from 'lucide-react';
+import { AlertCircle, CalendarDays, Home, Phone, QrCode } from 'lucide-react';
 import clsx from 'clsx';
 import { api } from '../lib/api';
 import { fdate, relTime, formatPhone, daysUntil } from '../lib/format';
@@ -27,6 +27,11 @@ export default function PartnerPortal() {
         </div>
       </header>
       <main className="mx-auto max-w-5xl space-y-4 px-5 py-8">
+        <Link to={`/r/${token}/flyer`} className="flex items-center gap-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gold-300 transition hover:ring-gold-500">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-brand-gold text-ink-950"><QrCode className="size-6" /></span>
+          <span className="flex-1"><span className="block font-bold text-ink-950">Crea un flyer de tu propiedad</span><span className="block text-sm text-stone-500">Con foto, precio, pago estimado y un QR: los compradores que lo escaneen quedan registrados como tus clientes.</span></span>
+          <span className="text-sm font-semibold text-gold-700">Crear →</span>
+        </Link>
         {!loans.length && <p className="rounded-xl bg-white p-8 text-center text-stone-500 ring-1 ring-stone-200">Todavía no hay clientes activos. ¡Gracias por tus referidos!</p>}
         {[...active, ...closed].map((l: any) => {
           const d = daysUntil(l.closing_date);

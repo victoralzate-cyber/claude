@@ -6,6 +6,7 @@ import { checkRef, signRef } from '../crypto.js';
 import { logActivity } from '../loans.js';
 import { enroll, stopEnrollments } from '../funnels.js';
 import { invalidateSite } from '../site.js';
+import { draftNewsletter, AiError } from '../ai.js';
 import { createPublicLead, bookingRef } from './public.js';
 import {
   GUIDES, GUIDE_DISCLAIMER, guideBySlug, refiOpportunities, rateWatchers, addRateWatch, ensureRefCode, referralUrl, referrerByCode, topReferrers,
@@ -17,7 +18,7 @@ const MANAGERS = requireUser(['admin', 'lo']);
 const ADMIN = requireUser(['admin']);
 const clip = (v, n = 120) => String(v ?? '').trim().slice(0, n);
 const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
-const GROWTH_KEYS = ['market_rate_30y', 'refi_threshold', 'refi_alerts_auto', 'referral_reward', 'celebrations_enabled', 'celebration_channels', 'site_reviews', 'review_url'];
+const GROWTH_KEYS = ['flyer_apr', 'notify_realtor_leads', 'newsletter_reminder', 'market_rate_30y', 'refi_threshold', 'refi_alerts_auto', 'referral_reward', 'celebrations_enabled', 'celebration_channels', 'site_reviews', 'review_url'];
 const company = () => { const s = getSettings(); return { name: s.company_name, phone: s.company_phone, nmls: s.company_nmls, website: s.company_website, disclaimer: s.disclaimer }; };
 const splitName = (n) => { const [first, ...rest] = clip(n, 120).replace(/\s+/g, ' ').split(' '); return { first_name: first, last_name: rest.join(' ') }; };
 
@@ -150,7 +151,7 @@ export default async function growthRoutes(app) {
   });
   app.put('/api/growth/settings', { preHandler: MANAGERS }, async (req, reply) => {
     const d = req.body || {};
-    for (const k of ['market_rate_30y', 'refi_threshold']) if (d[k] != null && d[k] !== '' && !(Number(d[k]) > 0 && Number(d[k]) < 20)) return reply.code(400).send({ error: 'Escribe la tasa como número, por ejemplo 6.5' });
+    for (const k of ['market_rate_30y', 'refi_threshold', 'flyer_apr']) if (d[k] != null && d[k] !== '' && !(Number(d[k]) > 0 && Number(d[k]) < 20)) return reply.code(400).send({ error: 'Escribe la tasa como número, por ejemplo 6.5' });
     if (d.review_url && !/^https:\/\//.test(d.review_url)) return reply.code(400).send({ error: 'El link de reseñas debe empezar con https://' });
     const up = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
     for (const k of GROWTH_KEYS) if (d[k] !== undefined) up.run(k, clip(d[k], 400));
@@ -193,6 +194,13 @@ export default async function growthRoutes(app) {
     campaigns: db.prepare('SELECT c.*, u.name AS by_name FROM campaigns c LEFT JOIN users u ON u.id = c.created_by ORDER BY c.id DESC LIMIT 50').all(),
     address: getSettings().company_address || '', footer: campaignFooter(),
   }));
+  app.post('/api/campaigns/draft-ai', { preHandler: MANAGERS, config: { rateLimit: { max: 15, timeWindow: '10 minutes' } }, bodyLimit: 8 * 1024 }, async (req, reply) => {
+    const seg = SEGMENTS[req.body?.segment] || SEGMENTS.todos;
+    const st = getSettings();
+    const month = new Intl.DateTimeFormat('es', { month: 'long', year: 'numeric', timeZone: st.reminder_tz || 'America/New_York' }).format(new Date());
+    try { return await draftNewsletter({ segmentLabel: seg.label, topic: req.body?.topic, rate: Number(st.market_rate_30y) > 0 ? st.market_rate_30y : null, month, lang: req.body?.lang === 'en' ? 'en' : 'es' }); }
+    catch (e) { if (e instanceof AiError) return reply.code(e.code).send({ error: e.message }); throw e; }
+  });
   const campaignFields = (d) => ({ subject: clip(d.subject, 160), body: String(d.body ?? '').slice(0, 20000), segment: SEGMENTS[d.segment] ? d.segment : null });
   app.post('/api/campaigns', { preHandler: MANAGERS }, async (req, reply) => {
     const f = campaignFields(req.body || {});
@@ -223,14 +231,36 @@ export default async function growthRoutes(app) {
     return r.changes ? { ok: true } : reply.code(400).send({ error: 'Solo se pueden borrar borradores.' });
   });
 
+  // Rate/APR the flyers use for the payment example. Set by the LO; a Realtor can never change them.
+  const flyerRate = () => { const s = getSettings(); const rate = Number(s.market_rate_30y), apr = Number(s.flyer_apr); return rate > 0 && apr >= rate ? { rate, apr } : null; };
+  const flyerFor = async (p, to, lo) => {
+    const dest = ['apply', 'calculadora'].includes(to) ? to : 'apply';
+    const url = `${config.publicUrl}/${dest}?rp=${signRef('rp', p.id)}&from=flyer`;
+    const qr = await QRCode.toDataURL(url, { margin: 1, width: 520, color: { dark: '#03002e', light: '#ffffff' } });
+    return { partner: { id: p.id, name: p.name, company: p.company, phone: p.phone, email: p.email, license: p.license }, url, qr, lo, company: company(), rate: flyerRate(), notify: getSettings().notify_realtor_leads !== '0' };
+  };
+  // The Realtor builds their own flyer from their portal link (no login): same attribution, LO's rate/APR only.
+  app.get('/api/partner/:token/flyer', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const t = req.params.token;
+    const p = /^[\w-]{20,40}$/.test(t) ? db.prepare('SELECT id, name, company, phone, email, license, type FROM partners WHERE portal_token = ?').get(t) : null;
+    if (!p) return reply.code(404).send({ error: 'Enlace inválido' });
+    const lo = db.prepare("SELECT name, phone, email, nmls, title FROM users WHERE active = 1 AND role IN ('lo','admin') ORDER BY role = 'lo' DESC, id LIMIT 1").get();
+    return flyerFor(p, req.query.to, lo);
+  });
+  app.post('/api/partner/:token/flyer', { config: { rateLimit: { max: 20, timeWindow: '10 minutes' } }, bodyLimit: 2048 }, async (req, reply) => {
+    const t = req.params.token;
+    const p = /^[\w-]{20,40}$/.test(t) ? db.prepare('SELECT id, name FROM partners WHERE portal_token = ?').get(t) : null;
+    if (!p) return reply.code(404).send({ error: 'Enlace inválido' });
+    db.prepare("INSERT INTO site_events (page, type, day, n) VALUES ('flyer-realtor', 'flyer', date('now'), 1) ON CONFLICT(page, type, day) DO UPDATE SET n = n + 1").run();
+    audit({ ip: req.ip, actor: 'partner-portal' }, 'flyer_print', 'partner', p.id, { address: clip(req.body?.address, 160) });
+    return { ok: true };
+  });
+
   // co-branded flyer for a Realtor: the QR/link carries a signed reference so leads are attributed to them.
   app.get('/api/partners/:id/flyer', { preHandler: STAFF }, async (req, reply) => {
     const p = db.prepare('SELECT id, name, company, phone, email, license FROM partners WHERE id = ?').get(req.params.id);
     if (!p) return reply.code(404).send({ error: 'No encontrado' });
-    const dest = ['apply', 'calculadora'].includes(req.query.to) ? req.query.to : 'apply';
-    const url = `${config.publicUrl}/${dest}?rp=${signRef('rp', p.id)}&from=flyer`;
-    const qr = await QRCode.toDataURL(url, { margin: 1, width: 520, color: { dark: '#03002e', light: '#ffffff' } });
     const lo = db.prepare('SELECT name, phone, email, nmls, title FROM users WHERE id = ?').get(req.user.id);
-    return { partner: p, url, qr, lo, company: company() };
+    return { ...(await flyerFor(p, req.query.to, lo)), portal: !!db.prepare('SELECT portal_token FROM partners WHERE id = ?').get(p.id)?.portal_token };
   });
 }

@@ -298,7 +298,16 @@ export async function runGrowthDaily({ force = false } = {}) {
       out.alerts++;
     }
   }
-  // 3) Birthdays and home anniversaries.
+  // 3) Monthly reminder to send the market report newsletter (first run of each month).
+  if (s.newsletter_reminder !== '0' && s.newsletter_reminded !== date.slice(0, 7)) {
+    db.prepare("INSERT INTO settings (key, value) VALUES ('newsletter_reminded', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(date.slice(0, 7));
+    const lo = db.prepare("SELECT id FROM users WHERE active = 1 AND role IN ('lo','admin') ORDER BY role = 'lo' DESC, id LIMIT 1").get();
+    const month = new Intl.DateTimeFormat('es', { month: 'long', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'));
+    db.prepare("INSERT INTO tasks (title, notes, due_date, priority, assigned_to, automated) VALUES (?,?,date('now','+2 days'),'normal',?,1)")
+      .run(`📰 Enviar el Reporte del mercado de ${month}`, 'Crecimiento → Newsletter → Nueva campaña → "Reporte del mercado". Actualiza primero la tasa de mercado.', lo?.id ?? null);
+    out.newsletter_reminder = true;
+  }
+  // 4) Birthdays and home anniversaries.
   if (s.celebrations_enabled === '1') {
     const y = Number(date.slice(0, 4));
     const c = celebrationsOn(date);
@@ -314,6 +323,8 @@ export const SEGMENTS = {
   activos: { label: 'Clientes en proceso', sql: "SELECT DISTINCT b.id, b.first_name, b.email FROM borrowers b JOIN loans l ON l.borrower_id = b.id WHERE l.status IN ('active','on_hold') AND l.stage NOT IN ('lead','contacted')" },
   leads: { label: 'Leads y prospectos', sql: "SELECT DISTINCT b.id, b.first_name, b.email FROM borrowers b JOIN loans l ON l.borrower_id = b.id WHERE l.status IN ('active','on_hold','lost') AND l.stage IN ('lead','contacted','prequal')" },
   todos: { label: 'Todos los contactos', sql: 'SELECT b.id, b.first_name, b.email FROM borrowers b' },
+  compradores: { label: 'Compradores (vivienda propia)', sql: "SELECT DISTINCT b.id, b.first_name, b.email FROM borrowers b JOIN loans l ON l.borrower_id = b.id WHERE l.purpose = 'purchase' AND l.occupancy <> 'investment' AND l.program NOT IN ('dscr','str','fixflip','construction','multifamily','commercial') AND l.status IN ('active','on_hold','lost')" },
+  inversionistas: { label: 'Inversionistas', sql: "SELECT DISTINCT b.id, b.first_name, b.email FROM borrowers b JOIN loans l ON l.borrower_id = b.id WHERE l.occupancy = 'investment' OR l.program IN ('dscr','str','fixflip','construction','multifamily','commercial')" },
   realtors: { label: 'Realtors y aliados', partner: true, sql: "SELECT p.id, p.name AS first_name, p.email FROM partners p WHERE p.type = 'realtor'" },
 };
 export function segmentRecipients(key) {

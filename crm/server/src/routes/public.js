@@ -363,6 +363,12 @@ export function createPublicLead(d, ip) {
     return loanId;
   })();
   audit({ ip, actor: 'lead-form' }, 'lead_created', 'loan', id);
+  // Tell the Realtor a lead came from their flyer/link: first name and initial only (the same they see in their portal).
+  if (realtor && getSettings().notify_realtor_leads !== '0') {
+    const p = db.prepare('SELECT name, email, portal_token FROM partners WHERE id = ?').get(realtor.id);
+    if (p?.email) sendNotice('email', p.email, `Nuevo cliente desde tu flyer: ${first} ${last ? last[0] + '.' : ''}`.trim(),
+      `Hola ${p.name.split(' ')[0]},\n\n${first} ${last ? last[0] + '.' : ''} acaba de pre-calificarse con tu flyer o tu link. Tony ya lo está contactando y lo verás en tu portal de aliados${p.portal_token ? `:\n${config.publicUrl}/r/${p.portal_token}` : '.'}\n\n¡Gracias por la confianza!\n${getSettings().company_name}`);
+  }
   const l = db.prepare('SELECT portal_token FROM loans WHERE id = ?').get(id);
   return { ok: true, portal: `/p/${l.portal_token}`, id };
 }
