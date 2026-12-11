@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><title>Entremontañas · Mito 05 · Pixel</title>
+<style>
+@font-face{font-family:Pix;src:url(assets/pixelify-sans-latin-700-normal.woff2) format('woff2');font-weight:700}
+@font-face{font-family:Pix;src:url(assets/pixelify-sans-latin-400-normal.woff2) format('woff2');font-weight:400}
+@font-face{font-family:P2;src:url(assets/press-start-2p-latin-400-normal.woff2) format('woff2')}
+html,body{margin:0;background:#111}canvas{display:block}
+</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// ===================== Marca =====================
+const M = { verde:'#354A27', crema:'#F5EBD5', rojo:'#722F2B', dorado:'#B99A42', cafe:'#553C2D', profundo:'#263323',
+  tinta:'#1a130e', piel:'#c98b62', pielS:'#a86e4b', ladrillo:'#7a3d2c', ladrillo2:'#6a3325', mortero:'#3a2219',
+  madera:'#6b4a34', madera2:'#5a3d2b', gris:'#3a3d42', gris2:'#55585e', humo:'#8c8a86', fuego1:'#f2c14e', fuego2:'#e07a2e', fuego3:'#b8382a' };
+const W = 180, H = 320, S = 6;               // lienzo pixel 180x320 escalado x6 = 1080x1920
+const cv = document.getElementById('c'), X = cv.getContext('2d');
+const lo = document.createElement('canvas'); lo.width = W; lo.height = H; let L = lo.getContext('2d');
+const logo = new Image(); logo.src = 'assets/logo.png';
+
+// ===================== Guion (tiempos se reemplazan con los de la voz) =====================
+let GUION = [
+  { id:'gancho',    t:'¿Crees que el café más oscuro es el más fuerte? Mito.', clave:['oscuro','Mito'] },
+  { id:'tostadora', t:'Mira esta tostadora de pueblo. El grano entra verde.', clave:['tostadora','verde'] },
+  { id:'canela',    t:'Con el calor se pone canela, luego marrón…', clave:['canela','marrón'] },
+  { id:'negro',     t:'y si te pasas, negro y brillante.', clave:['negro'] },
+  { id:'quemado',   t:'Eso no es fuerza. Es grano quemado.', clave:['quemado'] },
+  { id:'montana',   t:'Lo quemado amarga y tapa el sabor de la montaña.', clave:['amarga','montaña'] },
+  { id:'cafeina',   t:'Y ojo: no tiene más cafeína.', clave:['cafeína'] },
+  { id:'cuchara',   t:'La fuerza está en cuánto café usas, no en el color.', clave:['cuánto','color'] },
+  { id:'paciencia', t:'En Entremontañas lo tostamos con paciencia, para que lo sientas todo.', clave:['Entremontañas','paciencia'] },
+  { id:'origen',    t:'¿Quieres probarlo? Escribe ORIGEN.', clave:['ORIGEN'] }
+];
+const COLA = 1.4;
+function tiemposEstimados() {
+  let t = 0.2;
+  GUION.forEach(f => {
+    const pal = f.t.split(/\s+/);
+    const dur = pal.length / 2.8 + 0.3;
+    const tot = pal.reduce((a, p) => a + p.length + 2, 0);
+    let c = 0;
+    f.pal = pal.map(p => { const a = t + 0.1 + (dur - 0.3) * c / tot; c += p.length + 2; return { p, a }; });
+    f.a = t; f.b = t + dur; t += dur;
+  });
+  return t + COLA;
+}
+let DUR = tiemposEstimados();
+// Permite cargar tiempos reales: [{a,b,pal:[{p,a}]}...]
+window.setTiempos = (arr, total) => { arr.forEach((x, i) => Object.assign(GUION[i], x)); DUR = total; };
+
+// ===================== Utilidades =====================
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const ease = x => x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3);
+const back = x => { x = cl(x); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
+function r(x, y, w, h, c) { L.fillStyle = c; L.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+function caja(x, y, w, h, c, o = M.tinta) { r(x - 1, y - 1, w + 2, h + 2, o); r(x, y, w, h, c); }
+function elipse(cx, cy, rx, ry, c) { L.fillStyle = c; for (let y = -ry; y <= ry; y++) { const w = Math.round(rx * Math.sqrt(1 - (y * y) / (ry * ry))); L.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2, 1); } }
+function linea(x0, y0, x1, y1, c, g = 1) { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); for (let i = 0; i <= n; i++) r(x0 + (x1 - x0) * i / n - (g - 1) / 2, y0 + (y1 - y0) * i / n - (g - 1) / 2, g, g, c); }
+function mezcla(a, b, k) { const p = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16)); const A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); }
+function dither(x, y, w, h, c, dens) { L.fillStyle = c; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const b = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]][(y + j) & 3][(x + i) & 3] / 16; if (b < dens) L.fillRect(x + i, y + j, 1, 1); } }
+
+const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H; const T = tmp.getContext('2d');
+function grande(k, ax, ay, fn) { const L0 = L; T.clearRect(0, 0, W, H); L = T; fn(); L = L0; L.imageSmoothingEnabled = false; L.drawImage(tmp, ax - ax * k, ay - ay * k, W * k, H * k); }
+function caf(x, y, pose, t, dir, paso) { grande(2, x, y, () => caficultor(x, y, pose, t, dir, paso)); }
+// ===================== Personaje: el caficultor =====================
+// pose: quieto | senala | sorpresa | tos | celebra | brazos | llama ; dir 1 = mira a la derecha
+function caficultor(x, y, pose = 'quieto', t = 0, dir = 1, paso = -1) {
+  x = Math.round(x); y = Math.round(y);
+  const f = (dx) => x + dx * dir - (dir < 0 ? 1 : 0);
+  const resp = Math.round(Math.sin(t * 4) * 0.5 + 0.5) * (paso < 0 ? 1 : 0);
+  const pA = paso < 0 ? 0 : Math.round(Math.sin(paso * Math.PI * 2) * 2), pB = -pA;
+  // sombra
+  dither(x - 8, y, 16, 2, 'rgba(0,0,0,0.5)', 0.5);
+  // botas y piernas
+  caja(f(-4) - (dir < 0 ? 2 : 0), y - 2 + Math.min(0, pA), 3, 2, '#2a1d14');
+  caja(f(1) - (dir < 0 ? 2 : 0), y - 2 + Math.min(0, pB), 3, 2, '#2a1d14');
+  r(f(-4) - (dir < 0 ? 2 : 0), y - 11 + Math.min(0, pA), 3, 9, M.cafe);
+  r(f(1) - (dir < 0 ? 2 : 0), y - 11 + Math.min(0, pB), 3, 9, M.cafe);
+  const ty = y - 11 - resp;
+  // torso: camisa crema con contorno
+  caja(x - 5, ty - 10, 10, 10, M.crema);
+  r(x - 5, ty - 3, 10, 1, '#d9cdb3');
+  // correa y carriel
+  for (let i = 0; i < 9; i++) r(f(-4 + i), ty - 9 + i, 1, 1, M.cafe);
+  caja(f(3) - (dir < 0 ? 3 : 0), ty - 2, 4, 4, M.cafe);
+  r(f(4) - (dir < 0 ? 1 : 0), ty - 1, 1, 1, M.dorado);
+  // pañuelo rojo
+  r(x - 3, ty - 10, 6, 2, M.rojo);
+  // brazos
+  const hombroI = [x - 5, ty - 9], hombroD = [x + 4, ty - 9];
+  const manos = {
+    quieto:  [[-7, ty - 2], [6, ty - 2]],
+    senala:  [[-7, ty - 2], [12, ty - 8]],
+    sorpresa:[[-6, ty - 17], [5, ty - 17]],
+    tos:     [[-7, ty - 2], [2, ty - 12]],
+    celebra: [[-10, ty - 18], [9, ty - 18]],
+    brazos:  [[3, ty - 5], [-4, ty - 5]],
+    llama:   [[-7, ty - 2], [10, ty - 14 + Math.round(Math.sin(t * 10) * 2)]]
+  }[pose] || [[-7, ty - 2], [6, ty - 2]];
+  const bI = [f(manos[0][0]), manos[0][1]], bD = [f(manos[1][0]), manos[1][1]];
+  const hI = dir > 0 ? hombroI : [f(-5), ty - 9], hD = dir > 0 ? hombroD : [f(4), ty - 9];
+  linea(hI[0], hI[1], bI[0], bI[1], M.tinta, 3); linea(hD[0], hD[1], bD[0], bD[1], M.tinta, 3);
+  linea(hI[0], hI[1], bI[0], bI[1], M.crema, 2); linea(hD[0], hD[1], bD[0], bD[1], M.crema, 2);
+  caja(bI[0] - 1, bI[1] - 1, 2, 2, M.piel); caja(bD[0] - 1, bD[1] - 1, 2, 2, M.piel);
+  // cabeza
+  const hy = ty - 19;
+  caja(x - 4, hy, 8, 8, M.piel);
+  r(x - 4, hy + 6, 8, 2, M.pielS);
+  const ojo = pose === 'sorpresa' ? 2 : 1;
+  r(f(1), hy + 3, 1, ojo, M.tinta); r(f(-2), hy + 3, 1, ojo, M.tinta);
+  r(x - 2, hy + 5, 5, 1, '#3b2418');                // bigote
+  if (pose === 'sorpresa' || pose === 'tos') r(f(0), hy + 6, 2, 2, M.tinta);
+  if (pose === 'celebra' || pose === 'llama' || pose === 'senala') r(f(-1), hy + 6, 3, 1, '#7a3324');
+  // sombrero aguadeño
+  caja(x - 7, hy - 2, 14, 2, M.crema);
+  caja(x - 4, hy - 6, 8, 4, M.crema);
+  r(x - 4, hy - 3, 8, 1, M.tinta);
+  r(x - 3, hy - 6, 6, 1, '#fffaf0');
+}
+
+// ===================== Escenografía: tostadora de pueblo =====================
+function paredLadrillo(ox = 0, oy = 0) {
+  r(0, 0, W, H, M.mortero);
+  for (let y = -8; y < 230; y += 6) for (let x = -12; x < W + 12; x += 12) {
+    const off = ((Math.floor((y - oy) / 6)) & 1) * 6;
+    const xx = x + off - (ox % 12), yy = y - (oy % 6);
+    const c = hash(Math.floor((x + off) / 12) * 7 + Math.floor(y / 6) * 13) > 0.5 ? M.ladrillo : M.ladrillo2;
+    r(xx, yy, 11, 5, c); r(xx, yy, 11, 1, mezcla(c, '#ffffff', 0.12));
+  }
+}
+function ventana(x, y, w, h, t, humo = 0) {
+  caja(x, y, w, h, M.madera, M.tinta);
+  const ix = x + 3, iy = y + 3, iw = w - 6, ih = h - 6;
+  L.save(); L.beginPath(); L.rect(ix, iy, iw, ih); L.clip();
+  paisaje(ix, iy, iw, ih, t, humo);
+  L.restore();
+  r(x + w / 2 - 1, y, 2, h, M.madera); r(x, y + h / 2 - 1, w, 2, M.madera);
+  r(x - 2, y + h, w + 4, 3, M.madera2);
+}
+function paisaje(x, y, w, h, t, humo = 0) {
+  for (let j = 0; j < h; j++) r(x, y + j, w, 1, mezcla('#f3d9a4', '#e9b86a', j / h));
+  elipse(x + w * 0.7, y + h * 0.32, 6, 6, '#fbe7b0');
+  const capa = (base, amp, fr, c, ph) => { for (let i = 0; i < w; i++) { const hh = base + Math.sin((i + ph) * fr) * amp + Math.sin((i + ph) * fr * 2.3) * amp * 0.4; r(x + i, y + hh, 1, h - hh, c); } };
+  capa(h * 0.42, h * 0.12, 0.09, '#6f7f5a', 3);
+  capa(h * 0.55, h * 0.1, 0.13, M.verde, 11);
+  capa(h * 0.72, h * 0.06, 0.2, M.profundo, 5);
+  for (let i = 0; i < w; i += 4) for (let j = Math.round(h * 0.8); j < h; j += 3) r(x + i + ((j / 3) & 1) * 2, y + j, 2, 1, '#4c6b34');
+  // nubes de humo (escena montaña)
+  if (humo > 0) for (let k = 0; k < 14; k++) {
+    const ph = k * 1.7;
+    const cx = x + (hash(k) * w * 1.2) - w * 0.1 + Math.sin(t * 0.8 + ph) * 3;
+    const cy = y + h * (0.9 - humo * (0.4 + hash(k + 9) * 0.8)) + Math.sin(t + ph) * 2;
+    const rr = (5 + hash(k + 3) * 8) * (0.5 + humo);
+    elipse(cx, cy, rr, rr * 0.7, k % 3 ? '#5c5955' : '#76726c');
+  }
+}
+function lampara(x, y, t) {
+  r(x, 0, 1, y, M.tinta); caja(x - 4, y, 9, 3, M.verde);
+  const a = 0.13 + Math.sin(t * 3) * 0.02;
+  L.fillStyle = `rgba(242,193,78,${a})`; L.beginPath(); L.moveTo(x - 3, y + 3); L.lineTo(x + 4, y + 3); L.lineTo(x + 34, y + 120); L.lineTo(x - 33, y + 120); L.fill();
+  r(x - 1, y + 3, 3, 1, '#fff3c4');
+}
+function piso(y0) {
+  r(0, y0, W, H - y0, M.madera2);
+  for (let y = y0; y < H; y += 5) { r(0, y, W, 1, M.tinta); for (let x = ((y / 5) & 1) * 15; x < W; x += 30) r(x, y, 1, 5, M.tinta); r(0, y + 1, W, 1, M.madera); }
+}
+function fuego(x, y, t, k = 1) {
+  for (let i = 0; i < 14 * k; i++) {
+    const s = hash(i + Math.floor(t * 12) * 31);
+    const hh = 2 + s * 7 * k, xx = x + (hash(i * 3.1) - 0.5) * 14;
+    r(xx, y - hh, 2, hh, i % 3 === 0 ? M.fuego3 : i % 3 === 1 ? M.fuego2 : M.fuego1);
+  }
+}
+function humo(x, y, t, n = 8, alto = 40, c = M.humo, esc = 1) {
+  for (let i = 0; i < n; i++) {
+    const f = ((t * 0.6 + i / n) % 1);
+    const cx = x + Math.sin(f * 6 + i) * 4 * esc + f * 6 * esc, cy = y - f * alto;
+    const rr = (2 + f * 7) * esc;
+    L.globalAlpha = 0.85 * (1 - f);
+    elipse(cx, cy, rr, rr * 0.8, c);
+    L.globalAlpha = 1;
+  }
+}
+// tostadora: x centro del tambor, y piso
+function tostadora(x, y, t, fuegoK = 1, granoCol = null) {
+  // chimenea
+  caja(x - 22, 0, 5, y - 44, M.gris);
+  r(x - 21, 0, 1, y - 44, M.gris2);
+  // fogón de ladrillo
+  caja(x - 26, y - 22, 52, 22, M.ladrillo);
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) r(x - 26 + i * 11 + (j & 1) * 5, y - 22 + j * 5 + 4, 10, 1, M.mortero);
+  caja(x - 9, y - 14, 18, 10, '#1d120c');
+  fuego(x, y - 4, t, fuegoK);
+  // tambor
+  caja(x - 24, y - 42, 48, 18, M.gris);
+  r(x - 24, y - 41, 48, 3, M.gris2);
+  r(x - 24, y - 28, 48, 2, '#2a2c30');
+  [-14, 0, 14].forEach(dx => r(x + dx, y - 42, 2, 18, M.dorado));
+  // ventanilla con el grano dentro
+  caja(x - 6, y - 38, 10, 8, '#111');
+  if (granoCol) for (let i = 0; i < 6; i++) { const a = t * 4 + i; r(x - 5 + ((i * 3 + Math.floor(a)) % 8), y - 36 + (i % 3) * 2, 2, 2, granoCol); }
+  // tolva
+  L.fillStyle = M.tinta; L.beginPath(); L.moveTo(x + 6, y - 58); L.lineTo(x + 22, y - 58); L.lineTo(x + 16, y - 43); L.lineTo(x + 12, y - 43); L.fill();
+  L.fillStyle = M.gris2; L.beginPath(); L.moveTo(x + 7, y - 57); L.lineTo(x + 21, y - 57); L.lineTo(x + 15, y - 44); L.lineTo(x + 13, y - 44); L.fill();
+  // manivela que gira
+  const a = t * 5; const mx = x + 27, my = y - 33;
+  caja(mx - 1, my - 1, 3, 3, M.dorado);
+  linea(mx, my, mx + Math.cos(a) * 6, my + Math.sin(a) * 6, M.tinta, 2);
+  r(mx + Math.cos(a) * 6 - 1, my + Math.sin(a) * 6 - 1, 3, 3, M.madera);
+  // bandeja de enfriado
+  caja(x - 34, y - 8, 14, 3, M.madera);
+}
+function costal(x, y, c, et = '') {
+  L.fillStyle = M.tinta; L.beginPath(); L.moveTo(x - 9, y); L.lineTo(x - 8, y - 24); L.lineTo(x + 8, y - 24); L.lineTo(x + 9, y); L.fill();
+  L.fillStyle = c; L.beginPath(); L.moveTo(x - 8, y - 1); L.lineTo(x - 7, y - 23); L.lineTo(x + 7, y - 23); L.lineTo(x + 8, y - 1); L.fill();
+  r(x - 7, y - 25, 14, 3, c); r(x - 6, y - 27, 12, 2, mezcla(c, '#000000', 0.25));
+  caja(x - 5, y - 17, 10, 9, M.crema);
+  r(x - 3, y - 15, 6, 1, M.verde); r(x - 4, y - 12, 8, 1, c); r(x - 2, y - 10, 4, 1, M.cafe);
+}
+const BOLSAS = [['#2b3a5c', 'Blend'], ['#d68fa0', 'Bourbon'], ['#d7b24a', 'Castillo'], ['#9e3632', 'Natural']];
+
+// ===================== Grano grande =====================
+const TONOS = ['#8fa86a', '#c58a4a', '#7a4a2a', '#1f1612'];
+function tonoGrano(k) { k = cl(k, 0, 3); const i = Math.min(2, Math.floor(k)); return mezcla(TONOS[i], TONOS[i + 1], k - i); }
+function granoGrande(cx, cy, k, t, brillo = 0, grieta = 0, esc = 1) {
+  const c = tonoGrano(k), rx = Math.round(22 * esc), ry = Math.round(30 * esc);
+  elipse(cx + 2, cy + 3, rx + 1, ry + 1, 'rgba(0,0,0,0.35)');
+  elipse(cx, cy, rx + 2, ry + 2, k > 2.4 ? M.crema : M.tinta); elipse(cx, cy, rx + 1, ry + 1, M.tinta);
+  elipse(cx, cy, rx, ry, c);
+  elipse(cx - rx * 0.35, cy - ry * 0.3, rx * 0.35, ry * 0.4, mezcla(c, '#ffffff', 0.18));
+  // surco central en S
+  for (let j = -ry + 4; j < ry - 4; j++) r(cx + Math.round(Math.sin(j / ry * 3) * 3 * esc), cy + j, 2, 1, mezcla(c, '#000000', 0.55));
+  if (brillo > 0) { L.globalAlpha = brillo; r(cx - rx * 0.5, cy - ry * 0.55, 3, 8, '#ffffff'); r(cx - rx * 0.5 - 2, cy - ry * 0.55 + 3, 7, 2, '#ffffff'); r(cx + rx * 0.4, cy + ry * 0.2, 2, 2, '#ffffff'); L.globalAlpha = 1; }
+  if (grieta > 0) { const n = Math.round(6 * grieta); for (let i = 0; i < n; i++) linea(cx + (i - 3) * 4, cy - 10 + (i % 2) * 18, cx + (i - 3) * 5 + 4, cy - 4 + (i % 2) * 18, '#d4502f', 1); }
+}
+
+// ===================== Taza, balanza, V60 =====================
+function taza(cx, cy, esc, cafe = M.tinta, vapor = 0, t = 0) {
+  const w = 26 * esc, h = 20 * esc;
+  caja(cx - w * 0.8, cy + h, w * 1.6, 3 * esc, '#e9e0d2');
+  caja(cx - w / 2, cy, w, h, M.crema);
+  r(cx - w / 2, cy, w, 2 * esc, '#fffaf0');
+  r(cx - w / 2 + 2, cy + 1, w - 4, 2 * esc, cafe);
+  r(cx - w / 2 + 2, cy + h - 3 * esc, w - 4, 1, M.dorado);
+  L.strokeStyle = M.tinta; L.lineWidth = 2 * esc; L.strokeRect(cx + w / 2, cy + h * 0.25, 5 * esc, h * 0.4);
+  L.strokeStyle = M.crema; L.lineWidth = 1 * esc; L.strokeRect(cx + w / 2, cy + h * 0.25, 5 * esc, h * 0.4);
+  if (vapor) for (let k = 0; k < 3; k++) for (let j = 0; j < 14 * esc; j++) {
+    const yy = cy - 3 - j * 1.4, xx = cx - 6 * esc + k * 6 * esc + Math.sin(j * 0.5 - t * 5 + k) * 2;
+    L.globalAlpha = vapor * (1 - j / (14 * esc)); r(xx, yy, 1.5, 1.5, '#ffffff'); L.globalAlpha = 1;
+  }
+}
+function balanza(cx, cy, ang, t) {
+  caja(cx - 18, cy + 40, 36, 4, M.madera);
+  caja(cx - 2, cy, 4, 40, M.dorado);
+  const dx = Math.cos(ang) * 32, dy = Math.sin(ang) * 32;
+  linea(cx - dx, cy - dy, cx + dx, cy + dy, M.tinta, 3); linea(cx - dx, cy - dy, cx + dx, cy + dy, M.dorado, 2);
+  caja(cx - 3, cy - 3, 6, 6, M.dorado);
+  [[-1, '#1f1612'], [1, '#7a4a2a']].forEach(([s, c]) => {
+    const px = cx + s * dx, py = cy + s * dy;
+    linea(px - 8, py + 12, px, py, M.tinta); linea(px + 8, py + 12, px, py, M.tinta);
+    caja(px - 11, py + 12, 22, 2, M.gris2);
+    taza(px, py + 1, 0.42, c);
+  });
+}
+function v60(cx, cy, molido) {
+  taza(cx, cy + 14, 0.9, '#3a2418');
+  L.fillStyle = M.tinta; L.beginPath(); L.moveTo(cx - 17, cy - 13); L.lineTo(cx + 17, cy - 13); L.lineTo(cx + 5, cy + 13); L.lineTo(cx - 5, cy + 13); L.fill();
+  L.fillStyle = M.rojo; L.beginPath(); L.moveTo(cx - 15, cy - 12); L.lineTo(cx + 15, cy - 12); L.lineTo(cx + 4, cy + 12); L.lineTo(cx - 4, cy + 12); L.fill();
+  for (let i = 0; i < 4; i++) linea(cx - 9 + i * 6, cy - 10, cx - 3 + i * 2, cy + 9, mezcla(M.rojo, '#000', 0.3));
+  const h = Math.round(molido * 7);
+  if (h > 0) { L.fillStyle = '#4a2c18'; L.beginPath(); L.moveTo(cx - 4 - h * 1.3, cy + 10 - h * 1.5); L.lineTo(cx + 4 + h * 1.3, cy + 10 - h * 1.5); L.lineTo(cx + 4, cy + 11); L.lineTo(cx - 4, cy + 11); L.fill(); }
+  caja(cx - 18, cy - 15, 36, 3, M.rojo);
+}
+function cuchara(x, y, carga) {
+  linea(x, y, x + 22, y - 10, M.tinta, 3); linea(x, y, x + 22, y - 10, '#c9ccd2', 2);
+  elipse(x, y, 5, 3, M.tinta); elipse(x, y, 4, 2, '#c9ccd2');
+  if (carga) elipse(x, y - 2, 4, 2, '#4a2c18');
+}
+
+// ===================== Texto en alta resolución =====================
+function txt(s, x, y, tam, col, al = 'center', fam = 'Pix', peso = 700, borde = M.tinta, bw = 0) {
+  X.font = `${peso} ${tam}px ${fam}`; X.textAlign = al; X.textBaseline = 'middle';
+  if (bw) { X.lineJoin = 'miter'; X.strokeStyle = borde; X.lineWidth = bw; X.strokeText(s, x, y); }
+  X.fillStyle = col; X.fillText(s, x, y);
+}
+function pildora(s, x, y, col, tam = 46, apar = 1) {
+  if (apar <= 0) return;
+  const k = back(apar);
+  X.save(); X.translate(x, y); X.scale(k, k);
+  X.font = `700 ${tam}px Pix`; const w = X.measureText(s).width + 60, h = tam + 34;
+  X.fillStyle = M.tinta; X.fillRect(-w / 2 - 6, -h / 2 + 6, w, h);
+  X.fillStyle = M.crema; X.fillRect(-w / 2, -h / 2, w, h);
+  X.fillStyle = col; X.fillRect(-w / 2, -h / 2, 18, h);
+  X.fillStyle = M.tinta; X.fillRect(-w / 2, -h / 2, w, 6); X.fillRect(-w / 2, h / 2 - 6, w, 6); X.fillRect(-w / 2, -h / 2, 6, h); X.fillRect(w / 2 - 6, -h / 2, 6, h);
+  txt(s, 9, 2, tam, M.tinta); X.restore();
+}
+function sello(s, x, y, apar, rot = -0.14, col = M.rojo, tam = 150) {
+  if (apar <= 0) return;
+  const k = 1 + (1 - ease(apar * 2.2)) * 1.4;
+  X.save(); X.translate(x, y); X.rotate(rot); X.scale(k, k); X.globalAlpha = cl(apar * 4);
+  X.font = `400 ${tam}px P2`; const w = X.measureText(s).width + 70, h = tam + 70;
+  X.lineWidth = 18; X.strokeStyle = col; X.strokeRect(-w / 2, -h / 2, w, h);
+  txt(s, 0, 8, tam, col, 'center', 'P2', 400);
+  X.restore(); X.globalAlpha = 1;
+}
+function barraTueste(k, x, y, apar = 1) {
+  if (apar <= 0) return;
+  X.save(); X.globalAlpha = cl(apar * 3);
+  const w = 900, h = 64, x0 = x - w / 2;
+  X.fillStyle = M.tinta; X.fillRect(x0 - 10, y - 70, w + 20, h + 100);
+  X.fillStyle = M.profundo; X.fillRect(x0 - 4, y - 64, w + 8, h + 88);
+  txt('NIVEL DE TUESTE', x0 + 6, y - 38, 30, M.dorado, 'left', 'P2', 400);
+  const seg = w / 4; const nom = ['VERDE', 'CANELA', 'MARRÓN', 'NEGRO'];
+  for (let i = 0; i < 4; i++) {
+    X.fillStyle = TONOS[i]; X.globalAlpha = cl(apar * 3) * (k >= i ? 1 : 0.25);
+    X.fillRect(x0 + i * seg + 4, y, seg - 8, h);
+    X.globalAlpha = cl(apar * 3);
+    txt(nom[i], x0 + i * seg + seg / 2, y + h / 2 + 2, 30, i === 3 ? M.crema : M.tinta, 'center', 'Pix', 700);
+  }
+  const px = x0 + cl(k / 3) * (w - 30) + 15;
+  X.fillStyle = M.crema; X.beginPath(); X.moveTo(px - 18, y - 14); X.lineTo(px + 18, y - 14); X.lineTo(px, y + 6); X.fill();
+  X.restore(); X.globalAlpha = 1;
+}
+
+// ===================== Subtítulos palabra por palabra =====================
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zñ0-9]/g, '');
+function subtitulos(f, t) {
+  if (!f) return;
+  const pal = f.pal; let i = pal.findIndex((p, j) => t >= p.a && (j === pal.length - 1 || t < pal[j + 1].a));
+  if (t < pal[0].a) return; if (i < 0) i = pal.length - 1;
+  // bloques de hasta 4 palabras
+  const ini = Math.floor(i / 4) * 4, bloque = pal.slice(ini, ini + 4);
+  const claves = f.clave.map(norm);
+  const lineas = bloque.length > 2 ? [bloque.slice(0, Math.ceil(bloque.length / 2)), bloque.slice(Math.ceil(bloque.length / 2))] : [bloque];
+  lineas.forEach((ln, li) => {
+    X.font = '700 84px Pix';
+    const sp = 22, ws = ln.map(p => X.measureText(p.p.toUpperCase()).width), tot = ws.reduce((a, b) => a + b, 0) + sp * (ln.length - 1);
+    let xx = 540 - tot / 2; const yy = 300 + li * 100;
+    ln.forEach((p, k) => {
+      const idx = ini + (li ? lineas[0].length : 0) + k;
+      if (idx <= i) {
+        const nuevo = cl((t - p.a) / 0.12), es = claves.includes(norm(p.p));
+        X.save(); X.translate(xx + ws[k] / 2, yy); const sc = 0.7 + 0.3 * back(nuevo); X.scale(sc, sc);
+        txt(p.p.toUpperCase(), 6, 6, 84, M.tinta);
+        txt(p.p.toUpperCase(), 0, 0, 84, es ? M.dorado : M.crema, 'center', 'Pix', 700);
+        X.restore();
+      }
+      xx += ws[k] + sp;
+    });
+  });
+}
+function cuando(f, palabra, frac = 0.5) { const p = f.pal.find(p => norm(p.p).startsWith(norm(palabra))); return p ? p.a : f.a + frac * (f.b - f.a); }
+
+// ===================== Escenas =====================
+let sacudir = 0;
+const ESC = {
+  gancho(f, t, p) {
+    // Primer plano: la taza negra humeando sobre la mesa; detrás, la tostadora desenfocada. Sello MITO
+    paredLadrillo(0, 0); lampara(120, 40, t);
+    tostadora(130, 230, t, 1);
+    dither(0, 0, W, H, 'rgba(26,19,14,0.55)', 0.5);
+    r(0, 210, W, 110, M.madera); r(0, 210, W, 3, '#8a6446'); for (let y = 216; y < H; y += 9) r(0, y, W, 1, M.madera2);
+    const z = 1 + p * 0.08;
+    taza(70, 170 - p * 4, 1.5 * z, '#120a06', 1, t);
+    caf(150, 252, t < cuando(f, 'Mito') ? 'senala' : 'brazos', t, -1);
+  },
+  tostadora(f, t, p) {
+    paredLadrillo(); ventana(14, 70, 56, 52, t); lampara(118, 30, t);
+    // estante con costales al fondo
+    r(8, 150, 70, 3, M.madera); costal(24, 150, '#c9b48a'); costal(46, 150, '#bfa77c');
+    piso(232);
+    const tV = cuando(f, 'verde', 0.8);
+    tostadora(120, 232, t, 1, t > tV ? TONOS[0] : null);
+    // grano verde cayendo a la tolva
+    if (t > tV - 0.3) for (let i = 0; i < 10; i++) { const k = ((t - tV + 0.3) * 1.6 + i * 0.13) % 1; r(132 + Math.sin(i * 3) * 4, 140 + k * 38, 2, 3, TONOS[0]); }
+    const x = 20 + ease(cl(p / 0.45)) * 30;
+    caf(x, 262, p < 0.45 ? 'quieto' : 'senala', t, 1, p < 0.45 ? t * 1.4 : -1);
+  },
+  canela(f, t, p) {
+    r(0, 0, W, H, M.profundo); dither(0, 0, W, H, M.verde, 0.25);
+    for (let i = 0; i < 18; i++) { const a = hash(i) * 6.28 + t * 0.3; r(90 + Math.cos(a) * (60 + hash(i + 2) * 30), 170 + Math.sin(a) * (80 + hash(i + 4) * 30), 2, 2, 'rgba(185,154,66,0.5)'); }
+    const tC = cuando(f, 'canela', 0.35), tM = cuando(f, 'marrón', 0.75);
+    const k = t < tC ? 0.2 : t < tM ? 0.2 + 0.8 * ease((t - tC) / 0.5) : 1 + ease((t - tM) / 0.5);
+    granoGrande(90, 170, k, t, 0, 0, 1.6 + p * 0.1);
+    humo(90, 110, t, 6, 30, '#e8e2d6', 0.6);
+    this._k = k;
+  },
+  negro(f, t, p) {
+    for (let j = 0; j < H; j++) r(0, j, W, 1, mezcla('#3a2219', '#8a3a1e', j / H));
+    const tN = cuando(f, 'negro', 0.5), tB = cuando(f, 'brillante', 0.8);
+    const k = 2 + ease((t - tN + 0.15) / 0.4);
+    for (let i = 0; i < 26; i++) { const s = hash(i + Math.floor(t * 10)); r(90 + (hash(i) - 0.5) * 150, 260 - s * 60, 3, 3, s > 0.5 ? M.fuego2 : M.fuego3); }
+    granoGrande(90, 170, k, t, t > tB ? 0.9 : 0, 0, 1.75);
+    if (t > tN) humo(80, 120, t, 10, 60, M.humo, 1.3);
+    caf(150, 290, t > tN ? 'sorpresa' : 'quieto', t, -1);
+    this._k = k;
+  },
+  quemado(f, t, p) {
+    paredLadrillo(); piso(232); tostadora(120, 232, t, 1.4, TONOS[3]);
+    humo(98, 30, t, 14, 50, '#4a4642', 2.2);
+    humo(118, 180, t, 12, 70, '#5c5955', 1.8);
+    dither(0, 0, W, H, 'rgba(40,36,34,0.8)', 0.35 + p * 0.25);
+    caf(62, 262, 'tos', t, 1);
+    // tos: el personaje se sacude
+    if (t > cuando(f, 'quemado')) sacudir = 2;
+  },
+  montana(f, t, p) {
+    // Por la ventana: las montañas y el cafetal se cubren de humo gris
+    r(0, 0, W, H, M.mortero);
+    const tT = cuando(f, 'tapa', 0.5);
+    ventana(8, 40, 164, 210, t, ease((t - tT + 0.6) / 1.4) * 1.1);
+    r(0, 252, W, 68, M.madera); r(0, 252, W, 2, '#8a6446');
+    caf(140, 300, 'quieto', t, -1);
+  },
+  cafeina(f, t, p) {
+    r(0, 0, W, H, M.crema); dither(0, 0, W, H, '#e9dcc0', 0.5);
+    for (let x = 0; x < W; x += 15) r(x, 0, 1, H, 'rgba(53,74,39,0.12)'); for (let y = 0; y < H; y += 15) r(0, y, W, 1, 'rgba(53,74,39,0.12)');
+    const tC = cuando(f, 'cafeína', 0.7);
+    const ang = t < tC ? Math.sin((t - f.a) * 5) * 0.28 : 0.28 * Math.exp(-(t - tC) * 4) * Math.cos((t - tC) * 11);
+    grande(1.7, 80, 150, () => balanza(80, 150, ang, t));
+    caf(150, 258, t > tC ? 'senala' : 'brazos', t, -1);
+  },
+  cuchara(f, t, p) {
+    r(0, 0, W, H, M.verde); dither(0, 0, W, H, M.profundo, 0.5);
+    r(0, 232, W, 88, M.madera); r(0, 232, W, 3, '#8a6446');
+    // frasco de café molido
+    caja(18, 196, 30, 36, 'rgba(245,235,213,0.35)'); r(19, 206, 28, 25, '#4a2c18'); caja(16, 192, 34, 5, M.cafe);
+    const ciclo = 0.85, n = Math.floor((t - f.a) / ciclo), q = ((t - f.a) % ciclo) / ciclo;
+    const llenos = Math.min(3, n + (q > 0.6 ? 1 : 0));
+    v60(110, 190, llenos / 3);
+    const x = ease(q / 0.6);
+    if (n < 3) cuchara(33 + (106 - 33) * x, 196 - Math.sin(x * Math.PI) * 30 - x * 10, q < 0.62);
+    if (q > 0.6 && q < 0.8 && n < 3) for (let i = 0; i < 6; i++) r(104 + i * 2, 178 + (q - 0.6) * 60 + (i % 3) * 2, 1, 2, '#4a2c18');
+    caf(150, 300, llenos >= 3 ? 'senala' : 'brazos', t, -1);
+    this._n = llenos;
+  },
+  paciencia(f, t, p) {
+    // ⏪ rebobina los primeros 0,6 s; luego tostado medio y caen los costales de la marca
+    const reb = cl((t - f.a) / 0.6);
+    paredLadrillo(); ventana(14, 70, 56, 52, t); lampara(118, 30, t); piso(232);
+    tostadora(120, 232, t, 0.8, tonoGrano(reb < 1 ? 3 - 1.5 * reb : 1.5));
+    const tE = cuando(f, 'Entremontañas', 0.2);
+    BOLSAS.forEach(([c], i) => { const k = back((t - tE - i * 0.12) / 0.45); if (t > tE + i * 0.12) costal(24 + i * 20, 232 - (1 - k) * 160 + 0, c); });
+    caf(158, 262, t > cuando(f, 'todo', 0.85) ? 'celebra' : 'quieto', t, -1);
+    if (reb < 1) { for (let y = 0; y < H; y += 3) r(0, y, W, 1, 'rgba(0,0,0,0.35)'); dither(0, 0, W, H, 'rgba(120,140,255,0.25)', 0.4); }
+    this._reb = reb;
+  },
+  origen(f, t, p) {
+    r(0, 0, W, H, M.profundo);
+    for (let i = 0; i < 40; i++) r(hash(i) * W, hash(i + 50) * 150, 1, 1, 'rgba(245,235,213,' + (0.3 + 0.5 * Math.abs(Math.sin(t * 2 + i))) + ')');
+    const capa = (base, amp, fr, c, ph) => { for (let i = 0; i < W; i++) { const hh = base + Math.sin((i + ph) * fr) * amp + Math.sin((i + ph) * fr * 2.3) * amp * 0.4; r(i, hh, 1, H - hh, c); } };
+    capa(215, 14, 0.06, '#2f4422', 4); capa(240, 10, 0.1, M.verde, 9); capa(268, 6, 0.16, '#1d2818', 2);
+    for (let i = 0; i < W; i += 5) for (let j = 276; j < H; j += 4) r(i + ((j / 4) & 1) * 2, j, 2, 1, '#2f4422');
+    caf(132, 300, t > cuando(f, 'ORIGEN') ? 'senala' : 'llama', t, -1);
+  }
+};
+
+// ===================== Capa alta resolución por escena =====================
+const HUD = {
+  gancho(f, t) { sello('MITO', 540, 1100, (t - cuando(f, 'Mito')) / 0.5); },
+  tostadora(f, t) { pildora('Grano verde', 760, 820, TONOS[0], 44, (t - cuando(f, 'verde', 0.8)) / 0.35); },
+  canela(f, t) { barraTueste(ESC.canela._k || 0, 540, 1660, (t - f.a) / 0.3); },
+  negro(f, t) { barraTueste(ESC.negro._k || 2, 540, 1660, 1); pildora('¡Te pasaste!', 540, 1380, M.rojo, 48, (t - cuando(f, 'negro', 0.5)) / 0.35); },
+  quemado(f, t) { const tQ = cuando(f, 'quemado', 0.7); pildora('Grano quemado', 540, 760, M.rojo, 50, (t - tQ) / 0.35); sello('✗', 540, 1150, (t - tQ - 0.1) / 0.5, 0.1, M.rojo, 200); },
+  montana(f, t) { pildora('Sabor amargo', 540, 1500, M.rojo, 50, (t - cuando(f, 'amarga', 0.4)) / 0.35); },
+  cafeina(f, t) {
+    const a = (t - f.a) / 0.4; pildora('Oscuro', 300, 1240, TONOS[3], 40, a); pildora('Medio', 780, 1240, TONOS[2], 40, a - 0.3);
+    const tC = cuando(f, 'cafeína', 0.7); pildora('Misma cafeína', 540, 1450, M.verde, 50, (t - tC) / 0.35);
+  },
+  cuchara(f, t) {
+    const n = ESC.cuchara._n || 0; if (n > 0) txt('x' + n, 880, 1000, 120, M.dorado, 'center', 'P2', 400, M.tinta, 16);
+    pildora('+ café = + fuerte', 540, 1560, M.verde, 50, (t - cuando(f, 'color', 0.8)) / 0.35);
+  },
+  paciencia(f, t) {
+    if ((ESC.paciencia._reb || 1) < 1) txt('◀◀', 120, 560, 90, M.crema, 'center', 'P2', 400, M.tinta, 12);
+    pildora('Tostado con paciencia', 540, 760, M.verde, 46, (t - cuando(f, 'paciencia', 0.5)) / 0.35);
+  },
+  origen(f, t) {
+    if (logo.complete && logo.naturalWidth) { const s = 330; X.save(); X.beginPath(); X.arc(540, 820, s / 2 + 12, 0, 7); X.fillStyle = M.crema; X.fill(); X.drawImage(logo, 540 - s / 2, 820 - s / 2, s, s); X.restore(); }
+    const tO = cuando(f, 'ORIGEN', 0.7);
+    pildora('Escribe la palabra', 540, 1090, M.dorado, 50, (t - f.a - 0.2) / 0.35);
+    const k = back((t - tO) / 0.4);
+    if (t > tO) { X.save(); X.translate(540, 1280); X.scale(k, k); txt('ORIGEN', 10, 12, 128, M.tinta, 'center', 'P2', 400); txt('ORIGEN', 0, 0, 128, M.dorado, 'center', 'P2', 400, M.tinta, 14); X.restore(); }
+  }
+};
+
+// ===================== Cuadro =====================
+function escenaEn(t) { for (let i = GUION.length - 1; i >= 0; i--) if (t >= GUION[i].a) return { f: GUION[i], i }; return { f: GUION[0], i: 0 }; }
+window.renderAt = function (t) {
+  sacudir = 0;
+  let { f, i } = escenaEn(t);
+  const cola = t >= GUION[GUION.length - 1].b;
+  const p = cl((t - f.a) / (f.b - f.a));
+  L.clearRect(0, 0, W, H);
+  ESC[f.id].call(ESC[f.id], f, t, p);
+  X.imageSmoothingEnabled = false;
+  X.fillStyle = '#000'; X.fillRect(0, 0, 1080, 1920);
+  const sx = sacudir ? Math.round((hash(t * 60) - 0.5) * sacudir * 2) * S : 0, sy = sacudir ? Math.round((hash(t * 60 + 3) - 0.5) * sacudir * 2) * S : 0;
+  X.drawImage(lo, sx, sy, 1080, 1920);
+  HUD[f.id](f, t);
+  // flash corto en cada corte
+  const dc = t - f.a; if (i > 0 && dc < 0.08) { X.globalAlpha = 0.6 * (1 - dc / 0.08); X.fillStyle = M.crema; X.fillRect(0, 0, 1080, 1920); X.globalAlpha = 1; }
+  if (!cola) subtitulos(f, t);
+  // viñeta
+  const g = X.createRadialGradient(540, 960, 600, 540, 960, 1150); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.45)'); X.fillStyle = g; X.fillRect(0, 0, 1080, 1920);
+};
+window.info = () => ({ DUR, escenas: GUION.map(f => ({ id: f.id, a: f.a, b: f.b })) });
+window.listo = () => Promise.all(['700 84px Pix', '400 40px Pix', '400 40px P2'].map(f => document.fonts.load(f, 'ÁÉÑ¿?abc'))).then(() => document.fonts.ready).then(() => new Promise(r => logo.complete ? r() : (logo.onload = r)));
+</script></body></html>
