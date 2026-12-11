@@ -11,6 +11,7 @@ import { db } from './db.js';
 import { registerAuth } from './auth.js';
 import { startReminderScheduler } from './reminders.js';
 import { startImapPoller } from './inbox.js';
+import { validMetaSignature, handleMetaWebhook } from './meta.js';
 import api from './routes/api.js';
 import publicRoutes from './routes/public.js';
 
@@ -48,6 +49,22 @@ export async function build() {
   registerAuth(app);
   await app.register(api);
   await app.register(publicRoutes);
+  // Meta webhooks need the raw body to verify the signature, so they live in their own scope.
+  await app.register(async (scope) => {
+    scope.addContentTypeParser('application/json', { parseAs: 'buffer', bodyLimit: 1024 * 1024 }, (req, body, done) => done(null, body));
+    scope.get('/api/webhooks/meta', async (req, reply) => {
+      const q = req.query || {};
+      if (q['hub.mode'] === 'subscribe' && config.meta.verifyToken && q['hub.verify_token'] === config.meta.verifyToken) return reply.type('text/plain').send(String(q['hub.challenge'] || ''));
+      return reply.code(403).send({ error: 'Token de verificación inválido' });
+    });
+    scope.post('/api/webhooks/meta', { config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }, async (req, reply) => {
+      const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.from('');
+      if (!validMetaSignature(raw, req.headers['x-hub-signature-256'])) return reply.code(403).send({ error: 'Firma inválida' });
+      let payload; try { payload = JSON.parse(raw.toString('utf8')); } catch { return reply.code(400).send({ error: 'JSON inválido' }); }
+      handleMetaWebhook(payload).catch((e) => req.log.error(e));
+      return reply.send('EVENT_RECEIVED');
+    });
+  });
   app.get('/api/health', async () => ({ ok: true, db: !!db.prepare('SELECT 1 x').get() }));
 
   app.setErrorHandler((err, req, reply) => {

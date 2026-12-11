@@ -10,7 +10,7 @@ import { Avatar, Button, Card, Empty, Input, Modal, useToast } from '../componen
 import { ConversationPanel, CH, type Channel } from '../components/Conversation';
 
 type Thread = { loan_id: number; unread: number; last_body: string; last_channel: Channel; last_direction: 'in' | 'out'; last_at: string; number: string; first_name: string; last_name: string; entity_name?: string; loan_status: string };
-type Unknown = { sender: string; channel: Channel; unread: number; total: number; last_body: string; last_at: string };
+type Unknown = { sender: string; channel: Channel; unread: number; total: number; last_body: string; last_at: string; display_name?: string };
 
 export default function Inbox() {
   const meta = useMeta();
@@ -34,7 +34,7 @@ export default function Inbox() {
       <div className={clsx('mb-4 flex items-center justify-between gap-3', open && 'hidden lg:flex')}>
         <div>
           <h1 className="font-display text-2xl font-extrabold text-ink-950">Conversaciones</h1>
-          <p className="text-sm text-stone-500">Portal, WhatsApp, SMS y email de cada cliente en un solo hilo.</p>
+          <p className="text-sm text-stone-500">Portal, WhatsApp, SMS, email, Messenger e Instagram de cada cliente en un solo hilo.</p>
         </div>
         <Button size="sm" icon={<HelpCircle className="size-4" />} onClick={() => setHelp(true)}>Cómo recibir respuestas</Button>
       </div>
@@ -60,7 +60,7 @@ export default function Inbox() {
                     <button key={u.sender} onClick={() => select({ sender: u.sender })} className={clsx('flex w-full gap-3 px-4 py-3 text-left hover:bg-amber-50', senderSel === u.sender && 'bg-amber-100/60')}>
                       <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700"><UserX className="size-4" /></span>
                       <div className="min-w-0 flex-1">
-                        <div className="flex justify-between gap-2"><span className="truncate text-sm font-semibold">{u.sender.includes('@') ? u.sender : formatPhone(u.sender)}</span><span className="shrink-0 text-[11px] text-stone-400">{relTime(u.last_at)}</span></div>
+                        <div className="flex justify-between gap-2"><span className="truncate text-sm font-semibold">{u.display_name || (u.sender.includes('@') ? u.sender : u.sender.includes(':') ? CH[u.channel]?.label : formatPhone(u.sender))}</span><span className="shrink-0 text-[11px] text-stone-400">{relTime(u.last_at)}</span></div>
                         <div className="flex items-center gap-1.5 text-xs text-stone-500"><C.icon className={clsx('size-3 shrink-0', C.cls)} /><span className="truncate">{u.last_body}</span>{u.unread > 0 && <span className="ml-auto rounded-full bg-gold-500 px-1.5 text-[10px] font-bold text-white">{u.unread}</span>}</div>
                       </div>
                     </button>
@@ -141,6 +141,7 @@ function UnknownPanel({ sender, onAssigned }: { sender: string; onAssigned: (loa
 
 function HelpModal({ open, onClose, webhook, twilio, imap }: { open: boolean; onClose: () => void; webhook?: string; twilio: boolean; imap: boolean }) {
   const { user } = useSession();
+  const social = useMeta()?.social;
   const ok = (b: boolean) => <span className={clsx('rounded-full px-2 py-0.5 text-[11px] font-semibold', b ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500')}>{b ? 'Activo' : 'Por configurar'}</span>;
   return (
     <Modal open={open} onClose={onClose} title="Cómo llegan las respuestas aquí" size="lg">
@@ -152,6 +153,8 @@ function HelpModal({ open, onClose, webhook, twilio, imap }: { open: boolean; on
           <p className="mt-1 text-xs text-stone-500">Usa tu dominio real (variable PUBLIC_URL). Verificamos la firma de Twilio en cada mensaje.</p></div>
         <div className="rounded-lg bg-stone-50 p-3"><div className="flex items-center justify-between font-semibold">3. Respuestas por email (IMAP) {ok(imap)}</div>
           <p className="mt-1 text-stone-600">En Easypanel → Entorno agrega <b>IMAP_HOST</b> (ej. imap.gmail.com o outlook.office365.com) y, si es otro buzón, <b>IMAP_USER</b> e <b>IMAP_PASS</b>. Cada 2 minutos leemos los correos nuevos y guardamos solo los de tus clientes.</p></div>
+        <div className="rounded-lg bg-stone-50 p-3"><div className="flex items-center justify-between font-semibold">4. Facebook Messenger, Instagram, WhatsApp Business y Lead Ads (Meta) {ok(!!social?.messenger || !!social?.whatsappCloud)}</div>
+          <p className="mt-1 text-stone-600">Se configura en Ajustes → Empresa → Redes sociales (Meta), donde verás la URL del webhook y los pasos.</p></div>
         {user?.role === 'admin' && <p className="text-xs text-stone-500">Recibirás un email cada vez que un cliente te escriba (Ajustes → Empresa → Recordatorios para el resto de avisos).</p>}
       </div>
     </Modal>

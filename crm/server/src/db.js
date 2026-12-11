@@ -134,6 +134,15 @@ const MIGRATIONS = [
   CREATE INDEX messages_unread ON messages(direction, read_at);
   CREATE UNIQUE INDEX messages_ext ON messages(ext_id) WHERE ext_id IS NOT NULL;
   `,
+  `
+  CREATE TABLE social_contacts (
+    id INTEGER PRIMARY KEY, platform TEXT NOT NULL, psid TEXT NOT NULL, name TEXT, username TEXT,
+    borrower_id INTEGER REFERENCES borrowers(id) ON DELETE SET NULL, loan_id INTEGER REFERENCES loans(id) ON DELETE SET NULL,
+    last_in_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (platform, psid)
+  );
+  CREATE INDEX social_loan ON social_contacts(loan_id);
+  `,
 ];
 
 function migrate() {
@@ -160,7 +169,7 @@ function migrate() {
     company_phone: '', company_email: '', company_nmls: '', company_website: '', company_address: '',
     disclaimer: 'Esto no es un compromiso de préstamo. Sujeto a aprobación de crédito, verificación y evaluación de la propiedad. Equal Housing Opportunity.',
     stale_days: '14', lock_warning_days: '7', goal_monthly_volume: '', goal_monthly_units: '',
-    reminders_enabled: '0', reminder_channels: 'email,sms', reminder_docs_days: '3', reminder_closing_days: '3', reminder_hour: '10', reminder_tz: 'America/New_York', inbox_notify_lo: '1',
+    reminders_enabled: '0', reminder_channels: 'email,sms', reminder_docs_days: '3', reminder_closing_days: '3', reminder_hour: '10', reminder_tz: 'America/New_York', inbox_notify_lo: '1', social_autolead: '1',
   };
   const ins = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(defaults)) ins.run(k, v);

@@ -52,5 +52,14 @@ export const config = {
     from: env.SMTP_FROM || env.SMTP_USER,
   } : null,
   twilio: env.TWILIO_SID ? { sid: env.TWILIO_SID, token: env.TWILIO_TOKEN, from: env.TWILIO_FROM, whatsappFrom: env.TWILIO_WHATSAPP_FROM || null } : null,
+  meta: {
+    appSecret: env.META_APP_SECRET || null,
+    verifyToken: env.META_VERIFY_TOKEN || null,
+    pageToken: env.META_PAGE_TOKEN || null,
+    pageId: env.META_PAGE_ID || null,
+    graph: env.META_GRAPH_BASE || `https://graph.facebook.com/${env.META_GRAPH_VERSION || 'v21.0'}`,
+    waToken: env.WHATSAPP_CLOUD_TOKEN || null,
+    waPhoneId: env.WHATSAPP_PHONE_ID || null,
+  },
   webDist: path.resolve(root, '..', 'web', 'dist'),
 };

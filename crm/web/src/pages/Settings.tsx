@@ -169,11 +169,12 @@ function Company() {
         </div>
       </Card>
       <Reminders f={f} setF={setF} />
+      <SocialMeta f={f} setF={setF} />
       <Card><CardHeader title="Canales de envío" subtitle="Se configuran en el servidor (archivo .env)" />
         <div className="flex flex-wrap gap-3 px-5 pb-5 text-sm">
           <Badge tone={meta.channels.email ? 'green' : 'gray'}>Email (SMTP): {meta.channels.email ? 'configurado' : 'no configurado'}</Badge>
           <Badge tone={meta.channels.sms ? 'green' : 'gray'}>SMS (Twilio): {meta.channels.sms ? 'configurado' : 'no configurado'}</Badge>
-          <Badge tone={meta.channels.whatsapp ? 'green' : 'gray'}>WhatsApp automático (Twilio): {meta.channels.whatsapp ? 'configurado' : 'no configurado'}</Badge>
+          <Badge tone={meta.channels.whatsapp ? 'green' : 'gray'}>WhatsApp automático: {meta.channels.whatsapp ? 'configurado' : 'no configurado'}</Badge>
           <Badge tone="green">WhatsApp manual: click-to-chat</Badge>
         </div>
       </Card>
@@ -230,6 +231,55 @@ function Reminders({ f, setF }: { f: Record<string, string>; setF: (v: Record<st
           <ul className="max-h-60 divide-y divide-stone-100 overflow-auto rounded-lg ring-1 ring-stone-200 text-sm">
             {plan.map((p: any, i: number) => <li key={i} className="flex justify-between gap-3 px-3 py-2"><span><b>{p.name}</b> · {p.kind === 'closing' ? 'Cierre próximo' : 'Documentos pendientes'}</span><span className="text-stone-500">{(p.channels || []).join(', ')}</span></li>)}
           </ul>) : <p className="text-sm text-stone-500">No hay recordatorios para enviar hoy.</p>)}
+      </div>
+    </Card>
+  );
+}
+
+function SocialMeta({ f, setF }: { f: Record<string, string>; setF: (v: Record<string, string>) => void }) {
+  const meta = useMeta()!;
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<Record<string, string> | null>(null);
+  const so = meta.social;
+  const on = f.social_autolead !== '0';
+  const row = (label: string, ok?: boolean, hint?: string) => (
+    <div className="flex items-center justify-between gap-3 py-2 text-sm"><span>{label}{hint && <span className="block text-xs text-stone-500">{hint}</span>}</span>
+      <Badge tone={ok ? 'green' : 'gray'}>{ok ? 'Conectado' : 'Por configurar'}</Badge></div>
+  );
+  async function test() {
+    setBusy(true);
+    try { setRes(await api.post('/api/meta/test', {})); } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
+  }
+  return (
+    <Card><CardHeader title="Redes sociales (Meta)" subtitle="Messenger, Instagram, WhatsApp Business y Lead Ads llegan a Conversaciones y al Pipeline" />
+      <div className="space-y-4 px-5 pb-5">
+        <div className="divide-y divide-stone-100 rounded-lg px-3 ring-1 ring-stone-200">
+          {row('Facebook Messenger', so?.messenger)}
+          {row('Instagram (mensajes directos)', so?.instagram)}
+          {row('WhatsApp Business (Cloud API de Meta)', so?.whatsappCloud, 'Alternativa a Twilio. Si están los dos, se usa Meta.')}
+          {row('Facebook / Instagram Lead Ads', so?.leadAds, 'Cada formulario de anuncio crea un lead en el Pipeline')}
+        </div>
+        <label className="flex items-center gap-2.5 text-sm"><input type="checkbox" className="size-4 accent-gold-600" checked={on} onChange={() => setF({ ...f, social_autolead: on ? '0' : '1' })} />Crear un lead automáticamente cuando alguien nuevo escribe por redes o WhatsApp</label>
+        <div>
+          <div className="mb-1 text-xs font-semibold tracking-wide text-stone-400 uppercase">URL del webhook (Callback URL en Meta)</div>
+          <div className="flex gap-2"><code className="flex-1 rounded-lg bg-stone-50 px-3 py-2 text-xs break-all ring-1 ring-stone-200">{so?.webhook}</code><Button size="sm" icon={<Copy className="size-4" />} onClick={() => copyText(so?.webhook || '', toast)}>Copiar</Button></div>
+        </div>
+        <details className="rounded-lg bg-stone-50 p-3 text-sm">
+          <summary className="cursor-pointer font-semibold">Pasos para conectar (una sola vez)</summary>
+          <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-stone-600">
+            <li>Conecta tu Instagram profesional a tu página de Facebook y verifica tu negocio en Meta Business.</li>
+            <li>En developers.facebook.com crea una app tipo <b>Business</b> y agrega los productos <b>Messenger</b>, <b>Instagram</b>, <b>WhatsApp</b> y <b>Webhooks</b>.</li>
+            <li>En Webhooks pega la URL de arriba y un <b>Verify Token</b> que tú inventes. Suscribe: Page → <i>messages</i> y <i>leadgen</i>; Instagram → <i>messages</i>; WhatsApp → <i>messages</i>.</li>
+            <li>En Easypanel → Entorno agrega: <code>META_APP_SECRET</code>, <code>META_VERIFY_TOKEN</code>, <code>META_PAGE_TOKEN</code>, <code>META_PAGE_ID</code> y, para WhatsApp, <code>WHATSAPP_CLOUD_TOKEN</code> y <code>WHATSAPP_PHONE_ID</code>. Pulsa Implementar.</li>
+            <li>Pide en App Review los permisos <i>pages_messaging</i>, <i>instagram_manage_messages</i>, <i>leads_retrieval</i> y <i>whatsapp_business_messaging</i> (y <i>Human Agent</i> para responder hasta 7 días).</li>
+          </ol>
+          <p className="mt-2 text-xs text-stone-500">Los tokens van solo en Entorno, nunca en el chat ni en un documento.</p>
+        </details>
+        <div className="flex items-center gap-3">
+          <Button size="sm" loading={busy} onClick={test} disabled={!so?.messenger && !so?.whatsappCloud}>Probar conexión</Button>
+          {res && <span className="text-sm">{[res.page && `✅ Página: ${res.page}`, res.pageError && `❌ ${res.pageError}`, res.whatsapp && `✅ WhatsApp: ${res.whatsapp}`, res.whatsappError && `❌ ${res.whatsappError}`].filter(Boolean).join(' · ') || 'Sin datos'}</span>}
+        </div>
       </div>
     </Card>
   );

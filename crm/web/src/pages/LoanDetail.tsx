@@ -4,12 +4,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import {
   ArrowLeft, Phone, Mail, MessageCircle, Link2, Copy, MoreHorizontal, Upload, Download, Trash2, Plus, Eye, EyeOff, ShieldCheck, Send,
-  Check, FileText, StickyNote, PhoneCall, Users, ExternalLink, PauseCircle, XCircle, PlayCircle, Sparkles, RefreshCw, Lock, Paperclip,
-} from 'lucide-react';
+  Check, FileText, StickyNote, PhoneCall, Users, ExternalLink, PauseCircle, XCircle, PlayCircle, Sparkles, RefreshCw, Lock, Paperclip, BookOpen } from 'lucide-react';
 import { api } from '../lib/api';
 import { useMeta, programName, stageName, useSession } from '../lib/session';
 import { money, pct, fdate, fdatetime, relTime, daysUntil, fullName, fileSize, waLink, formatPhone, todayStr } from '../lib/format';
-import { ConversationPanel } from '../components/Conversation';
+import { ConversationPanel, DocRequest } from '../components/Conversation';
 import { Button, Card, CardHeader, Field, Input, MoneyInput, Modal, PageLoader, Select, Tabs, Textarea, Badge, Avatar, Empty, Progress, useToast, useConfirm, copyText } from '../components/ui';
 import { StageBadge, LockBadge, KV } from '../components/bits';
 import type { Loan, Item, FileRec, Task, Activity, Partner, Template, Borrower } from '../lib/types';
@@ -406,6 +405,7 @@ function Docs({ data, refresh, goMsg }: { data: Detail; refresh: () => void; goM
   const toast = useToast();
   const confirm = useConfirm();
   const [add, setAdd] = useState<{ kind: 'doc' | 'condition'; name: string } | null>(null);
+  const [lib, setLib] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [target, setTarget] = useState<number | null>(null);
   const [uploading, setUploading] = useState<number | 'general' | null>(null);
@@ -429,8 +429,10 @@ function Docs({ data, refresh, goMsg }: { data: Detail; refresh: () => void; goM
 
   return (
     <div className="space-y-6">
+      <DocRequest open={lib} onClose={() => setLib(false)} loanId={data.loan.id} items={data.items} english={data.borrower.language === 'en'} addOnly onAdded={refresh} />
       <input ref={fileRef} type="file" multiple hidden onChange={(e) => { upload(e.target.files, target); e.target.value = ''; }} />
       <div className="flex flex-wrap gap-2">
+        <Button variant="gold" icon={<BookOpen className="size-4" />} onClick={() => setLib(true)}>Biblioteca de documentos</Button>
         <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setAdd({ kind: 'doc', name: '' })}>Documento</Button>
         <Button icon={<Plus className="size-4" />} onClick={() => setAdd({ kind: 'condition', name: '' })}>Condición</Button>
         <Button icon={<Upload className="size-4" />} loading={uploading === 'general'} onClick={() => { setTarget(null); fileRef.current?.click(); }}>Subir archivo suelto</Button>

@@ -189,6 +189,16 @@ La bandeja **Conversaciones** junta portal, WhatsApp, SMS y email en un hilo por
 - **SMS y WhatsApp (Twilio):** en la consola de Twilio, en tu número y en tu remitente de WhatsApp, pon en *A message comes in* (método POST): `https://TU-DOMINIO/api/webhooks/twilio`. `PUBLIC_URL` debe ser exactamente ese dominio, porque se verifica la firma de Twilio.
 - **Email:** agrega `IMAP_HOST` (y `IMAP_USER` / `IMAP_PASS` si es un buzón distinto al de SMTP). Se leen los correos nuevos cada 2 minutos y solo se guardan los de clientes registrados.
 
+## Redes sociales: Messenger, Instagram, WhatsApp Business y Lead Ads (opcional)
+
+1. Conecta tu Instagram profesional a tu página de Facebook y verifica el negocio en Meta Business.
+2. En developers.facebook.com crea una app tipo Business con Messenger, Instagram, WhatsApp y Webhooks.
+3. Webhook: `https://TU-DOMINIO/api/webhooks/meta` y un Verify Token que tú inventes. Suscribe Page (`messages`, `leadgen`), Instagram (`messages`) y WhatsApp (`messages`).
+4. En el entorno agrega `META_APP_SECRET`, `META_VERIFY_TOKEN`, `META_PAGE_TOKEN`, `META_PAGE_ID` y, para WhatsApp, `WHATSAPP_CLOUD_TOKEN` y `WHATSAPP_PHONE_ID`.
+5. Pide en App Review `pages_messaging`, `instagram_manage_messages`, `leads_retrieval`, `whatsapp_business_messaging` y Human Agent.
+
+Reglas de Meta: respuestas libres solo 24 h después del último mensaje del cliente (7 días con Human Agent en Messenger/Instagram). Cada webhook se verifica con la firma `X-Hub-Signature-256`.
+
 ## Seguridad y cumplimiento (FTC Safeguards Rule / GLBA)
 
 El sistema ya incluye:

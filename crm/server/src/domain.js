@@ -26,27 +26,29 @@ export const MILESTONES = [
   { es: '¡Cerrado!', en: 'Closed!' },
 ];
 
-const ID = 'ID vigente (licencia o pasaporte)';
-const CREDIT = 'Autorización para revisar crédito';
-const LLC = ['Articles of Organization (LLC)', 'EIN de la LLC', 'Operating Agreement', 'Certificate of Good Standing'];
+import { checklistKeys, docText } from './doclib.js';
 
+// Each program's checklist comes from the document library (src/doclib.js).
+const P = (name, group) => ({ name, group });
 export const PROGRAMS = {
-  conventional: { name: 'Convencional', group: 'Residencial', docs: [ID, CREDIT, 'Paystubs últimos 30 días', 'W-2 últimos 2 años', 'Declaraciones de impuestos 2 años', 'Estados bancarios 2 meses (todas las páginas)', 'Fuente del down payment / carta de regalo', 'Contrato de compra firmado'] },
-  fha: { name: 'FHA', group: 'Residencial', docs: [ID, CREDIT, 'Paystubs últimos 30 días', 'W-2 últimos 2 años', 'Declaraciones de impuestos 2 años', 'Estados bancarios 2 meses', 'Fuente del down payment / carta de regalo', 'Contrato de compra firmado'] },
-  va: { name: 'VA', group: 'Residencial', docs: [ID, CREDIT, 'DD-214 o Statement of Service', 'Certificate of Eligibility (COE)', 'Paystubs últimos 30 días', 'W-2 últimos 2 años', 'Estados bancarios 2 meses', 'Contrato de compra firmado'] },
-  refi: { name: 'Refinanciamiento / Cash-out', group: 'Residencial', docs: [ID, CREDIT, 'Estado de cuenta de la hipoteca actual', 'Declaración del seguro de la propiedad', 'Recibo de impuestos de propiedad', 'Comprobante de ingresos (paystubs / W-2)', 'Estados bancarios 2 meses', 'Estado de HOA (si aplica)'] },
-  bankstatement: { name: 'Self-employed · Bank Statement', group: 'Non-QM', docs: [ID, CREDIT, 'Estados bancarios 12–24 meses (negocio o personales)', 'Licencia o registro del negocio (2+ años)', 'Carta de CPA o P&L preparado', 'Estados bancarios para reservas', 'Contrato de compra firmado'] },
-  p1099: { name: '1099 Income', group: 'Non-QM', docs: [ID, CREDIT, 'Formularios 1099 últimos 1–2 años', 'Estados bancarios 2 meses', 'Carta de CPA (si aplica)', 'Contrato de compra firmado'] },
-  itin: { name: 'ITIN', group: 'Non-QM', docs: [ID, CREDIT, 'Carta de asignación ITIN (IRS)', 'Declaraciones de impuestos 2 años', 'Comprobante de ingresos', 'Estados bancarios 2–12 meses', 'Contrato de compra firmado'] },
-  dscr: { name: 'DSCR · Renta largo plazo', group: 'Inversión', docs: [ID, CREDIT, ...LLC, 'Contrato de arrendamiento o rent schedule (1007)', 'Estados bancarios para reservas', 'Cotización de seguro', 'Contrato de compra firmado'] },
-  str: { name: 'DSCR · Short Term Rental', group: 'Inversión', docs: [ID, CREDIT, ...LLC, 'Historial de ingresos STR (Airbnb / VRBO) o AirDNA', 'Estados bancarios para reservas', 'Cotización de seguro STR', 'Contrato de compra firmado'] },
-  fixflip: { name: 'Fix & Flip', group: 'Inversión', docs: [ID, CREDIT, ...LLC, 'Contrato de compra firmado', 'Scope of Work / presupuesto de remodelación', 'ARV con comparables', 'Track record (propiedades anteriores)', 'Comprobante de fondos para down y reservas'] },
-  construction: { name: 'Nueva construcción', group: 'Inversión', docs: [ID, CREDIT, ...LLC, 'Escritura / título del terreno', 'Planos aprobados', 'Presupuesto detallado de construcción', 'Contrato y licencia del builder', 'Permisos de construcción', 'Comprobante de fondos'] },
-  multifamily: { name: 'Multifamily (5+)', group: 'Inversión', docs: [ID, CREDIT, ...LLC, 'Rent roll actual', 'T-12 (ingresos y gastos 12 meses)', 'Contratos de arrendamiento', 'Personal Financial Statement', 'Schedule of Real Estate Owned', 'Contrato de compra firmado'] },
-  commercial: { name: 'Comercial / Mixed-use', group: 'Inversión', docs: [ID, CREDIT, ...LLC, 'Rent roll y leases', 'T-12 / estados financieros de la propiedad', 'Declaraciones de impuestos del negocio 2 años', 'Personal Financial Statement', 'Contrato de compra firmado'] },
+  conventional: P('Convencional', 'Residencial'),
+  fha: P('FHA', 'Residencial'),
+  va: P('VA', 'Residencial'),
+  usda: P('USDA', 'Residencial'),
+  refi: P('Refinanciamiento / Cash-out', 'Residencial'),
+  bankstatement: P('Self-employed · Bank Statement', 'Non-QM'),
+  p1099: P('1099 Income', 'Non-QM'),
+  itin: P('ITIN', 'Non-QM'),
+  dscr: P('DSCR · Renta largo plazo', 'Inversión'),
+  str: P('DSCR · Short Term Rental', 'Inversión'),
+  fixflip: P('Fix & Flip', 'Inversión'),
+  construction: P('Nueva construcción', 'Inversión'),
+  multifamily: P('Multifamily (5+)', 'Inversión'),
+  commercial: P('Comercial / Mixed-use', 'Inversión'),
 };
+for (const k of Object.keys(PROGRAMS)) PROGRAMS[k].docs = checklistKeys(k).map((d) => docText(d).name);
 
-export const LEAD_SOURCES = ['Facebook / Instagram Ads', 'Google', 'TikTok / YouTube', 'Referido de cliente', 'Realtor', 'Investy360', 'Web / Formulario', 'WhatsApp', 'Evento / Seminario', 'Radio / TV', 'Otro'];
+export const LEAD_SOURCES = ['Facebook / Instagram Ads', 'Google', 'TikTok / YouTube', 'Referido de cliente', 'Realtor', 'Investy360', 'Web / Formulario', 'WhatsApp', 'Redes sociales (mensaje directo)', 'Evento / Seminario', 'Radio / TV', 'Otro'];
 export const PARTNER_TYPES = { realtor: 'Realtor', title: 'Title / Escrow', insurance: 'Seguros', cpa: 'CPA / Contador', builder: 'Builder / Contratista', appraiser: 'Appraiser', other: 'Otro' };
 export const ROLES = { admin: 'Administrador', lo: 'Loan Officer', processor: 'Processor', assistant: 'Asistente' };
 export const LOST_REASONS = ['No califica (crédito)', 'No califica (ingresos)', 'Se fue con otro lender', 'Dejó de responder', 'Decidió esperar', 'No encontró propiedad', 'Otro'];

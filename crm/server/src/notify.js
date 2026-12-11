@@ -1,3 +1,4 @@
+import { sendSocial, sendWhatsappCloud } from './meta.js';
 import nodemailer from 'nodemailer';
 import { db, getSettings } from './db.js';
 import { config } from './config.js';
@@ -78,7 +79,7 @@ export function brandedEmail(subject, body) {
 </table></td></tr></table></body></html>`;
 }
 
-export const channelsAvailable = () => ({ email: !!transport, sms: !!config.twilio, whatsapp: !!config.twilio?.whatsappFrom });
+export const channelsAvailable = () => ({ email: !!transport, sms: !!config.twilio, whatsapp: !!config.twilio?.whatsappFrom || !!(config.meta.waToken && config.meta.waPhoneId), messenger: !!config.meta.pageToken, instagram: !!config.meta.pageToken });
 
 /**
  * Sends (or logs) a message. Channels: email | sms. If the provider is not configured,
@@ -97,8 +98,11 @@ export async function sendMessage({ loanId, channel, to, subject, body, userId }
       if (!config.twilio) throw new Error('SMS (Twilio) no configurado');
       await sendSms(to, body);
     } else if (channel === 'whatsapp') {
-      if (!config.twilio?.whatsappFrom) throw new Error('WhatsApp (Twilio) no configurado');
-      await sendSms(to, body, true);
+      if (config.meta.waToken && config.meta.waPhoneId) await sendWhatsappCloud(to, body);
+      else if (config.twilio?.whatsappFrom) await sendSms(to, body, true);
+      else throw new Error('WhatsApp automático no configurado');
+    } else if (channel === 'messenger' || channel === 'instagram') {
+      await sendSocial(channel, to, body);
     } else if (channel === 'portal') {
       // Stored only: the client reads it in their secure portal.
     } else throw new Error('Canal no soportado');

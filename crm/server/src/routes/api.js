@@ -6,6 +6,8 @@ import { runReminders } from '../reminders.js';
 import { createLoan, moveStage, logActivity, loanMetrics, seedChecklist } from '../loans.js';
 import { loanContext, renderTemplate, sendMessage, channelsAvailable, sendNotice } from '../notify.js';
 import { imapConfig, pollImap } from '../inbox.js';
+import { metaStatus, testMeta } from '../meta.js';
+import { DOC_LIBRARY, DOC_CATEGORIES, DOC_PACKAGES, docText } from '../doclib.js';
 import { storeFile, readFile, deleteFile, token, encryptText, decryptText, newTotpSecret, verifyTotp, sha256 } from '../crypto.js';
 import { config } from '../config.js';
 import bcrypt from 'bcryptjs';
@@ -49,7 +51,9 @@ export default async function api(app) {
   app.get('/api/meta', { preHandler: STAFF }, async () => ({
     stages: STAGES, milestones: MILESTONES, programs: PROGRAMS, sources: LEAD_SOURCES, partnerTypes: PARTNER_TYPES,
     roles: ROLES, lostReasons: LOST_REASONS, settings: getSettings(), channels: channelsAvailable(), signatureTemplates: SIGNATURE_TEMPLATES,
+    docLibrary: DOC_LIBRARY.map(({ key, cat, es, en, tip }) => ({ key, cat, es, en, tip })), docCategories: DOC_CATEGORIES, docPackages: DOC_PACKAGES,
     inbound: { twilio: !!config.twilio, email: !!imapConfig(), webhook: `${config.publicUrl}/api/webhooks/twilio` },
+    social: { ...metaStatus(), webhook: `${config.publicUrl}/api/webhooks/meta` },
     users: db.prepare('SELECT id, name, role, email, phone, nmls, title FROM users WHERE active = 1 ORDER BY name').all(),
     publicUrl: config.publicUrl,
   }));
@@ -367,7 +371,8 @@ export default async function api(app) {
       ${unreadOnly ? 'AND t.unread > 0' : ''} ${mine ? 'AND l.lo_id = @uid' : ''}
       ${q ? "AND (lower(b.first_name || ' ' || b.last_name) LIKE @q OR lower(COALESCE(b.entity_name,'')) LIKE @q OR lower(l.number) LIKE @q OR COALESCE(b.phone,'') LIKE @q OR lower(COALESCE(b.email,'')) LIKE @q)" : ''}
       ORDER BY m.id DESC LIMIT 300`).all({ ...(q ? { q } : {}), ...(mine ? { uid: req.user.id } : {}) });
-    const unknown = mine ? [] : db.prepare(`SELECT u.*, x.body AS last_body, x.channel, x.created_at AS last_at FROM (
+    const unknown = mine ? [] : db.prepare(`SELECT u.*, x.body AS last_body, x.channel, x.created_at AS last_at,
+        (SELECT COALESCE(sc.name, sc.username) FROM social_contacts sc WHERE sc.platform || ':' || sc.psid = u.sender) AS display_name FROM (
         SELECT sender, MAX(id) AS last_id, COUNT(*) AS total, SUM(read_at IS NULL) AS unread
         FROM messages WHERE loan_id IS NULL AND direction = 'in' ${q ? 'AND lower(sender) LIKE @q' : ''} GROUP BY sender ${unreadOnly ? 'HAVING unread > 0' : ''}
       ) u JOIN messages x ON x.id = u.last_id ORDER BY u.last_id DESC LIMIT 50`).all(q ? { q } : {});
@@ -387,10 +392,13 @@ export default async function api(app) {
     const loan = db.prepare('SELECT id FROM loans WHERE id = ?').get(loanId);
     if (!sender || !loan) return reply.code(400).send({ error: 'Elige un préstamo' });
     const n = db.prepare('UPDATE messages SET loan_id = ? WHERE loan_id IS NULL AND sender = ?').run(loan.id, sender).changes;
+    const [platform, psid] = String(sender).split(':');
+    if (psid) db.prepare('UPDATE social_contacts SET loan_id = ?, borrower_id = (SELECT borrower_id FROM loans WHERE id = ?) WHERE platform = ? AND psid = ?').run(loan.id, loan.id, platform, psid);
     logActivity(loan.id, 'note', `Se vincularon ${n} mensaje(s) de ${sender} a este préstamo`, { userId: req.user.id });
     audit(req, 'assign', 'messages', loan.id, { sender, n });
     return { ok: true, moved: n };
   });
+  app.post('/api/meta/test', { preHandler: MANAGERS }, async () => testMeta());
   app.post('/api/inbox/poll-email', { preHandler: MANAGERS }, async (req, reply) => {
     if (!imapConfig()) return reply.code(400).send({ error: 'La lectura de correo (IMAP) no está configurada' });
     try { return await pollImap(); } catch (e) { return reply.code(502).send({ error: 'No se pudo leer el correo: ' + e.message }); }
@@ -413,6 +421,7 @@ export default async function api(app) {
       borrower: { id: b.id, first_name: b.first_name, last_name: b.last_name, entity_name: b.entity_name, phone: b.phone, email: b.email, language: b.language },
       messages: [...msgs, ...manual].sort((a, z) => a.created_at.localeCompare(z.created_at) || (typeof a.id === 'number' && typeof z.id === 'number' ? a.id - z.id : 0)),
       pendingItems: items, markedRead: unread,
+      socials: db.prepare('SELECT platform, name, username, last_in_at FROM social_contacts WHERE loan_id = ?').all(loanId),
     };
   });
 
@@ -421,12 +430,13 @@ export default async function api(app) {
     const ctx = loanContext(loanId);
     if (!ctx) return notFound(reply);
     const { channel, subject, body, notify = true } = req.body || {};
-    if (!['portal', 'whatsapp', 'sms', 'email'].includes(channel)) return reply.code(400).send({ error: 'Canal inválido' });
+    if (!['portal', 'whatsapp', 'sms', 'email', 'messenger', 'instagram'].includes(channel)) return reply.code(400).send({ error: 'Canal inválido' });
     if (!String(body || '').trim()) return reply.code(400).send({ error: 'Escribe un mensaje' });
     if (String(body).length > 5000) return reply.code(400).send({ error: 'El mensaje es demasiado largo' });
     const b = ctx.borrower;
-    const to = channel === 'email' ? b.email : channel === 'portal' ? 'portal' : b.phone;
-    if (!to) return reply.code(400).send({ error: channel === 'email' ? 'El cliente no tiene email' : 'El cliente no tiene teléfono' });
+    const social = ['messenger', 'instagram'].includes(channel) ? db.prepare('SELECT psid FROM social_contacts WHERE loan_id = ? AND platform = ? ORDER BY id DESC').get(loanId, channel) : null;
+    const to = channel === 'email' ? b.email : channel === 'portal' ? 'portal' : social ? social.psid : ['messenger', 'instagram'].includes(channel) ? null : b.phone;
+    if (!to) return reply.code(400).send({ error: channel === 'email' ? 'El cliente no tiene email' : social === null && ['messenger', 'instagram'].includes(channel) ? 'Este cliente no ha escrito por ese canal' : 'El cliente no tiene teléfono' });
     const text = renderTemplate(String(body), ctx);
     const subj = channel === 'email' ? renderTemplate(subject || `Tu préstamo ${ctx.loan.number}`, ctx) : null;
     const r = await sendMessage({ loanId, channel, to, subject: subj, body: text, userId: req.user.id });
@@ -444,13 +454,24 @@ export default async function api(app) {
 
   app.post('/api/loans/:id/request-docs', { preHandler: STAFF }, async (req, reply) => {
     const loanId = Number(req.params.id);
-    if (!db.prepare('SELECT 1 FROM loans WHERE id = ?').get(loanId)) return notFound(reply);
-    const names = (req.body?.newDocs || []).map((x) => String(x).trim()).filter(Boolean).slice(0, 20);
-    const max = db.prepare('SELECT COALESCE(MAX(sort),0) m FROM items WHERE loan_id = ?').get(loanId).m;
-    const ins = db.prepare("INSERT INTO items (loan_id, kind, name, status, borrower_visible, sort) VALUES (?, 'doc', ?, 'needed', 1, ?)");
-    const created = names.map((n, i) => ({ id: ins.run(loanId, n.slice(0, 200), max + i + 1).lastInsertRowid, name: n }));
+    const loan = db.prepare('SELECT l.id, b.language FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.id = ?').get(loanId);
+    if (!loan) return notFound(reply);
+    const lang = loan.language === 'en' ? 'en' : 'es';
+    const wanted = [
+      ...(req.body?.keys || []).map((k) => docText(String(k), lang)).filter(Boolean),
+      ...(req.body?.newDocs || []).map((x) => ({ name: String(x).trim().slice(0, 200), description: null })).filter((x) => x.name),
+    ].slice(0, 60);
+    const have = new Set(db.prepare('SELECT name FROM items WHERE loan_id = ?').all(loanId).map((r) => r.name));
+    let sort = db.prepare('SELECT COALESCE(MAX(sort),0) m FROM items WHERE loan_id = ?').get(loanId).m;
+    const ins = db.prepare("INSERT INTO items (loan_id, kind, name, description, status, borrower_visible, sort) VALUES (?, 'doc', ?, ?, 'needed', 1, ?)");
+    const created = [];
+    for (const d of wanted) {
+      if (have.has(d.name)) continue;
+      have.add(d.name);
+      created.push({ id: ins.run(loanId, d.name, d.description, ++sort).lastInsertRowid, name: d.name });
+    }
     if (created.length) logActivity(loanId, 'note', `Documentos solicitados: ${created.map((c) => c.name).join(', ')}`, { userId: req.user.id });
-    return { created };
+    return { created, names: wanted.map((w) => w.name) };
   });
 
   // ---------- borrowers ----------

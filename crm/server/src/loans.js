@@ -1,3 +1,4 @@
+import { checklistKeys, docText } from './doclib.js';
 import { db, nextLoanNumber } from './db.js';
 import { token } from './crypto.js';
 import { PROGRAMS, STAGES } from './domain.js';
@@ -11,10 +12,15 @@ export function logActivity(loanId, type, body, { userId = null, actor = null, m
   if (loanId) db.prepare("UPDATE loans SET last_activity_at = datetime('now') WHERE id = ?").run(loanId);
 }
 
-export function seedChecklist(loanId, program) {
-  const docs = PROGRAMS[program]?.docs || [];
-  const ins = db.prepare('INSERT INTO items (loan_id, kind, name, sort) VALUES (?,?,?,?)');
-  docs.forEach((name, i) => ins.run(loanId, 'doc', name, i));
+export function seedChecklist(loanId, program, purpose) {
+  const loan = db.prepare('SELECT l.purpose, b.language FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.id = ?').get(loanId);
+  const lang = loan?.language === 'en' ? 'en' : 'es';
+  const have = new Set(db.prepare('SELECT name FROM items WHERE loan_id = ?').all(loanId).map((r) => r.name));
+  const ins = db.prepare('INSERT INTO items (loan_id, kind, name, description, sort) VALUES (?,?,?,?,?)');
+  checklistKeys(program, purpose || loan?.purpose).forEach((k, i) => {
+    const d = docText(k, lang);
+    if (d && !have.has(d.name)) ins.run(loanId, 'doc', d.name, d.description, i);
+  });
 }
 
 export function createLoan(data, userId) {
@@ -27,7 +33,7 @@ export function createLoan(data, userId) {
   const keys = Object.keys(row);
   const info = db.prepare(`INSERT INTO loans (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`).run(...keys.map((k) => row[k]));
   const id = Number(info.lastInsertRowid);
-  seedChecklist(id, row.program);
+  seedChecklist(id, row.program, row.purpose);
   db.prepare('INSERT INTO stage_history (loan_id, from_stage, to_stage, user_id) VALUES (?,?,?,?)').run(id, null, 'lead', userId);
   logActivity(id, 'system', `Préstamo ${number} creado`, { userId });
   runAutomations(id, 'lead', userId);

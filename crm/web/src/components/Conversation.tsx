@@ -9,20 +9,28 @@ import { fdate, formatPhone, waLink } from '../lib/format';
 import { Avatar, Badge, Button, Input, Modal, Spinner, copyText, useToast } from './ui';
 import type { Template } from '../lib/types';
 
-export type Channel = 'portal' | 'whatsapp' | 'whatsapp_link' | 'sms' | 'email';
+export type Channel = 'portal' | 'whatsapp' | 'whatsapp_link' | 'sms' | 'email' | 'messenger' | 'instagram';
 type Msg = { id: number | string; channel: Channel; subject?: string; body: string; status: string; error?: string; direction: 'in' | 'out'; sender?: string; created_at: string; author?: string };
 type Conv = {
   loan: { id: number; number: string; stage: string; status: string; program: string; portal_token: string };
   borrower: { id: number; first_name: string; last_name: string; entity_name?: string; phone?: string; email?: string; language?: string };
-  messages: Msg[]; pendingItems: { id: number; name: string; status: string }[]; markedRead: number;
+  messages: Msg[]; pendingItems: { id: number; name: string; status: string }[]; markedRead: number; socials: { platform: 'messenger' | 'instagram'; name?: string; username?: string; last_in_at?: string }[];
 };
 
-export const CH: Record<Channel, { label: string; icon: typeof Mail; cls: string }> = {
+export function MessengerIcon({ className }: { className?: string }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden><path d="M12 2.5C6.7 2.5 2.5 6.4 2.5 11.4c0 2.8 1.3 5.2 3.5 6.8v3.3l3.2-1.8c.9.2 1.8.4 2.8.4 5.3 0 9.5-3.9 9.5-8.9S17.3 2.5 12 2.5Z" /><path d="m7 13.5 3.2-3.4 2.3 2.2 4-3.3-3.2 3.4-2.3-2.2-4 3.3Z" fill="currentColor" stroke="none" /></svg>;
+}
+export function InstagramIcon({ className }: { className?: string }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></svg>;
+}
+export const CH: Record<Channel, { label: string; icon: React.ComponentType<{ className?: string }>; cls: string }> = {
   portal: { label: 'Portal', icon: Globe, cls: 'text-indigo-600' },
   whatsapp: { label: 'WhatsApp', icon: MessageCircle, cls: 'text-emerald-600' },
   whatsapp_link: { label: 'WhatsApp (app)', icon: MessageCircle, cls: 'text-emerald-600' },
   sms: { label: 'SMS', icon: Smartphone, cls: 'text-sky-600' },
   email: { label: 'Email', icon: Mail, cls: 'text-amber-700' },
+  messenger: { label: 'Messenger', icon: MessengerIcon, cls: 'text-blue-600' },
+  instagram: { label: 'Instagram', icon: InstagramIcon, cls: 'text-pink-600' },
 };
 const URL_RE = /(https?:\/\/[^\s]+)/g;
 export function Linkify({ text, className }: { text: string; className?: string }) {
@@ -68,10 +76,13 @@ export function ConversationPanel({ loanId, showLoanLink = false, className }: {
       whatsapp_link: !b?.phone ? 'El cliente no tiene teléfono' : null,
       sms: !c?.sms ? 'SMS no configurado (Twilio)' : !b?.phone ? 'El cliente no tiene teléfono' : null,
       email: !c?.email ? 'Email no configurado (SMTP)' : !b?.email ? 'El cliente no tiene email' : null,
+      messenger: !c?.messenger ? 'Messenger no configurado (Meta)' : !data?.socials?.some((x) => x.platform === 'messenger') ? 'No ha escrito por Messenger' : null,
+      instagram: !c?.instagram ? 'Instagram no configurado (Meta)' : !data?.socials?.some((x) => x.platform === 'instagram') ? 'No ha escrito por Instagram' : null,
     };
     return r;
-  }, [meta, b]);
-  const order: Channel[] = meta?.channels.whatsapp ? ['portal', 'whatsapp', 'sms', 'email'] : ['portal', 'whatsapp_link', 'sms', 'email'];
+  }, [meta, b, data?.socials]);
+  const socialCh = (data?.socials || []).map((x) => x.platform as Channel).filter((x, i, a) => a.indexOf(x) === i);
+  const order: Channel[] = [...socialCh, ...(meta?.channels.whatsapp ? ['portal', 'whatsapp', 'whatsapp_link', 'sms', 'email'] as Channel[] : ['portal', 'whatsapp_link', 'sms', 'email'] as Channel[])];
   const lastIn = data?.messages.filter((m) => m.direction === 'in').at(-1)?.channel;
   const fallback: Channel = lastIn && !avail[lastIn] ? lastIn : lastIn === 'whatsapp' && !avail.whatsapp_link ? 'whatsapp_link' : 'portal';
   const ch: Channel = channel ?? fallback;
@@ -199,6 +210,8 @@ export function ConversationPanel({ loanId, showLoanLink = false, className }: {
         </div>
         {avail[ch] && <p className="mb-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-800">{avail[ch]}. Usa Portal o WhatsApp (app).</p>}
         {ch === 'portal' && <p className="mb-2 text-xs text-stone-500">Se publica en el portal seguro del cliente{meta.channels.email || meta.channels.sms ? ' y le avisamos por email/SMS que tiene un mensaje nuevo' : ''}.</p>}
+        {(ch === 'messenger' || ch === 'instagram') && <p className="mb-2 text-xs text-stone-500">Meta permite responder libremente 24 h después de su último mensaje (hasta 7 días como agente). Para algo formal, pídele su teléfono o email.</p>}
+        {ch === 'whatsapp' && meta.social?.whatsappCloud && <p className="mb-2 text-xs text-stone-500">WhatsApp Business: texto libre solo dentro de 24 h desde su último mensaje.</p>}
         {ch === 'whatsapp_link' && <p className="mb-2 text-xs text-stone-500">Se abre WhatsApp con el texto listo para enviar desde tu número. Las respuestas llegan a tu WhatsApp, no aquí.</p>}
         {ch === 'email' && <Input className="mb-2" placeholder={`Asunto (por defecto: Tu préstamo ${data.loan.number})`} value={subject} onChange={(e) => setSubject(e.target.value)} />}
         <div className="flex items-end gap-2">
@@ -219,32 +232,45 @@ export function ConversationPanel({ loanId, showLoanLink = false, className }: {
   );
 }
 
-function DocRequest({ open, onClose, loanId, items, english, onInsert }: { open: boolean; onClose: () => void; loanId: number; items: Conv['pendingItems']; english: boolean; onInsert: (text: string) => void }) {
+export function DocRequest({ open, onClose, loanId, items, english, onInsert, addOnly = false, onAdded }: { open: boolean; onClose: () => void; loanId: number; items: { id: number; name: string; status: string }[]; english: boolean; onInsert?: (text: string) => void; addOnly?: boolean; onAdded?: () => void }) {
+  const meta = useMeta();
   const toast = useToast();
   const [sel, setSel] = useState<Set<number>>(new Set());
+  const [keys, setKeys] = useState<Set<string>>(new Set());
   const [extra, setExtra] = useState<string[]>([]);
   const [draft, setDraft] = useState('');
+  const [q, setQ] = useState('');
+  const [tab, setTab] = useState<'pkg' | 'lib'>('pkg');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (open) { setSel(new Set(items.map((i) => i.id))); setExtra([]); setDraft(''); } }, [open, items]);
-  const SUGGEST = ['Estados bancarios (2 meses)', 'Paystubs últimos 30 días', 'W-2 últimos 2 años', 'Declaraciones de impuestos 2 años', 'Carta de explicación', 'ID vigente', 'Carta de regalo (gift letter)', 'Contrato de compra firmado', 'Póliza de seguro de la casa', 'Estado de cuenta de la hipoteca actual'];
-  const add = (n: string) => { const v = n.trim(); if (v && !extra.includes(v) && !items.some((i) => i.name === v)) setExtra([...extra, v]); setDraft(''); };
+  useEffect(() => { if (open) { setSel(addOnly ? new Set() : new Set(items.map((i) => i.id))); setKeys(new Set()); setExtra([]); setDraft(''); setQ(''); } }, [open, items, addOnly]);
+  const lib = meta?.docLibrary || [];
+  const label = (k: string) => { const d = lib.find((x) => x.key === k); return d ? (english ? d.en : d.es) : k; };
+  const have = new Set(items.map((i) => i.name));
+  const toggleKey = (k: string) => { const n = new Set(keys); n.has(k) ? n.delete(k) : n.add(k); setKeys(n); };
+  const addPkg = (docs: string[]) => { const n = new Set(keys); const all = docs.every((k) => n.has(k) || have.has(label(k))); docs.forEach((k) => (all ? n.delete(k) : !have.has(label(k)) && n.add(k))); setKeys(n); };
+  const add = (n: string) => { const v = n.trim(); if (v && !extra.includes(v)) setExtra([...extra, v]); setDraft(''); };
+  const total = sel.size + keys.size + extra.length;
+  const ql = q.trim().toLowerCase();
+  const filtered = lib.filter((d) => !ql || d.es.toLowerCase().includes(ql) || d.en.toLowerCase().includes(ql));
   async function go() {
-    const names = [...items.filter((i) => sel.has(i.id)).map((i) => i.name), ...extra];
-    if (!names.length) return toast('Elige al menos un documento', 'error');
+    if (!total) return toast('Elige al menos un documento', 'error');
     setBusy(true);
     try {
-      if (extra.length) await api.post(`/api/loans/${loanId}/request-docs`, { newDocs: extra });
-      onInsert((english ? DOCS_EN : DOCS_ES).replace('{lista}', names.map((n) => '• ' + n).join('\n')));
+      const r = keys.size || extra.length ? await api.post(`/api/loans/${loanId}/request-docs`, { keys: [...keys], newDocs: extra }) : { names: [] };
+      if (addOnly) { toast(`${r.created?.length ?? 0} documento(s) agregado(s) al checklist`); onAdded?.(); onClose(); return; }
+      const names = [...items.filter((i) => sel.has(i.id)).map((i) => i.name), ...r.names.filter((n: string) => !items.some((i) => i.name === n))];
+      onInsert?.((english ? DOCS_EN : DOCS_ES).replace('{lista}', names.map((n) => '• ' + n).join('\n')));
+      onAdded?.();
     } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
   }
   return (
-    <Modal open={open} onClose={onClose} title="Pedir documentos" footer={<><Button onClick={onClose}>Cancelar</Button><Button variant="gold" loading={busy} onClick={go}>Preparar mensaje</Button></>}>
+    <Modal open={open} onClose={onClose} size="lg" title={addOnly ? 'Agregar documentos de la biblioteca' : 'Pedir documentos'}
+      footer={<><span className="mr-auto text-sm text-stone-500">{total} seleccionado(s)</span><Button onClick={onClose}>Cancelar</Button><Button variant="gold" loading={busy} onClick={go}>{addOnly ? 'Agregar al checklist' : 'Preparar mensaje'}</Button></>}>
       <div className="space-y-4">
-        <p className="text-sm text-stone-500">Marca lo que falta. Los documentos nuevos se agregan a la lista del cliente en su portal, con el enlace para subirlos.</p>
-        {items.length > 0 && (
+        {!addOnly && items.length > 0 && (
           <div>
-            <div className="mb-1.5 text-xs font-semibold tracking-wide text-stone-400 uppercase">Pendientes en el checklist</div>
-            <div className="space-y-1">{items.map((i) => (
+            <div className="mb-1.5 text-xs font-semibold tracking-wide text-stone-400 uppercase">Pendientes en su checklist</div>
+            <div className="grid gap-0.5 sm:grid-cols-2">{items.map((i) => (
               <label key={i.id} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm hover:bg-stone-50">
                 <input type="checkbox" className="size-4 accent-gold-600" checked={sel.has(i.id)} onChange={() => { const n = new Set(sel); n.has(i.id) ? n.delete(i.id) : n.add(i.id); setSel(n); }} />
                 <span className="flex-1">{i.name}</span>{i.status === 'rejected' && <Badge tone="red">Rechazado</Badge>}
@@ -252,11 +278,55 @@ function DocRequest({ open, onClose, loanId, items, english, onInsert }: { open:
             </div>
           </div>
         )}
+        <div className="flex gap-1 border-b border-stone-200">
+          {([['pkg', 'Por situación'], ['lib', `Biblioteca completa (${lib.length})`]] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setTab(k)} className={clsx('-mb-px border-b-2 px-3 py-2 text-sm font-semibold', tab === k ? 'border-gold-500 text-ink-950' : 'border-transparent text-stone-500 hover:text-ink-950')}>{l}</button>
+          ))}
+        </div>
+        {tab === 'pkg' ? (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {meta?.docPackages.map((p) => {
+              const on = p.docs.filter((k) => keys.has(k)).length;
+              return (
+                <button key={p.key} onClick={() => addPkg(p.docs)} className={clsx('rounded-xl p-3 text-left ring-1 transition', on ? 'bg-gold-50 ring-gold-400' : 'ring-stone-200 hover:bg-stone-50')}>
+                  <div className="flex items-center justify-between gap-2 text-sm font-semibold">{p.name}{on > 0 && <span className="rounded-full bg-gold-500 px-1.5 text-[11px] text-white">{on}</span>}</div>
+                  <div className="mt-0.5 line-clamp-2 text-xs text-stone-500">{p.docs.map(label).join(' · ')}</div>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div>
+            <Input placeholder="Buscar documento (ej. 401k, divorcio, 4506-C)…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <div className="mt-2 max-h-[340px] space-y-3 overflow-y-auto pr-1">
+              {Object.entries(meta?.docCategories || {}).map(([cat, name]) => {
+                const docs = filtered.filter((d) => d.cat === cat);
+                if (!docs.length) return null;
+                return (
+                  <div key={cat}>
+                    <div className="sticky top-0 bg-white py-1 text-xs font-semibold tracking-wide text-stone-400 uppercase">{name}</div>
+                    {docs.map((d) => {
+                      const already = have.has(english ? d.en : d.es);
+                      return (
+                        <label key={d.key} className={clsx('flex items-start gap-2.5 rounded-lg px-2 py-1.5 text-sm', already ? 'opacity-50' : 'cursor-pointer hover:bg-stone-50')}>
+                          <input type="checkbox" disabled={already} className="mt-0.5 size-4 accent-gold-600" checked={keys.has(d.key)} onChange={() => toggleKey(d.key)} />
+                          <span className="flex-1"><span className="font-medium">{d.es}</span>{already && <span className="ml-1.5 text-xs text-stone-500">(ya está)</span>}{d.tip && <span className="block text-xs text-stone-500">{d.tip}</span>}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <div>
-          <div className="mb-1.5 text-xs font-semibold tracking-wide text-stone-400 uppercase">Agregar documento nuevo</div>
-          <div className="flex gap-2"><Input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add(draft))} placeholder="Ej. Carta de explicación de depósito de $5,000" /><Button icon={<Plus className="size-4" />} onClick={() => add(draft)}>Agregar</Button></div>
-          {extra.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{extra.map((x) => <span key={x} className="flex items-center gap-1 rounded-full bg-gold-50 px-2.5 py-1 text-xs font-medium text-gold-800 ring-1 ring-gold-300">{x}<button onClick={() => setExtra(extra.filter((y) => y !== x))} aria-label="Quitar"><X className="size-3" /></button></span>)}</div>}
-          <div className="mt-2 flex flex-wrap gap-1.5">{SUGGEST.filter((s) => !extra.includes(s) && !items.some((i) => i.name === s)).slice(0, 8).map((s) => <button key={s} onClick={() => add(s)} className="rounded-full px-2.5 py-1 text-xs text-stone-600 ring-1 ring-stone-200 hover:bg-stone-50">+ {s}</button>)}</div>
+          <div className="mb-1.5 text-xs font-semibold tracking-wide text-stone-400 uppercase">Otro documento</div>
+          <div className="flex gap-2"><Input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add(draft))} placeholder="Ej. Carta de explicación del depósito de $5,000 del 3 de marzo" /><Button icon={<Plus className="size-4" />} onClick={() => add(draft)}>Agregar</Button></div>
+          {(extra.length > 0 || keys.size > 0) && <div className="mt-2 flex flex-wrap gap-1.5">
+            {[...keys].map((k) => <span key={k} className="flex items-center gap-1 rounded-full bg-gold-50 px-2.5 py-1 text-xs font-medium text-gold-800 ring-1 ring-gold-300">{label(k)}<button onClick={() => toggleKey(k)} aria-label="Quitar"><X className="size-3" /></button></span>)}
+            {extra.map((x) => <span key={x} className="flex items-center gap-1 rounded-full bg-gold-50 px-2.5 py-1 text-xs font-medium text-gold-800 ring-1 ring-gold-300">{x}<button onClick={() => setExtra(extra.filter((y) => y !== x))} aria-label="Quitar"><X className="size-3" /></button></span>)}
+          </div>}
         </div>
       </div>
     </Modal>

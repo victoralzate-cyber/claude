@@ -105,7 +105,7 @@ export default function Portal() {
                 return (
                   <li key={it.id} className={clsx('flex items-center gap-3 rounded-xl border p-3', needs ? 'border-stone-200' : 'border-transparent bg-stone-50')}>
                     <span className={clsx('flex size-9 shrink-0 items-center justify-center rounded-lg', cls)}><Icon className="size-4" /></span>
-                    <div className="min-w-0 flex-1"><div className={clsx('text-[15px] leading-snug', needs ? 'font-medium' : 'text-stone-500')}>{it.name}</div><div className="text-xs text-stone-500">{(t as any)[it.status] ?? it.status}</div></div>
+                    <div className="min-w-0 flex-1"><div className={clsx('text-[15px] leading-snug', needs ? 'font-medium' : 'text-stone-500')}>{it.name}</div>{needs && it.description && <div className="mt-0.5 text-xs leading-snug text-stone-500">{it.description}</div>}<div className="text-xs text-stone-500">{(t as any)[it.status] ?? it.status}</div></div>
                     {needs && <button onClick={() => { setTarget(it.id); fileRef.current?.click(); }} disabled={busy !== null}
                       className="flex h-11 shrink-0 items-center gap-2 rounded-lg bg-ink-950 px-4 text-sm font-semibold text-white hover:bg-ink-800 disabled:opacity-50">
                       {busy === it.id ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}{busy === it.id ? t.uploading : t.upload}</button>}
