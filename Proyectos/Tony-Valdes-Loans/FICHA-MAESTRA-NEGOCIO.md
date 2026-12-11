@@ -25,11 +25,14 @@
 - Activos existentes: web, landing, CRM (GHL)
 
 ## 5. Tráfico y datos
+- Plataforma: Meta Ads (activa)
 - Gasto diario en anuncios: _pendiente_
 - Resultados (leads, aplicaciones, cierres): _pendiente_
 
 ## 6. Meta 30 días
-- Préstamos / ingresos objetivo: _pendiente_
+- Objetivo: 5 préstamos cerrados al mes
+- Embudo inverso (supuesto): 120 leads → 85 contactados (70%) → 17 calificados (20%) → 9 aplicaciones (50%) → 5 cierres (60%) = 4% de leads a cierre
+- Presupuesto estimado: 120 leads × $25 = $3,000/mes (~$100/día), techo $4,500/mes (30% de $15,000)
 - Presupuesto disponible: _pendiente_
 
 ## 7. Decisiones tomadas
