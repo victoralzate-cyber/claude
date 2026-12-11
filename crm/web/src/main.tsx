@@ -38,14 +38,27 @@ const Guide = lazy(() => import('./public/Guide'));
 const RateAlert = lazy(() => import('./public/RateAlert'));
 const Referral = lazy(() => import('./public/Referral'));
 
+function NoCrmAccess() {
+  const { logout } = useSession();
+  return (
+    <div className="flex min-h-full items-center justify-center p-6">
+      <div className="max-w-md rounded-2xl bg-white p-8 text-center shadow-sm ring-1 ring-stone-200">
+        <h1 className="text-xl font-extrabold">Este usuario no tiene acceso al CRM</h1>
+        <p className="mt-2 text-sm text-stone-500">La página web se administra en su propio panel, con su propio usuario y contraseña.</p>
+        <button onClick={logout} className="mt-6 rounded-lg bg-ink-950 px-4 py-2 text-sm font-semibold text-white">Cerrar sesión</button>
+      </div>
+    </div>
+  );
+}
+
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true, staleTime: 15e3 } } });
 
 function Staff() {
   const { user, loading } = useSession();
   if (loading) return <PageLoader />;
   if (!user) return <Login />;
-  // Website editors only use the website panel (/web/panel), outside the CRM.
-  if (user.role === 'web') return <Navigate to="/web/panel" replace />;
+  // The website panel (/web/panel) has its own users; old "web" CRM users no longer enter the CRM.
+  if (user.role === 'web') return <NoCrmAccess />;
   return (
     <Shell>
       <Suspense fallback={<PageLoader />}>
@@ -65,7 +78,6 @@ function Staff() {
           <Route path="/calculators" element={<Calculators />} />
           <Route path="/inbox" element={<Inbox />} />
           <Route path="/funnels" element={<Funnels />} />
-          <Route path="/sitio" element={<Navigate to="/web/panel" replace />} />
           <Route path="/crecimiento" element={<Growth />} />
           <Route path="/partners/:id/flyer" element={<Flyer />} />
           <Route path="/settings/*" element={<Settings />} />
@@ -95,7 +107,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/guia/:slug" element={<Guide />} />
                 <Route path="/alerta-tasa" element={<RateAlert />} />
                 <Route path="/ref/:code" element={<Referral />} />
-                <Route path="/web/panel/*" element={<SessionProvider><PanelApp /></SessionProvider>} />
+                <Route path="/web/panel/*" element={<PanelApp />} />
                 <Route path="/*" element={<SessionProvider><Staff /></SessionProvider>} />
               </Routes>
             </Suspense>

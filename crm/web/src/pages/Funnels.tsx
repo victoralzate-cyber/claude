@@ -143,8 +143,7 @@ function Pages({ data }: { data: Overview }) {
   return (
     <div className="space-y-5">
       <Card>
-        <CardHeader title="Sitio web" subtitle="Cada página y cada botón alimenta el CRM: formularios, llamadas, WhatsApp, citas y herramientas (últimos 30 días)"
-          action={<Link to="/web/panel"><Button size="sm" icon={<Globe className="size-4" />}>Panel de la página web</Button></Link>} />
+        <CardHeader title="Sitio web" subtitle="Cada página y cada botón alimenta el CRM: formularios, llamadas, WhatsApp, citas y herramientas (últimos 30 días)" />
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="border-y border-stone-200 bg-stone-50 text-left text-xs font-semibold text-stone-500 uppercase">

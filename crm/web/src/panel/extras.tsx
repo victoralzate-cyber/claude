@@ -7,6 +7,7 @@ import { ArrowDown, ArrowUp, Eye, EyeOff, ExternalLink, Info, Link2, Pencil, Plu
 import { api } from '../lib/api';
 import { Badge, Button, Card, CardHeader, Empty, Field, Input, Modal, PageLoader, Select, Textarea, useConfirm, useToast } from '../components/ui';
 import type { PageRow } from './sections';
+import { usePanel } from './PanelApp';
 
 type Section = { key: string; id: string | null; label: string; hidden: boolean };
 type LinkRow = { href: string; value: string | null; labels: string[]; count: number; section: string };
@@ -192,7 +193,7 @@ export function ReviewsPage() {
   if (!data) return <PageLoader />;
   const put = async (body: object, msg: string) => { try { await api.put('/api/site/extras', body); toast(msg); refetch(); } catch (e: any) { toast(e.message, 'error'); } };
   async function submit() {
-    try { if (edit!.id) await api.put(`/api/reviews/${edit!.id}`, edit); else await api.post('/api/reviews', edit); setEdit(null); refetch(); toast('Reseña publicada ✓'); }
+    try { if (edit!.id) await api.put(`/api/site/reviews/${edit!.id}`, edit); else await api.post('/api/site/reviews', edit); setEdit(null); refetch(); toast('Reseña publicada ✓'); }
     catch (e: any) { toast(e.message, 'error'); }
   }
   return (
@@ -215,9 +216,9 @@ export function ReviewsPage() {
               <p className="mt-1 text-sm text-stone-700">{r.body}</p>
             </div>
             <div className="flex shrink-0 gap-1">
-              <button aria-label={r.published ? 'Ocultar' : 'Publicar'} title={r.published ? 'Ocultar' : 'Publicar'} className="rounded p-1.5 text-stone-400 hover:bg-stone-100" onClick={async () => { await api.put(`/api/reviews/${r.id}`, { ...r, published: r.published ? 0 : 1 }); refetch(); }}>{r.published ? <Eye className="size-4" /> : <EyeOff className="size-4" />}</button>
+              <button aria-label={r.published ? 'Ocultar' : 'Publicar'} title={r.published ? 'Ocultar' : 'Publicar'} className="rounded p-1.5 text-stone-400 hover:bg-stone-100" onClick={async () => { await api.put(`/api/site/reviews/${r.id}`, { ...r, published: r.published ? 0 : 1 }); refetch(); }}>{r.published ? <Eye className="size-4" /> : <EyeOff className="size-4" />}</button>
               <button aria-label="Editar" title="Editar" className="rounded p-1.5 text-stone-400 hover:bg-stone-100" onClick={() => setEdit({ ...r, city: r.city || '' })}><Pencil className="size-4" /></button>
-              <button aria-label="Borrar" title="Borrar" className="rounded p-1.5 text-stone-400 hover:bg-stone-100 hover:text-red-600" onClick={async () => { if (await confirm({ title: '¿Borrar esta reseña?', danger: true })) { await api.del(`/api/reviews/${r.id}`); refetch(); } }}><Trash2 className="size-4" /></button>
+              <button aria-label="Borrar" title="Borrar" className="rounded p-1.5 text-stone-400 hover:bg-stone-100 hover:text-red-600" onClick={async () => { if (await confirm({ title: '¿Borrar esta reseña?', danger: true })) { await api.del(`/api/site/reviews/${r.id}`); refetch(); } }}><Trash2 className="size-4" /></button>
             </div>
           </li>))}</ul> : <Empty icon={<Star className="size-6" />} title="Aún no hay reseñas" text="Agrega las reseñas de tus clientes para mostrarlas en la web." />}
       </Card>
@@ -274,5 +275,71 @@ export function StylesPage() {
         </div>
       </Card>
     </div>
+  );
+}
+
+// ---------- my account & panel users ----------
+type PUser = { id: number; username: string; name: string; owner: boolean; active: boolean; last_login_at: string | null };
+export function AccountPage() {
+  const { user } = usePanel();
+  const toast = useToast();
+  const [pw, setPw] = useState({ current_password: '', new_password: '', confirm: '' });
+  const [busy, setBusy] = useState(false);
+  async function change() {
+    if (pw.new_password !== pw.confirm) return toast('Las contraseñas no coinciden', 'error');
+    setBusy(true);
+    try { await api.post('/api/panel/password', pw); setPw({ current_password: '', new_password: '', confirm: '' }); toast('Contraseña actualizada. Se cerraron tus otras sesiones.'); } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
+  }
+  return (
+    <div className="space-y-5">
+      <Card>
+        <CardHeader title="Cambiar mi contraseña" subtitle={<>Usuario: <strong className="text-ink-900">{user!.username}</strong> · mínimo 10 caracteres, con letras y números.</>} />
+        <div className="grid gap-4 px-5 pb-5 sm:grid-cols-3">
+          <Field label="Contraseña actual"><Input type="password" autoComplete="current-password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></Field>
+          <Field label="Nueva"><Input type="password" autoComplete="new-password" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} /></Field>
+          <Field label="Confirmar nueva"><Input type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></Field>
+          <div className="flex justify-end sm:col-span-3"><Button variant="primary" loading={busy} disabled={!pw.current_password || !pw.new_password} onClick={change}>Cambiar contraseña</Button></div>
+        </div>
+      </Card>
+      {user!.owner && <PanelUsers />}
+    </div>
+  );
+}
+function PanelUsers() {
+  const { user } = usePanel();
+  const toast = useToast(); const confirm = useConfirm();
+  const { data, refetch } = useQuery({ queryKey: ['panel-users'], queryFn: () => api.get<PUser[]>('/api/panel/users') });
+  const [edit, setEdit] = useState<{ id?: number; username: string; name: string; password: string; owner: boolean } | null>(null);
+  async function submit() {
+    try {
+      if (edit!.id) await api.patch(`/api/panel/users/${edit!.id}`, { name: edit!.name, owner: edit!.owner, ...(edit!.password ? { password: edit!.password } : {}) });
+      else await api.post('/api/panel/users', edit);
+      setEdit(null); refetch(); toast('Usuario guardado ✓');
+    } catch (e: any) { toast(e.message, 'error'); }
+  }
+  const patch = async (u: PUser, body: object, msg: string) => { try { await api.patch(`/api/panel/users/${u.id}`, body); refetch(); toast(msg); } catch (e: any) { toast(e.message, 'error'); } };
+  return (
+    <Card>
+      <CardHeader title="Usuarios del panel" subtitle="Personas que pueden entrar a administrar la página web. No tienen acceso al CRM." action={<Button size="sm" variant="primary" icon={<Plus className="size-4" />} onClick={() => setEdit({ username: '', name: '', password: '', owner: false })}>Nuevo usuario</Button>} />
+      {!data ? <PageLoader /> : <ul className="divide-y divide-stone-100">{data.map((u) => (
+        <li key={u.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2"><strong>{u.name}</strong><span className="font-mono text-xs text-stone-500">{u.username}</span>{u.owner ? <Badge tone="gold">Administrador</Badge> : <Badge>Editor</Badge>}{!u.active && <Badge tone="gray">Desactivado</Badge>}</div>
+            <div className="text-xs text-stone-400">{u.last_login_at ? `Último ingreso: ${u.last_login_at.replace('T', ' ').slice(0, 16)}` : 'Aún no ha ingresado'}</div>
+          </div>
+          <Button size="sm" icon={<Pencil className="size-3.5" />} onClick={() => setEdit({ id: u.id, username: u.username, name: u.name, password: '', owner: u.owner })}>Editar</Button>
+          {u.id !== user!.id && <Button size="sm" onClick={() => patch(u, { active: !u.active }, u.active ? 'Usuario desactivado' : 'Usuario activado')}>{u.active ? 'Desactivar' : 'Activar'}</Button>}
+          {u.id !== user!.id && <Button size="sm" aria-label="Borrar" icon={<Trash2 className="size-3.5" />} onClick={async () => { if (await confirm({ title: `¿Borrar a ${u.name}?`, text: 'Ya no podrá entrar al panel.', danger: true })) { await api.del(`/api/panel/users/${u.id}`); refetch(); } }} />}
+        </li>
+      ))}</ul>}
+      <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Editar usuario' : 'Nuevo usuario del panel'} footer={<><Button onClick={() => setEdit(null)}>Cancelar</Button><Button variant="primary" onClick={submit}>Guardar</Button></>}>
+        {edit && <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Nombre"><Input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="Ana Pérez" /></Field>
+          <Field label="Usuario" hint="Sin espacios. Con esto inicia sesión."><Input value={edit.username} disabled={!!edit.id} autoCapitalize="none" onChange={(e) => setEdit({ ...edit, username: e.target.value.trim() })} placeholder="ana.web" /></Field>
+          <Field label={edit.id ? 'Nueva contraseña (opcional)' : 'Contraseña'} hint="Mínimo 10 caracteres, letras y números." className="sm:col-span-2"><Input type="password" autoComplete="new-password" value={edit.password} onChange={(e) => setEdit({ ...edit, password: e.target.value })} /></Field>
+          {edit.id !== user!.id && <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" className="size-4 accent-[#03002e]" checked={edit.owner} onChange={(e) => setEdit({ ...edit, owner: e.target.checked })} />Administrador del panel (puede crear y quitar usuarios)</label>}
+        </div>}
+      </Modal>
+    </Card>
   );
 }

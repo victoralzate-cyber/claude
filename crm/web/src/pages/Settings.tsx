@@ -77,7 +77,7 @@ function Profile() {
   );
 }
 
-export function Security() {
+function Security() {
   const { user, setUser } = useSession();
   const toast = useToast();
   const [pw, setPw] = useState({ current_password: '', new_password: '', confirm: '' });
@@ -516,7 +516,7 @@ function SystemTab() {
             ? <p className="flex items-center gap-2 font-semibold text-emerald-700"><CheckCircle2 className="size-4" />Conectada (Claude · {ai.model})</p>
             : <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900">No conectada. Agrega <code>ANTHROPIC_API_KEY</code> en Easypanel → servicio tvl-crm → Entorno y dale Implementar. La clave se crea en console.anthropic.com → API Keys. Nunca la pegues en un chat.</p>}
           <ul className="list-disc space-y-1 pl-5">
-            <li><strong>Chat de la web</strong>: responde 24/7 y crea el lead solo si el visitante acepta ser contactado (Panel de la página web → Contacto y conexiones).</li>
+            <li><strong>Chat de la web</strong>: responde 24/7 y crea el lead solo si el visitante acepta ser contactado (se activa en el panel de la página web → Contacto y conexiones).</li>
             <li><strong>Analizar con IA</strong>: en los documentos del préstamo (PDF o foto) extrae ingreso, periodo y depósitos grandes.</li>
             <li><strong>Sugerir con IA</strong>: en Conversaciones te deja un borrador.</li>
             <li><strong>Revisar con IA</strong>: en cada préstamo suma el ingreso de todos los documentos, dice qué falta y lo pasa al préstamo o a tareas.</li>

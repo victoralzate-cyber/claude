@@ -15,7 +15,6 @@ import {
 
 const STAFF = requireUser();
 const MANAGERS = requireUser(['admin', 'lo']);
-const REVIEW_EDITORS = requireUser(['admin', 'lo', 'web']); // reviews are also managed from the website panel (/web/panel)
 const ADMIN = requireUser(['admin']);
 const clip = (v, n = 120) => String(v ?? '').trim().slice(0, n);
 const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
@@ -173,21 +172,21 @@ export default async function growthRoutes(app) {
 
   // reviews (shown on the website)
   const reviewFields = (d) => ({ name: clip(d.name, 80), city: clip(d.city, 60) || null, rating: Math.min(5, Math.max(1, Number(d.rating) || 5)), body: clip(d.body, 1200), lang: d.lang === 'en' ? 'en' : 'es', source: clip(d.source, 40) || 'Google', published: d.published === false || d.published === 0 ? 0 : 1, sort: Number(d.sort) || 0 });
-  app.post('/api/reviews', { preHandler: REVIEW_EDITORS }, async (req, reply) => {
+  app.post('/api/reviews', { preHandler: MANAGERS }, async (req, reply) => {
     const f = reviewFields(req.body || {});
     if (!f.name || f.body.length < 10) return reply.code(400).send({ error: 'Escribe el nombre y la reseña.' });
     const id = db.prepare('INSERT INTO reviews (name, city, rating, body, lang, source, published, sort) VALUES (@name, @city, @rating, @body, @lang, @source, @published, @sort)').run(f).lastInsertRowid;
     invalidateSite(); audit(req, 'create', 'review', id);
     return { ok: true, id };
   });
-  app.put('/api/reviews/:id', { preHandler: REVIEW_EDITORS }, async (req, reply) => {
+  app.put('/api/reviews/:id', { preHandler: MANAGERS }, async (req, reply) => {
     const f = reviewFields(req.body || {});
     if (!f.name || f.body.length < 10) return reply.code(400).send({ error: 'Escribe el nombre y la reseña.' });
     db.prepare('UPDATE reviews SET name = @name, city = @city, rating = @rating, body = @body, lang = @lang, source = @source, published = @published, sort = @sort WHERE id = @id').run({ ...f, id: Number(req.params.id) });
     invalidateSite();
     return { ok: true };
   });
-  app.delete('/api/reviews/:id', { preHandler: REVIEW_EDITORS }, async (req) => { db.prepare('DELETE FROM reviews WHERE id = ?').run(req.params.id); invalidateSite(); audit(req, 'delete', 'review', req.params.id); return { ok: true }; });
+  app.delete('/api/reviews/:id', { preHandler: MANAGERS }, async (req) => { db.prepare('DELETE FROM reviews WHERE id = ?').run(req.params.id); invalidateSite(); audit(req, 'delete', 'review', req.params.id); return { ok: true }; });
 
   // campaigns (newsletter)
   app.get('/api/campaigns', { preHandler: MANAGERS }, async () => ({

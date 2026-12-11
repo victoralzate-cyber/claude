@@ -212,6 +212,16 @@ const MIGRATIONS = [
   ALTER TABLE loans ADD COLUMN ai_review TEXT;
   ALTER TABLE loans ADD COLUMN ai_review_at TEXT;
   `,
+  `
+  CREATE TABLE panel_users (
+    id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL COLLATE NOCASE, name TEXT NOT NULL, password_hash TEXT NOT NULL,
+    owner INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, failed_logins INTEGER NOT NULL DEFAULT 0, locked_until TEXT,
+    last_login_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE panel_sessions (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES panel_users(id) ON DELETE CASCADE, ip TEXT, expires_at TEXT NOT NULL);
+  ALTER TABLE site_content ADD COLUMN updated_by_name TEXT;
+  ALTER TABLE site_images ADD COLUMN updated_by_name TEXT;
+  `,
 ];
 
 function migrate() {

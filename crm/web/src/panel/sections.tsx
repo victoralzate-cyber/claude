@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { Globe, Eye, Users, MousePointerClick, PenLine, ExternalLink, Search, Undo2, Save, ImageUp, Phone, Mail, Calendar, Camera, PlayCircle, ThumbsUp, MessageCircle, Info, Copy, History, Check } from 'lucide-react';
 import { api } from '../lib/api';
-import { useSession } from '../lib/session';
 import { fdatetime } from '../lib/format';
 import { Badge, Button, Card, CardHeader, Empty, Field, Input, PageLoader, Select, Stat, Tabs, Textarea, copyText, useConfirm, useToast } from '../components/ui';
 import { Segmented, TrendChart, fmtInt } from '../components/charts';
@@ -22,7 +21,6 @@ const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB
 const pageName = (pages: PageRow[], f: string) => pages.find((p) => 'web-' + p.page === f)?.label || f.replace(/^web-/, '');
 
 export function OverviewTab({ data, edit }: { data: Overview; edit: (p: string) => void }) {
-  const { user } = useSession();
   const toast = useToast();
   const v30 = data.pages.reduce((a, p) => a + p.visits30, 0);
   const l30 = data.pages.reduce((a, p) => a + p.leads30, 0);
@@ -87,20 +85,7 @@ export function OverviewTab({ data, edit }: { data: Overview; edit: (p: string) 
           </table>
         </div>
       </Card>
-      <div className="grid gap-5 lg:grid-cols-2">
-        {user!.role === 'admin' && (
-          <Card>
-            <CardHeader title="Últimos leads del sitio" />
-            {data.recentLeads.length ? <ul className="divide-y divide-stone-100">{data.recentLeads.map((l) => (
-              <li key={l.id}><a href={`/loans/${l.id}`} className="flex items-center gap-3 px-5 py-2.5 text-sm hover:bg-stone-50">
-                <span className="flex-1 font-medium text-ink-900">{l.name}</span>
-                <Badge tone="blue">{pageName(data.pages, l.funnel)}</Badge>
-                {l.lead_score != null && <Badge tone={l.lead_score >= 65 ? 'red' : l.lead_score >= 40 ? 'gold' : 'gray'}>{l.lead_score}/100</Badge>}
-                <span className="w-28 text-right text-xs text-stone-500">{fdatetime(l.created_at)}</span>
-              </a></li>
-            ))}</ul> : <div className="px-5 pb-5 text-sm text-stone-500">Aún no llegan leads del sitio.</div>}
-          </Card>
-        )}
+      <div>
         <Card>
           <CardHeader title="Historial de cambios" />
           {data.changes.length ? <ul className="divide-y divide-stone-100">{data.changes.map((c, i) => (

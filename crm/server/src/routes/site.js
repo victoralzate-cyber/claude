@@ -1,12 +1,13 @@
-// Website admin panel API (/api/site/*): admins and "Editor del sitio web" users.
+// Website admin panel API (/api/site/*): only users of the website panel (/web/panel, its own login, see panelauth.js).
 import { db, audit, getSettings } from '../db.js';
-import { requireUser } from '../auth.js';
+import { requirePanel } from '../panelauth.js';
 import { bookingProvider } from './public.js';
 import { aiStatus } from '../ai.js';
 import { config } from '../config.js';
 import { sitePages, pageTexts, PAGE_LABELS, LANGS, CONTACT_FIELDS, sanitizeHtml, plainText, invalidateSite, siteImages, sniffImage, saveImage, removeImage, pageSections, pageLinks, siteLayout, siteAnnounce, validHref } from '../site.js';
 
-const EDITORS = requireUser(['admin', 'web']);
+const EDITORS = requirePanel();
+const by = (req) => req.panelUser.name || req.panelUser.username;
 
 export default async function siteRoutes(app) {
   app.get('/api/site', { preHandler: EDITORS }, async (req) => {
@@ -24,12 +25,10 @@ export default async function siteRoutes(app) {
     const daily = db.prepare("SELECT day, SUM(visits) visits FROM funnel_stats WHERE funnel LIKE 'web-%' AND day >= ? GROUP BY day ORDER BY day").all(since(30));
     const dailyLeads = db.prepare("SELECT substr(created_at,1,10) day, COUNT(*) n FROM loans WHERE funnel LIKE 'web-%' AND created_at >= datetime('now','-30 days') GROUP BY day").all();
     const s = getSettings();
-    const changes = db.prepare(`SELECT c.page, c.key, c.lang, c.updated_at, u.name AS by_name FROM site_content c LEFT JOIN users u ON u.id = c.updated_by
-      UNION ALL SELECT 'imagen', i.name, '', i.updated_at, u.name FROM site_images i LEFT JOIN users u ON u.id = i.updated_by ORDER BY 4 DESC LIMIT 12`).all();
-    const recentLeads = db.prepare(`SELECT l.id, l.funnel, l.program, l.lead_score, l.created_at, b.first_name || ' ' || COALESCE(b.last_name,'') AS name
-      FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.funnel LIKE 'web-%' ORDER BY l.id DESC LIMIT 8`).all();
+    const changes = db.prepare(`SELECT c.page, c.key, c.lang, c.updated_at, COALESCE(c.updated_by_name, u.name) AS by_name FROM site_content c LEFT JOIN users u ON u.id = c.updated_by
+      UNION ALL SELECT 'imagen', i.name, '', i.updated_at, COALESCE(i.updated_by_name, u.name) FROM site_images i LEFT JOIN users u ON u.id = i.updated_by ORDER BY 4 DESC LIMIT 12`).all();
     return {
-      pages, daily, dailyLeads, changes, recentLeads: req.user.role === 'admin' ? recentLeads : [],
+      pages, daily, dailyLeads, changes,
       contact: CONTACT_FIELDS.map((f) => ({ ...f, value: s[f.key] || '' })),
       tools: s.site_tools !== '0', analytics: { pixel: s.site_pixel_id || '', ga4: s.site_ga4_id || '' }, chat: { enabled: s.ai_chat_enabled !== '0', ai: aiStatus().enabled },
       domain: { webHost: config.webHost || '', publicUrl: config.publicUrl }, booking: { provider: bookingProvider(s.site_booking_url || ''), leads30: leads.get('web-agendar', '-30 days').n, visits30: visits.get('web-agendar', since(30)).n },
@@ -49,7 +48,7 @@ export default async function siteRoutes(app) {
     if (!items) return reply.code(404).send({ error: 'Página no encontrada' });
     const changes = Array.isArray(req.body?.changes) ? req.body.changes.slice(0, 300) : [];
     const byKey = new Map(items.map((i) => [i.key, i]));
-    const up = db.prepare("INSERT INTO site_content (page, key, lang, value, updated_by, updated_at) VALUES (?,?,?,?,?,datetime('now')) ON CONFLICT(page, key, lang) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by, updated_at = excluded.updated_at");
+    const up = db.prepare("INSERT INTO site_content (page, key, lang, value, updated_by, updated_by_name, updated_at) VALUES (?,?,?,?,NULL,?,datetime('now')) ON CONFLICT(page, key, lang) DO UPDATE SET value = excluded.value, updated_by = NULL, updated_by_name = excluded.updated_by_name, updated_at = excluded.updated_at");
     const del = db.prepare('DELETE FROM site_content WHERE page = ? AND key = ? AND lang = ?');
     const ops = [];
     for (const c of changes) {
@@ -59,7 +58,7 @@ export default async function siteRoutes(app) {
       if (!v.replace(/<[^>]*>/g, '').trim()) return reply.code(400).send({ error: 'Un texto no puede quedar vacío. Usa “Restaurar original” si quieres volver al texto inicial.' });
       ops.push([c.key, c.lang, v === it.original[c.lang] ? null : v]);
     }
-    db.transaction(() => { for (const [k, l, v] of ops) (v == null ? del.run(page, k, l) : up.run(page, k, l, v, req.user.id)); })();
+    db.transaction(() => { for (const [k, l, v] of ops) (v == null ? del.run(page, k, l) : up.run(page, k, l, v, by(req))); })();
     const n = ops.length;
     invalidateSite();
     audit(req, 'update', 'site', null, { page, n });
@@ -107,7 +106,7 @@ export default async function siteRoutes(app) {
     if (buf.length > 3 * 1024 * 1024) return reply.code(400).send({ error: 'La imagen pesa más de 3 MB. Comprímela antes de subirla.' });
     const mime = sniffImage(buf);
     if (!mime) return reply.code(400).send({ error: 'Formato no válido: usa PNG, JPG o WebP.' });
-    saveImage(name, buf, mime, req.user.id);
+    saveImage(name, buf, mime, by(req));
     audit(req, 'upload', 'site_image', null, { name, size: buf.length });
     return { ok: true };
   });
@@ -186,6 +185,27 @@ export default async function siteRoutes(app) {
     db.transaction(() => { for (const [k, v] of sets) up.run(k, v); })();
     invalidateSite();
     audit(req, 'update', 'site_extras', null, { fields: sets.map((x) => x[0]) });
+    return { ok: true };
+  });
+
+  const rclip = (v, n) => String(v ?? '').trim().slice(0, n);
+  const reviewFields = (d) => ({ name: rclip(d.name, 80), city: rclip(d.city, 60) || null, rating: Math.min(5, Math.max(1, Number(d.rating) || 5)), body: rclip(d.body, 1200), lang: d.lang === 'en' ? 'en' : 'es', source: rclip(d.source, 40) || 'Google', published: d.published === false || d.published === 0 ? 0 : 1, sort: Number(d.sort) || 0 });
+  app.post('/api/site/reviews', { preHandler: EDITORS }, async (req, reply) => {
+    const f = reviewFields(req.body || {});
+    if (!f.name || f.body.length < 10) return reply.code(400).send({ error: 'Escribe el nombre y la reseña.' });
+    const id = db.prepare('INSERT INTO reviews (name, city, rating, body, lang, source, published, sort) VALUES (@name, @city, @rating, @body, @lang, @source, @published, @sort)').run(f).lastInsertRowid;
+    invalidateSite(); audit(req, 'create', 'review', id);
+    return { ok: true, id };
+  });
+  app.put('/api/site/reviews/:id', { preHandler: EDITORS }, async (req, reply) => {
+    const f = reviewFields(req.body || {});
+    if (!f.name || f.body.length < 10) return reply.code(400).send({ error: 'Escribe el nombre y la reseña.' });
+    db.prepare('UPDATE reviews SET name = @name, city = @city, rating = @rating, body = @body, lang = @lang, source = @source, published = @published, sort = @sort WHERE id = @id').run({ ...f, id: Number(req.params.id) });
+    invalidateSite(); audit(req, 'update', 'review', Number(req.params.id));
+    return { ok: true };
+  });
+  app.delete('/api/site/reviews/:id', { preHandler: EDITORS }, async (req) => {
+    db.prepare('DELETE FROM reviews WHERE id = ?').run(req.params.id); invalidateSite(); audit(req, 'delete', 'review', req.params.id);
     return { ok: true };
   });
 }

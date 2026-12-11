@@ -1,17 +1,14 @@
 // Website admin panel (/web/panel): separate from the CRM, with its own login. Admins and "Editor del sitio web" users.
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState, type FormEvent } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { LayoutDashboard, Type, LayoutList, Link2, Image, Megaphone, Star, Phone, Paintbrush, UserCog, ExternalLink, LogOut, Menu, ShieldAlert } from 'lucide-react';
+import { LayoutDashboard, Type, LayoutList, Link2, Image, Megaphone, Star, Phone, Paintbrush, UserCog, ExternalLink, LogOut, Menu, Lock, User, ShieldCheck } from 'lucide-react';
 import { api } from '../lib/api';
-import { useSession, useMeta } from '../lib/session';
-import { Avatar, Button, Card, PageLoader } from '../components/ui';
+import { Avatar, Button, Field, Input, PageLoader } from '../components/ui';
 import { Logo, Mark } from '../components/Brand';
-import Login, { PANEL_COPY } from '../pages/Login';
-import { Security } from '../pages/Settings';
 import { OverviewTab, TextsTab, ContactTab, ImagesTab, type Overview } from './sections';
-import { SectionsPage, LinksPage, AnnouncePage, ReviewsPage, StylesPage } from './extras';
+import { SectionsPage, LinksPage, AnnouncePage, ReviewsPage, StylesPage, AccountPage } from './extras';
 
 const BASE = '/web/panel';
 const NAV = [
@@ -24,30 +21,80 @@ const NAV = [
   { to: 'resenas', label: 'Reseñas', icon: Star, title: 'Reseñas', sub: 'Las opiniones de tus clientes que se muestran en la web.' },
   { to: 'contacto', label: 'Contacto y conexiones', icon: Phone, title: 'Contacto, agenda y conexiones', sub: 'Teléfono, WhatsApp, correo, redes, calendario, chat con IA, Pixel, Analytics y dominio.' },
   { to: 'estilos', label: 'Estilos (CSS)', icon: Paintbrush, title: 'Estilos personalizados', sub: 'Ajustes de diseño avanzados: colores, tamaños y espacios.' },
-  { to: 'cuenta', label: 'Mi cuenta', icon: UserCog, title: 'Mi cuenta', sub: 'Tu contraseña y la verificación en 2 pasos.' },
+  { to: 'cuenta', label: 'Mi cuenta', icon: UserCog, title: 'Mi cuenta', sub: 'Tu contraseña y los usuarios que pueden entrar al panel.' },
 ];
 
+export type PanelUser = { id: number; username: string; name: string; owner: boolean; active: boolean; last_login_at: string | null; created_at: string };
+type Ctx = { user: PanelUser | null; setUser: (u: PanelUser | null) => void; logout: () => Promise<void> };
+const PanelCtx = createContext<Ctx>({ user: null, setUser: () => {}, logout: async () => {} });
+export const usePanel = () => useContext(PanelCtx);
+
 export default function PanelApp() {
-  const { user, loading, logout } = useSession();
-  useEffect(() => { document.title = 'Panel de la página web · Tony Valdes Loans'; }, []);
+  const [user, setUser] = useState<PanelUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const qc = useQueryClient();
+  useEffect(() => {
+    document.title = 'Panel de la página web · Tony Valdes Loans';
+    api.get('/api/panel/me').then((r) => setUser(r.user)).catch(() => setUser(null)).finally(() => setLoading(false));
+    const h = () => { setUser(null); qc.removeQueries({ queryKey: ['site'] }); };
+    window.addEventListener('tvl:unauthorized', h);
+    return () => window.removeEventListener('tvl:unauthorized', h);
+  }, [qc]);
+  const logout = async () => { await api.post('/api/panel/logout').catch(() => {}); qc.clear(); setUser(null); };
   if (loading) return <PageLoader />;
-  if (!user) return <Login copy={PANEL_COPY} />;
-  if (!['admin', 'web'].includes(user.role)) return (
-    <div className="flex min-h-full items-center justify-center p-6">
-      <Card className="max-w-md p-8 text-center">
-        <ShieldAlert className="mx-auto size-10 text-gold-600" />
-        <h1 className="mt-4 text-xl font-extrabold">Sin acceso al panel de la web</h1>
-        <p className="mt-2 text-sm text-stone-500">Tu usuario no tiene permiso para editar la página web. Pídele al administrador el rol “Editor del sitio web”.</p>
-        <div className="mt-6 flex justify-center gap-2"><a href="/"><Button variant="primary">Ir al CRM</Button></a><Button onClick={logout}>Cerrar sesión</Button></div>
-      </Card>
+  return <PanelCtx.Provider value={{ user, setUser, logout }}>{user ? <PanelShell /> : <PanelLogin onLogin={setUser} />}</PanelCtx.Provider>;
+}
+
+function PanelLogin({ onLogin }: { onLogin: (u: PanelUser) => void }) {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const { data: status } = useQuery({ queryKey: ['panel-status'], queryFn: () => api.get<{ configured: boolean }>('/api/panel/status') });
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setError(''); setBusy(true);
+    try { const r = await api.post('/api/panel/login', { username, password }); onLogin(r.user); } catch (err: any) { setError(err.message); } finally { setBusy(false); }
+  }
+  return (
+    <div className="grid min-h-full lg:grid-cols-[1.1fr_1fr]">
+      <section className="relative hidden overflow-hidden bg-brand-navy p-12 text-white lg:flex lg:flex-col">
+        <img src="/brand/mark.png" alt="" aria-hidden className="pointer-events-none absolute -right-28 -bottom-24 w-[620px] opacity-[0.07]" />
+        <Logo size="xl" className="relative z-10 mt-6" />
+        <div className="relative z-10 mt-auto max-w-lg">
+          <div className="mb-5 h-[3px] w-20 bg-brand-gold" />
+          <h1 className="text-[42px] leading-[1.08] font-extrabold text-balance">Tu página web, <span className="text-brand-gold">siempre al día.</span></h1>
+          <p className="mt-5 text-lg text-indigo-100/70">Textos, secciones, botones, imágenes, anuncios, reseñas y contacto: todo se edita aquí y se publica al guardar.</p>
+        </div>
+        <div className="relative z-10 mt-10 flex gap-6 text-sm text-indigo-100/70"><span className="flex items-center gap-2"><ShieldCheck className="size-4 text-gold-300" /> Acceso independiente del CRM</span></div>
+      </section>
+      <section className="flex items-center justify-center p-6 sm:p-12">
+        <form onSubmit={submit} className="w-full max-w-sm">
+          <div className="mb-8 lg:hidden"><Logo size="lg" light={false} /></div>
+          <div className="text-xs font-bold tracking-[0.16em] text-gold-700 uppercase">Panel de la página web</div>
+          <h2 className="mt-1 text-[28px] font-extrabold">Iniciar sesión</h2>
+          <p className="mt-1.5 text-stone-500">Ingresa con tu usuario y contraseña del panel.</p>
+          {status && !status.configured && <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Aún no hay usuarios del panel. Agrega <code>PANEL_USER</code> y <code>PANEL_PASSWORD</code> en Easypanel → Entorno y dale Implementar.</p>}
+          <div className="mt-8 space-y-4">
+            <Field label="Usuario">
+              <div className="relative"><User className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-400" />
+                <Input autoComplete="username" autoCapitalize="none" required value={username} onChange={(e) => setUsername(e.target.value)} className="pl-9" autoFocus /></div>
+            </Field>
+            <Field label="Contraseña">
+              <div className="relative"><Lock className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-400" />
+                <Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="pl-9" /></div>
+            </Field>
+            {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
+            <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy}>Entrar</Button>
+          </div>
+          <p className="mt-10 text-xs text-stone-400">Acceso solo para el equipo autorizado. Toda actividad queda registrada.</p>
+        </form>
+      </section>
     </div>
   );
-  return <PanelShell />;
 }
 
 function PanelShell() {
-  const { user, logout } = useSession();
-  const meta = useMeta();
+  const { user, logout } = usePanel();
   const loc = useLocation();
   const [mobile, setMobile] = useState(false);
   useEffect(() => setMobile(false), [loc.pathname]);
@@ -73,11 +120,10 @@ function PanelShell() {
           <Avatar name={user!.name} size="sm" />
           <div className="min-w-0 flex-1 leading-tight">
             <div className="truncate text-[13px] font-semibold text-white">{user!.name}</div>
-            <div className="text-[11px] text-stone-500">{meta?.roles[user!.role] ?? user!.role}</div>
+            <div className="text-[11px] text-stone-500">{user!.owner ? 'Administrador del panel' : 'Editor'} · {user!.username}</div>
           </div>
           <button onClick={logout} className="rounded-md p-1.5 text-stone-500 hover:bg-ink-800 hover:text-white" title="Cerrar sesión" aria-label="Cerrar sesión"><LogOut className="size-4" /></button>
         </div>
-        {user!.role === 'admin' && <a href="/" className="mt-2 block rounded-lg px-2 py-1.5 text-center text-[12px] font-medium text-indigo-100/60 hover:bg-white/[0.05] hover:text-white">← Volver al CRM</a>}
       </div>
     </div>
   );
@@ -112,7 +158,7 @@ function PanelShell() {
               <Route path="resenas" element={<ReviewsPage />} />
               <Route path="contacto" element={<ContactTab data={site.data} onSaved={site.refetch} />} />
               <Route path="estilos" element={<StylesPage />} />
-              <Route path="cuenta" element={<Security />} />
+              <Route path="cuenta" element={<AccountPage />} />
               <Route path="*" element={<Navigate to={BASE} replace />} />
             </Routes>
           )}

@@ -280,7 +280,7 @@ export function siteImages() {
   for (const [page, html] of b.pages) for (const m of html.matchAll(/\/web\/assets\/img\/([\w.-]+)/g)) {
     if (!use.has(m[1])) use.set(m[1], new Set()); use.get(m[1]).add(page);
   }
-  const rows = new Map(db.prepare('SELECT i.*, u.name AS by_name FROM site_images i LEFT JOIN users u ON u.id = i.updated_by').all().map((r) => [r.name, r]));
+  const rows = new Map(db.prepare('SELECT i.*, COALESCE(i.updated_by_name, u.name) AS by_name FROM site_images i LEFT JOIN users u ON u.id = i.updated_by').all().map((r) => [r.name, r]));
   return [...use.entries()].map(([name, pages]) => {
     const f = path.join(SITE_DIR, 'assets/img', name); const r = rows.get(name);
     return { name, pages: [...pages], size: fs.existsSync(f) ? fs.statSync(f).size : 0, replaced: !!r, replaced_size: r?.size, updated_at: r?.updated_at, by: r?.by_name, url: `/web/assets/img/${name}${r ? '?v=' + r.updated_at.replace(/\D/g, '') : ''}` };
@@ -298,10 +298,10 @@ export function sniffImage(buf) {
   if (buf.length > 12 && buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP') return 'image/webp';
   return null;
 }
-export function saveImage(name, buf, mime, userId) {
+export function saveImage(name, buf, mime, byName) {
   fs.mkdirSync(IMG_DIR, { recursive: true });
   fs.writeFileSync(path.join(IMG_DIR, name), buf);
-  db.prepare("INSERT INTO site_images (name, mime, size, updated_by, updated_at) VALUES (?,?,?,?,datetime('now')) ON CONFLICT(name) DO UPDATE SET mime = excluded.mime, size = excluded.size, updated_by = excluded.updated_by, updated_at = excluded.updated_at").run(name, mime, buf.length, userId);
+  db.prepare("INSERT INTO site_images (name, mime, size, updated_by, updated_by_name, updated_at) VALUES (?,?,?,NULL,?,datetime('now')) ON CONFLICT(name) DO UPDATE SET mime = excluded.mime, size = excluded.size, updated_by = NULL, updated_by_name = excluded.updated_by_name, updated_at = excluded.updated_at").run(name, mime, buf.length, byName);
   invalidateSite();
 }
 export function removeImage(name) {
