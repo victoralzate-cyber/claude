@@ -169,6 +169,9 @@ const MIGRATIONS = [
   CREATE TABLE site_images (name TEXT PRIMARY KEY, mime TEXT NOT NULL, size INTEGER NOT NULL,
     updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')));
   `,
+  `
+  CREATE TABLE site_events (page TEXT NOT NULL, type TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (page, type, day));
+  `,
 ];
 
 function migrate() {
@@ -195,7 +198,7 @@ function migrate() {
     company_phone: '', company_email: '', company_nmls: '', company_website: '', company_address: '',
     disclaimer: 'Esto no es un compromiso de préstamo. Sujeto a aprobación de crédito, verificación y evaluación de la propiedad. Equal Housing Opportunity.',
     stale_days: '14', lock_warning_days: '7', goal_monthly_volume: '', goal_monthly_units: '',
-    reminders_enabled: '0', reminder_channels: 'email,sms', reminder_docs_days: '3', reminder_closing_days: '3', reminder_hour: '10', reminder_tz: 'America/New_York', inbox_notify_lo: '1', social_autolead: '1', sequences_enabled: '1', review_url: '',
+    reminders_enabled: '0', reminder_channels: 'email,sms', reminder_docs_days: '3', reminder_closing_days: '3', reminder_hour: '10', reminder_tz: 'America/New_York', inbox_notify_lo: '1', social_autolead: '1', sequences_enabled: '1', review_url: '', site_tools: '1',
   };
   const ins = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(defaults)) ins.run(k, v);

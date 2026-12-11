@@ -1,6 +1,7 @@
 // Website admin panel API (/api/site/*): admins and "Editor del sitio web" users.
 import { db, audit, getSettings } from '../db.js';
 import { requireUser } from '../auth.js';
+import { bookingProvider } from './public.js';
 import { sitePages, pageTexts, PAGE_LABELS, LANGS, CONTACT_FIELDS, sanitizeHtml, plainText, invalidateSite, siteImages, sniffImage, saveImage, removeImage } from '../site.js';
 
 const EDITORS = requireUser(['admin', 'web']);
@@ -11,10 +12,12 @@ export default async function siteRoutes(app) {
     const visits = db.prepare('SELECT COALESCE(SUM(visits),0) n FROM funnel_stats WHERE funnel = ? AND day >= ?');
     const leads = db.prepare("SELECT COUNT(*) n FROM loans WHERE funnel = ? AND created_at >= datetime('now', ?)");
     const edits = db.prepare('SELECT COUNT(*) n, MAX(updated_at) last FROM site_content WHERE page = ?');
+    const clicks = {};
+    for (const r of db.prepare('SELECT page, type, SUM(n) n FROM site_events WHERE day >= ? GROUP BY page, type').all(since(30))) (clicks[r.page] ||= {})[r.type] = r.n;
     const pages = sitePages().map((p) => {
       const f = 'web-' + p; const e = edits.get(p);
       const v30 = visits.get(f, since(30)).n; const l30 = leads.get(f, '-30 days').n;
-      return { page: p, label: PAGE_LABELS[p] || p, url: p === 'inicio' ? '/web' : `/web/${p}`, visits7: visits.get(f, since(7)).n, visits30: v30, leads30: l30, conv30: v30 ? Math.round((l30 / v30) * 1000) / 10 : 0, edits: e.n, last_edit: e.last, texts: (pageTexts(p) || []).length };
+      return { page: p, label: PAGE_LABELS[p] || p, url: p === 'inicio' ? '/web' : `/web/${p}`, visits7: visits.get(f, since(7)).n, visits30: v30, leads30: l30, conv30: v30 ? Math.round((l30 / v30) * 1000) / 10 : 0, edits: e.n, last_edit: e.last, texts: (pageTexts(p) || []).length, clicks: clicks[f] || {} };
     });
     const daily = db.prepare("SELECT day, SUM(visits) visits FROM funnel_stats WHERE funnel LIKE 'web-%' AND day >= ? GROUP BY day ORDER BY day").all(since(30));
     const dailyLeads = db.prepare("SELECT substr(created_at,1,10) day, COUNT(*) n FROM loans WHERE funnel LIKE 'web-%' AND created_at >= datetime('now','-30 days') GROUP BY day").all();
@@ -26,6 +29,8 @@ export default async function siteRoutes(app) {
     return {
       pages, daily, dailyLeads, changes, recentLeads: req.user.role === 'admin' ? recentLeads : [],
       contact: CONTACT_FIELDS.map((f) => ({ ...f, value: s[f.key] || '' })),
+      tools: s.site_tools !== '0', booking: { provider: bookingProvider(s.site_booking_url || ''), leads30: leads.get('web-agendar', '-30 days').n, visits30: visits.get('web-agendar', since(30)).n },
+      totalsClicks: Object.values(clicks).reduce((a, o) => { for (const [k, v] of Object.entries(o)) a[k] = (a[k] || 0) + v; return a; }, {}),
     };
   });
 
@@ -67,7 +72,10 @@ export default async function siteRoutes(app) {
       if (v && f.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return reply.code(400).send({ error: `${f.label}: correo no válido.` });
       if (v && f.type === 'url' && !/^https:\/\/[^\s"'<>]+$/.test(v)) return reply.code(400).send({ error: `${f.label}: el enlace debe empezar con https://` });
     }
-    db.transaction(() => { for (const f of CONTACT_FIELDS) if (f.key in b) up.run(f.key, String(b[f.key] ?? '').trim()); })();
+    db.transaction(() => {
+      for (const f of CONTACT_FIELDS) if (f.key in b) up.run(f.key, String(b[f.key] ?? '').trim());
+      if ('site_tools' in b) up.run('site_tools', b.site_tools ? '1' : '0');
+    })();
     invalidateSite();
     audit(req, 'update', 'site_contact', null, { fields: CONTACT_FIELDS.filter((f) => f.key in b).map((f) => f.key) });
     return { ok: true };

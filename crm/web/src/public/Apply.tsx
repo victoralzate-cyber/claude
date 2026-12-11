@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { Home, TrendingUp, RefreshCw, Hammer, Building2, Check, ArrowLeft, ArrowRight, ShieldCheck, Loader2, PartyPopper } from 'lucide-react';
+import { Home, TrendingUp, RefreshCw, Hammer, Building2, Check, ArrowLeft, ArrowRight, ShieldCheck, Loader2, PartyPopper, CalendarDays } from 'lucide-react';
 import { api } from '../lib/api';
 import { Logo } from '../components/Brand';
 
@@ -22,7 +22,10 @@ export type QuizPreset = { goal?: string; program?: string; employment?: string;
 /** The pre-qualification questionnaire, shared by /apply and every funnel landing page. */
 export function LeadQuiz({ lang, company, preset = {}, className }: { lang: 'es' | 'en'; company?: any; preset?: QuizPreset; className?: string }) {
   const params = new URLSearchParams(location.search);
-  const utm = Object.fromEntries(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].map((k) => [k, params.get(k) || undefined]));
+  // Visitors coming from the website keep the campaign (UTM) it stored and the page they came from.
+  const stored = (() => { try { return JSON.parse(sessionStorage.getItem('tvl-utm') || '{}'); } catch { return {}; } })();
+  const utm = Object.fromEntries(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].map((k) => [k, params.get(k) || stored[k] || undefined]));
+  const from = /^web-[a-z-]{2,30}$/.test(params.get('from') || '') ? params.get('from')! : undefined;
   const first = preset.goal ? 1 : 0;
   const [step, setStep] = useState(first);
   const [f, setF] = useState<any>({ source: params.get('source') || undefined, consent: false, goal: preset.goal || params.get('goal') || undefined, employment: preset.employment, price: Number(params.get('price')) || undefined, down_payment: Number(params.get('down')) || undefined, monthly_income: Number(params.get('income')) || undefined });
@@ -44,8 +47,9 @@ export function LeadQuiz({ lang, company, preset = {}, className }: { lang: 'es'
   async function submit() {
     setErr(''); setBusy(true);
     try {
-      const r = await api.post('/api/public/lead', { ...f, ...utm, funnel: preset.funnel || 'apply', program, purpose: goal?.purpose, occupancy: goal?.occupancy, language: lang });
-      setDone(r.portal);
+      const r = await api.post('/api/public/lead', { ...f, ...utm, funnel: preset.funnel || from || 'apply', page: from ? `Llegó desde la página web (${from.slice(4)})` : undefined, program, purpose: goal?.purpose, occupancy: goal?.occupancy, language: lang });
+      if (r.ref) try { sessionStorage.setItem('tvl-ref', JSON.stringify({ ref: r.ref, name: [f.first_name, f.last_name].filter(Boolean).join(' '), email: f.email || '', phone: f.phone || '' })); } catch { /* private mode */ }
+      setDone(r.portal || '');
     } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   }
   const opt = (active: boolean) => clsx('flex min-h-12 w-full items-center gap-3 rounded-xl border-2 px-4 py-3 text-left text-[15px] font-medium transition', active ? 'border-gold-500 bg-gold-50' : 'border-stone-200 bg-white hover:border-stone-300');
@@ -57,7 +61,10 @@ export function LeadQuiz({ lang, company, preset = {}, className }: { lang: 'es'
               <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-gold-100 text-gold-700"><PartyPopper className="size-7" /></div>
               <h2 className="text-2xl font-extrabold">{es ? `¡Listo, ${f.first_name}!` : `All set, ${f.first_name}!`}</h2>
               <p className="mx-auto mt-2 max-w-md text-stone-600">{es ? 'Recibimos tu información. Te contactaremos muy pronto para revisar tus opciones. Mientras tanto, puedes ver tu portal seguro y la lista de documentos.' : 'We received your information and will contact you shortly. Meanwhile, you can open your secure portal and document checklist.'}</p>
-              <a href={done} className="mt-6 inline-flex h-12 items-center gap-2 rounded-xl bg-ink-950 px-6 font-semibold text-white hover:bg-ink-800">{es ? 'Ir a mi portal' : 'Go to my portal'}<ArrowRight className="size-4" /></a>
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
+                <a href={`/agendar?from=${from || preset.funnel || 'apply'}`} className="inline-flex h-12 items-center gap-2 rounded-xl bg-brand-gold px-6 font-semibold text-ink-950 hover:brightness-105">{es ? 'Agendar mi cita' : 'Book my appointment'}<CalendarDays className="size-4" /></a>
+                {done && <a href={done} className="inline-flex h-12 items-center gap-2 rounded-xl bg-ink-950 px-6 font-semibold text-white hover:bg-ink-800">{es ? 'Ir a mi portal' : 'Go to my portal'}<ArrowRight className="size-4" /></a>}
+              </div>
             </div>
           ) : (
             <>

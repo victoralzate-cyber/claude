@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { Zap, Sprout, Gauge, Search, FileCheck, Gift, RotateCcw, Megaphone, MessageSquare, Mail, CheckSquare, Pencil, Plus, Trash2, Copy, ExternalLink, QrCode, Play, AlertTriangle, CheckCircle2, Undo2, FolderUp, Info, ChevronDown } from 'lucide-react';
+import { Zap, Sprout, Gauge, Search, FileCheck, Gift, RotateCcw, Megaphone, MessageSquare, Mail, CheckSquare, Pencil, Plus, Trash2, Copy, ExternalLink, QrCode, Play, AlertTriangle, CheckCircle2, Undo2, FolderUp, Info, ChevronDown, Globe } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useMeta, useSession } from '../lib/session';
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, PageLoader, Select, Tabs, Textarea, copyText, useConfirm, useToast } from '../components/ui';
@@ -11,7 +12,8 @@ import { FUNNEL_ICONS } from '../public/Funnel';
 type Step = { id: number; seq_key: string; delay_minutes: number; channel: 'sms' | 'email' | 'task'; subject?: string; body: string; subject_en?: string; body_en?: string };
 type Seq = { key: string; name: string; icon: string; trigger: string; goal: string; keep: string[]; stopOnReply: boolean; next?: string; active: boolean; enrolled: number; total: number; steps: Step[] };
 type FunnelRow = { slug: string; name: string; icon: string; partner: boolean; title: string; url: string; visits30: number; leads30: number; leads: number; apps: number; closed: number; volume: number };
-type Overview = { enabled: boolean; reviewUrl: string; channels: Record<string, boolean>; funnels: FunnelRow[]; sequences: Seq[]; byStage: Record<string, number>; lost: number; closed: number; quiet: { start: number; end: number; tz: string } };
+type WebRow = { key: string; label: string; url: string; visits30: number; leads30: number; leads: number; apps: number; closed: number; clicks: Record<string, number> };
+type Overview = { enabled: boolean; reviewUrl: string; channels: Record<string, boolean>; funnels: FunnelRow[]; web: WebRow[]; sequences: Seq[]; byStage: Record<string, number>; lost: number; closed: number; quiet: { start: number; end: number; tz: string } };
 
 const SEQ_ICONS: Record<string, any> = { zap: Zap, sprout: Sprout, gauge: Gauge, search: Search, filecheck: FileCheck, gift: Gift, rotate: RotateCcw };
 const CH = { sms: { label: 'SMS', icon: MessageSquare, tone: 'green' as const }, email: { label: 'Email', icon: Mail, tone: 'blue' as const }, task: { label: 'Tarea', icon: CheckSquare, tone: 'gold' as const } };
@@ -74,7 +76,7 @@ function JourneyMap({ data, remindersOn, go }: { data: Overview; remindersOn: bo
   const phases: { n: number; title: string; icon: any; text: string; items: string[]; count?: string; seqs?: string[]; warn?: string; tab?: 'pages' | 'seq' }[] = [
     { n: 1, title: 'Captación', icon: Megaphone, tab: 'pages', count: `${leads30} leads de embudos (30 días)`,
       text: 'Todas las puertas de entrada crean el lead en el CRM automáticamente, con su origen y puntaje.',
-      items: ['9 páginas de captación por nicho + formulario general', 'Calculadora pública', 'Facebook / Instagram Lead Ads', 'Mensajes directos de Messenger, Instagram y WhatsApp', 'Realtors aliados y referidos', 'Código QR para volantes y eventos'] },
+      items: ['Sitio web (4 páginas) con formularios, agenda de citas y herramientas', '9 páginas de captación por nicho + formulario general', 'Calculadora pública', 'Facebook / Instagram Lead Ads', 'Mensajes directos de Messenger, Instagram y WhatsApp', 'Realtors aliados y referidos', 'Código QR para volantes y eventos'] },
     { n: 2, title: 'Respuesta inmediata (menos de 5 minutos)', icon: Zap, seqs: ['nuevo_lead'], count: `${st('lead')} en Nuevo lead`,
       text: 'SMS automático en 1 minuto y tarea para llamar. Si el lead es caliente (puntaje 65+), la tarea sale con 🔥 y prioridad alta.',
       items: ['SMS de bienvenida al instante', 'Email de bienvenida con su portal', 'Tarea 🔥 “llamar ya”'] },
@@ -136,9 +138,34 @@ function JourneyMap({ data, remindersOn, go }: { data: Overview; remindersOn: bo
 function Pages({ data }: { data: Overview }) {
   const toast = useToast();
   const base = data.funnels[0]?.url.replace(/\/f\/.*$/, '') || location.origin;
-  const extra = [{ name: 'Formulario general', url: `${base}/apply` }, { name: 'Calculadora pública', url: `${base}/calculadora` }];
+  const extra = [{ name: 'Formulario general', url: `${base}/apply` }, { name: 'Calculadora pública', url: `${base}/calculadora` }, { name: 'Agenda de citas', url: `${base}/agendar` }];
+  const c = (w: WebRow, k: string) => w.clicks[k] || 0;
   return (
     <div className="space-y-5">
+      <Card>
+        <CardHeader title="Sitio web" subtitle="Cada página y cada botón alimenta el CRM: formularios, llamadas, WhatsApp, citas y herramientas (últimos 30 días)"
+          action={<Link to="/sitio"><Button size="sm" icon={<Globe className="size-4" />}>Administrar sitio</Button></Link>} />
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead><tr className="border-y border-stone-200 bg-stone-50 text-left text-xs font-semibold text-stone-500 uppercase">
+              <th className="px-4 py-2.5">Página</th><th className="px-3 py-2.5 text-right">Visitas</th><th className="px-3 py-2.5 text-right">Leads</th><th className="px-3 py-2.5 text-right">Llamadas</th><th className="px-3 py-2.5 text-right">WhatsApp</th><th className="px-3 py-2.5 text-right">Citas</th><th className="px-3 py-2.5 text-right">Herramientas</th><th className="px-3 py-2.5 text-right">Cerrados</th><th className="px-4 py-2.5" />
+            </tr></thead>
+            <tbody>{(data.web || []).map((w) => (
+              <tr key={w.key} className="border-b border-stone-100 last:border-0">
+                <td className="px-4 py-2.5"><div className="font-semibold text-ink-900">{w.label}</div><div className="text-xs text-stone-500">{w.url}</div></td>
+                <td className="px-3 py-2.5 text-right tabular">{w.visits30}</td>
+                <td className="px-3 py-2.5 text-right font-semibold tabular">{w.leads30}</td>
+                <td className="px-3 py-2.5 text-right tabular">{c(w, 'call')}</td>
+                <td className="px-3 py-2.5 text-right tabular">{c(w, 'whatsapp')}</td>
+                <td className="px-3 py-2.5 text-right tabular">{c(w, 'booking')}</td>
+                <td className="px-3 py-2.5 text-right tabular">{c(w, 'apply') + c(w, 'calculator') + c(w, 'program')}</td>
+                <td className="px-3 py-2.5 text-right tabular">{w.closed}</td>
+                <td className="px-4 py-2.5 text-right"><a href={w.url} target="_blank" rel="noreferrer"><Button size="sm" icon={<ExternalLink className="size-3.5" />} aria-label="Abrir" /></a></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </Card>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {data.funnels.map((f) => {
           const Icon = FUNNEL_ICONS[f.icon];

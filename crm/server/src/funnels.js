@@ -5,6 +5,7 @@ import { config } from './config.js';
 import { STAGES } from './domain.js';
 import { loanContext, renderTemplate, sendMessage, channelsAvailable } from './notify.js';
 import { logActivity, loanHooks } from './loans.js';
+import { sitePages, PAGE_LABELS } from './site.js';
 
 const M = 1, H = 60, D = 1440;
 
@@ -350,11 +351,18 @@ export function funnelOverview() {
   const totals = Object.fromEntries(db.prepare('SELECT seq_key, COUNT(*) n FROM enrollments GROUP BY seq_key').all().map((r) => [r.seq_key, r.n]));
   const activeMap = Object.fromEntries(db.prepare('SELECT key, active FROM sequences').all().map((r) => [r.key, !!r.active]));
   const sequences = SEQUENCES.map((s) => ({ ...s, active: activeMap[s.key] ?? true, enrolled: counts[s.key] || 0, total: totals[s.key] || 0, steps: stepsOf(s.key) }));
+  const clicks = {};
+  for (const r of db.prepare('SELECT page, type, SUM(n) n FROM site_events WHERE day >= ? GROUP BY page, type').all(since)) (clicks[r.page] ||= {})[r.type] = r.n;
+  const web = [...sitePages().filter((p) => !['terminos', 'privacidad'].includes(p)), 'agendar'].map((p) => {
+    const k = 'web-' + p; const r = L[k] || {};
+    return { key: k, label: p === 'agendar' ? 'Agenda de citas' : PAGE_LABELS[p] || p, url: p === 'agendar' ? '/agendar' : p === 'inicio' ? '/web' : `/web/${p}`,
+      visits30: visits[k] || 0, leads30: r.n30 || 0, leads: r.n || 0, apps: r.apps || 0, closed: r.closed || 0, volume: r.volume || 0, clicks: clicks[k] || {} };
+  });
   const st = getSettings();
   const byStage = Object.fromEntries(db.prepare("SELECT stage, COUNT(*) n FROM loans WHERE status = 'active' GROUP BY stage").all().map((r) => [r.stage, r.n]));
   const lost = db.prepare("SELECT COUNT(*) n FROM loans WHERE status IN ('lost','on_hold')").get().n;
   const closed = db.prepare("SELECT COUNT(*) n FROM loans WHERE status = 'closed'").get().n;
-  return { enabled: st.sequences_enabled !== '0', reviewUrl: st.review_url || '', channels: channelsAvailable(), funnels, sequences, byStage, lost, closed,
+  return { enabled: st.sequences_enabled !== '0', reviewUrl: st.review_url || '', channels: channelsAvailable(), funnels, web, sequences, byStage, lost, closed,
     quiet: { start: QUIET_START, end: QUIET_END, tz: st.reminder_tz || 'America/New_York' } };
 }
 

@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
-import { Globe, Eye, Users, MousePointerClick, PenLine, ExternalLink, Search, Undo2, Save, ImageUp, Phone, Mail, Calendar, Camera, PlayCircle, ThumbsUp, MessageCircle, Info, Copy, History } from 'lucide-react';
+import { Globe, Eye, Users, MousePointerClick, PenLine, ExternalLink, Search, Undo2, Save, ImageUp, Phone, Mail, Calendar, Camera, PlayCircle, ThumbsUp, MessageCircle, Info, Copy, History, Check } from 'lucide-react';
 import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 import { fdatetime } from '../lib/format';
@@ -11,9 +11,9 @@ import { PageHeader } from '../components/bits';
 import { Segmented, TrendChart, fmtInt } from '../components/charts';
 
 type Lang = 'es' | 'en' | 'pt';
-type PageRow = { page: string; label: string; url: string; visits7: number; visits30: number; leads30: number; conv30: number; edits: number; last_edit: string | null; texts: number };
+type PageRow = { page: string; label: string; url: string; visits7: number; visits30: number; leads30: number; conv30: number; edits: number; last_edit: string | null; texts: number; clicks: Record<string, number> };
 type Contact = { key: string; label: string; type: string; original: string; value: string };
-type Overview = { pages: PageRow[]; daily: { day: string; visits: number }[]; dailyLeads: { day: string; n: number }[]; changes: { page: string; key: string; lang: string; updated_at: string; by_name: string }[]; recentLeads: { id: number; funnel: string; program: string; lead_score: number; created_at: string; name: string }[]; contact: Contact[] };
+type Overview = { pages: PageRow[]; daily: { day: string; visits: number }[]; dailyLeads: { day: string; n: number }[]; changes: { page: string; key: string; lang: string; updated_at: string; by_name: string }[]; recentLeads: { id: number; funnel: string; program: string; lead_score: number; created_at: string; name: string }[]; contact: Contact[]; tools: boolean; booking: { provider: string; leads30: number; visits30: number }; totalsClicks: Record<string, number> };
 type Item = { key: string; kind: 'seo' | 'html' | 'option' | 'alt' | 'aria' | 'error' | 'legal'; section: string; original: Record<Lang, string>; value: Record<Lang, string | null>; preview: string };
 type Img = { name: string; pages: string[]; size: number; replaced: boolean; replaced_size?: number; updated_at?: string; by?: string; url: string };
 
@@ -33,10 +33,10 @@ export default function Site() {
     <div className="mx-auto max-w-[1200px]">
       <PageHeader title="Sitio web" subtitle="Edita los textos, datos de contacto e imágenes de tu página. Los cambios se publican al guardar."
         actions={<a href="/web" target="_blank" rel="noopener"><Button variant="primary" icon={<ExternalLink className="size-4" />}>Ver sitio</Button></a>} />
-      <Tabs value={tab} onChange={setTab} className="mb-5" tabs={[{ key: 'overview', label: 'Resumen' }, { key: 'texts', label: 'Textos' }, { key: 'contact', label: 'Contacto y enlaces' }, { key: 'images', label: 'Imágenes' }]} />
+      <Tabs value={tab} onChange={setTab} className="mb-5" tabs={[{ key: 'overview', label: 'Resumen' }, { key: 'texts', label: 'Textos' }, { key: 'contact', label: 'Contacto, agenda y conexiones' }, { key: 'images', label: 'Imágenes' }]} />
       {tab === 'overview' && <OverviewTab data={data} edit={edit} />}
       {tab === 'texts' && <TextsTab pages={data.pages} page={page} setPage={setPage} onSaved={refetch} />}
-      {tab === 'contact' && <ContactTab contact={data.contact} onSaved={refetch} />}
+      {tab === 'contact' && <ContactTab data={data} onSaved={refetch} />}
       {tab === 'images' && <ImagesTab pages={data.pages} onSaved={refetch} />}
     </div>
   );
@@ -48,6 +48,7 @@ function OverviewTab({ data, edit }: { data: Overview; edit: (p: string) => void
   const v30 = data.pages.reduce((a, p) => a + p.visits30, 0);
   const l30 = data.pages.reduce((a, p) => a + p.leads30, 0);
   const edits = data.pages.reduce((a, p) => a + p.edits, 0);
+  const tc = data.totalsClicks || {};
   const chart = useMemo(() => {
     const out = [];
     for (let i = 29; i >= 0; i--) {
@@ -66,6 +67,14 @@ function OverviewTab({ data, edit }: { data: Overview; edit: (p: string) => void
         <Stat label="Cambios publicados" value={edits} icon={<PenLine className="size-4" />} sub="Textos editados sobre el original" tone="dark" />
       </div>
       <Card>
+        <CardHeader title="Cómo te contactan desde la web" subtitle="Cada botón tiene su propio flujo y se cuenta por separado (30 días)" />
+        <div className="grid grid-cols-2 gap-3 px-5 pb-5 sm:grid-cols-3 lg:grid-cols-6">
+          {[['Formularios', l30, Users], ['Llamadas', tc.call || 0, Phone], ['WhatsApp', tc.whatsapp || 0, MessageCircle], ['Citas (botón Agendar)', tc.booking || 0, Calendar], ['Pre-calificación y calculadora', (tc.apply || 0) + (tc.calculator || 0), MousePointerClick], ['Programas especializados', tc.program || 0, Globe]].map(([l, v, I]: any) => (
+            <div key={l} className="rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200"><I className="size-4 text-gold-600" /><div className="mt-2 font-display text-2xl font-bold text-ink-950 tabular">{v}</div><div className="text-xs text-stone-500">{l}</div></div>
+          ))}
+        </div>
+      </Card>
+      <Card>
         <CardHeader title="Tráfico del sitio" subtitle="Últimos 30 días" />
         <TrendChart data={chart} height={230} highlightLast={false} metrics={[{ key: 'visits', label: 'Visitas', fmt: fmtInt }, { key: 'leads', label: 'Leads', fmt: fmtInt }]} />
       </Card>
@@ -74,7 +83,7 @@ function OverviewTab({ data, edit }: { data: Overview; edit: (p: string) => void
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="border-y border-stone-200 bg-stone-50 text-left text-xs font-semibold text-stone-500 uppercase">
-              <th className="px-4 py-2.5">Página</th><th className="px-3 py-2.5 text-right">Visitas 7 d</th><th className="px-3 py-2.5 text-right">Visitas 30 d</th><th className="px-3 py-2.5 text-right">Leads 30 d</th><th className="px-3 py-2.5 text-right">Conversión</th><th className="px-3 py-2.5">Último cambio</th><th className="px-4 py-2.5" />
+              <th className="px-4 py-2.5">Página</th><th className="px-3 py-2.5 text-right">Visitas 7 d</th><th className="px-3 py-2.5 text-right">Visitas 30 d</th><th className="px-3 py-2.5 text-right">Leads 30 d</th><th className="px-3 py-2.5 text-right">Llamadas</th><th className="px-3 py-2.5 text-right">WhatsApp</th><th className="px-3 py-2.5 text-right">Citas</th><th className="px-3 py-2.5 text-right">Conversión</th><th className="px-3 py-2.5">Último cambio</th><th className="px-4 py-2.5" />
             </tr></thead>
             <tbody>
               {data.pages.map((p) => (
@@ -83,6 +92,9 @@ function OverviewTab({ data, edit }: { data: Overview; edit: (p: string) => void
                   <td className="px-3 py-3 text-right tabular">{p.visits7}</td>
                   <td className="px-3 py-3 text-right tabular">{p.visits30}</td>
                   <td className="px-3 py-3 text-right font-semibold tabular">{p.leads30}</td>
+                  <td className="px-3 py-3 text-right tabular">{p.clicks?.call || 0}</td>
+                  <td className="px-3 py-3 text-right tabular">{p.clicks?.whatsapp || 0}</td>
+                  <td className="px-3 py-3 text-right tabular">{p.clicks?.booking || 0}</td>
                   <td className="px-3 py-3 text-right tabular">{p.conv30}%</td>
                   <td className="px-3 py-3 text-xs text-stone-500">{p.last_edit ? fdatetime(p.last_edit) : 'Original'}{p.edits > 0 && <Badge tone="gold" className="ml-2">{p.edits} editados</Badge>}</td>
                   <td className="px-4 py-3"><div className="flex justify-end gap-1.5">
@@ -207,33 +219,66 @@ function TextRow({ it, lang, page, onSaved }: { it: Item; lang: Lang; page: stri
   );
 }
 
-function ContactTab({ contact, onSaved }: { contact: Contact[]; onSaved: () => void }) {
+function ContactTab({ data, onSaved }: { data: Overview; onSaved: () => void }) {
   const toast = useToast();
-  const [f, setF] = useState<Record<string, string>>(Object.fromEntries(contact.map((c) => [c.key, c.value])));
+  const contact = data.contact;
+  const [f, setF] = useState<Record<string, any>>({ ...Object.fromEntries(contact.map((c) => [c.key, c.value])), site_tools: data.tools });
   const [busy, setBusy] = useState(false);
   async function save() {
     setBusy(true);
     try { await api.put('/api/site/contact', f); toast('Datos publicados en todas las páginas ✓'); onSaved(); } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
   }
   const show = (c: Contact) => (c.type === 'phone' ? `(${c.original.slice(0, 3)}) ${c.original.slice(3, 6)}-${c.original.slice(6)}` : c.original);
+  const book = String(f.site_booking_url || '');
+  const provider = /^https:\/\/([\w-]+\.)?calendly\.com\//i.test(book) ? 'Calendly' : /^https:\/\/(calendar\.google\.com|calendar\.app\.google)\//i.test(book) ? 'Google Calendar' : book ? 'Otro enlace' : '';
+  const field = (c: Contact) => {
+    const Icon = CONTACT_ICON[c.key] || Globe;
+    return (
+      <Field key={c.key} label={c.label} hint={c.original ? <>Actual en el sitio: <span className="font-medium text-stone-700">{f[c.key] || show(c)}</span></> : undefined}>
+        <div className="relative"><Icon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-400" />
+          <Input className="pl-9" value={f[c.key] || ''} placeholder={c.original ? show(c) : 'https://calendly.com/tu-usuario/30min'} inputMode={c.type === 'phone' ? 'tel' : c.type === 'email' ? 'email' : 'url'} onChange={(e) => setF({ ...f, [c.key]: e.target.value })} /></div>
+      </Field>
+    );
+  };
+  const bookingField = contact.find((c) => c.key === 'site_booking_url')!;
   return (
-    <Card>
-      <CardHeader title="Contacto y enlaces" subtitle="Se cambian en todas las páginas a la vez: botones de llamar, WhatsApp, correo, agendar cita y redes sociales. Deja un campo vacío para usar el valor original." />
-      <div className="grid gap-4 px-5 pb-5 md:grid-cols-2">
-        {contact.map((c) => {
-          const Icon = CONTACT_ICON[c.key] || Globe;
-          return (
-            <Field key={c.key} label={c.label} hint={<>Actual en el sitio: <span className="font-medium text-stone-700">{f[c.key] || show(c)}</span></>}>
-              <div className="relative"><Icon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-400" />
-                <Input className="pl-9" value={f[c.key] || ''} placeholder={show(c)} inputMode={c.type === 'phone' ? 'tel' : c.type === 'email' ? 'email' : 'url'} onChange={(e) => setF({ ...f, [c.key]: e.target.value })} /></div>
-            </Field>
-          );
-        })}
-      </div>
-      <div className="flex justify-end gap-2 border-t border-stone-100 px-5 py-4">
-        <Button variant="primary" icon={<Save className="size-4" />} loading={busy} onClick={save}>Guardar y publicar</Button>
-      </div>
-    </Card>
+    <div className="space-y-5">
+      <Card>
+        <CardHeader title="Agenda de citas" subtitle="Todos los botones “Agendar” de la web abren tu página /agendar: primero guarda al cliente en el CRM y después le muestra tu calendario." />
+        <div className="grid gap-5 px-5 pb-5 lg:grid-cols-[1fr_340px]">
+          <div className="space-y-3">
+            {field(bookingField)}
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              {provider ? <Badge tone="green" dot>Conectado: {provider}</Badge> : <Badge tone="gold" dot>Sin calendario: el cliente deja su horario preferido y te sale una tarea para llamarlo</Badge>}
+              <span className="text-stone-400">·</span><span className="text-stone-500">{data.booking.visits30} visitas y {data.booking.leads30} leads en /agendar (30 días)</span>
+              <a href="/agendar" target="_blank" rel="noopener" className="inline-flex items-center gap-1 font-medium text-gold-700 hover:underline"><ExternalLink className="size-3.5" />Probar</a>
+            </div>
+          </div>
+          <div className="rounded-xl bg-stone-50 p-4 text-sm text-stone-600 ring-1 ring-stone-200">
+            <div className="mb-2 font-semibold text-ink-900">¿Qué enlace pego?</div>
+            <p><span className="font-semibold">Calendly (recomendado):</span> el enlace de tu evento, por ejemplo <span className="font-mono text-xs">https://calendly.com/usuario/30min</span>. La cita se registra sola en el CRM y crea la tarea “Preparar la llamada”.</p>
+            <p className="mt-2"><span className="font-semibold">Google Calendar:</span> en tu calendario → Agenda de citas → Compartir → copia el enlace. El cliente confirma con el botón “Ya agendé mi cita”.</p>
+          </div>
+        </div>
+      </Card>
+      <Card>
+        <CardHeader title="Contacto y redes" subtitle="Llamadas y WhatsApp tienen cada uno su propio botón y su propio conteo. Se cambian en todas las páginas a la vez; deja vacío para usar el valor original." />
+        <div className="grid gap-4 px-5 pb-5 md:grid-cols-2">{contact.filter((c) => c.key !== 'site_booking_url').map(field)}</div>
+      </Card>
+      <Card>
+        <CardHeader title="Conexión con el CRM" />
+        <div className="space-y-3 px-5 pb-5 text-sm text-stone-600">
+          <label className="flex items-start gap-3"><input type="checkbox" checked={!!f.site_tools} onChange={(e) => setF({ ...f, site_tools: e.target.checked })} className="mt-0.5 size-4 accent-[#03002e]" />
+            <span><span className="font-semibold text-ink-900">Mostrar “Herramientas gratis” en la web</span> (antes del pie de página): pre-calificación en 2 minutos, calculadora, agenda de citas y los programas especializados de tus embudos.</span></label>
+          <ul className="grid gap-2 md:grid-cols-2">
+            {['Formularios de la web → lead en el Pipeline con página de origen, programa, puntaje y campaña (UTM)', 'Realtors → se crean como aliados con sus tareas', 'Seguimiento automático (Embudos) arranca solo con cada lead', 'Si el cliente ya existe, no se duplica: se avisa con una tarea “volvió a escribir”'].map((x) => (
+              <li key={x} className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />{x}</li>
+            ))}
+          </ul>
+        </div>
+      </Card>
+      <div className="flex justify-end"><Button variant="primary" icon={<Save className="size-4" />} loading={busy} onClick={save}>Guardar y publicar</Button></div>
+    </div>
   );
 }
 

@@ -59,7 +59,13 @@ def rewrite_links(src):
     # href="/" and href="/#anchor"  (also inside JSON strings: href=\"/\")
     src = re.sub(r'href=(\\?")/(#[^"\\]*)?(\\?")', lambda m: f'href={m.group(1)}{BASE or "/"}{m.group(2) or ""}{m.group(3)}', src)
     src = re.sub(rf'href=(\\?")/({pages})(?=[#"\\?])', lambda m: f'href={m.group(1)}{BASE}/{m.group(2)}', src)
-    return src
+    return fix_options(src)
+
+
+def fix_options(src):
+    # Two different investor options shared one value; each now feeds its own flow in the CRM.
+    return re.sub(r'value="Invertir: Multifamily o nueva construcción">(\s*)Nueva construcción',
+                  r'value="Invertir: Nueva construcción">\1Nueva construcción', src)
 
 
 FORM_SEND = re.compile(r"fetch\(GHL_WEBHOOK,\{method:'POST',mode:'no-cors',keepalive:true,body:new URLSearchParams\(payload\)\}\)\s*\.then\(showSuccess,showSuccess\);?")

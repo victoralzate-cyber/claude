@@ -78,7 +78,7 @@ export default function PublicCalculator() {
       else { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); }
     } catch { /* cancelled */ }
   }
-  const applyHref = `/apply?source=calculadora&lang=${lang}&goal=${prog === 'inv' ? 'invest' : 'buy'}&price=${Math.round(r.price)}&down=${Math.round(r.price * v.down / 100)}${mode === 'afford' ? `&income=${v.income}` : ''}`;
+  const applyHref = `/apply?source=calculadora&lang=${lang}&goal=${prog === 'inv' ? 'invest' : 'buy'}&price=${Math.round(r.price)}&down=${Math.round(r.price * v.down / 100)}${mode === 'afford' ? `&income=${v.income}` : ''}${/^web-[a-z-]{2,30}$/.test(new URLSearchParams(location.search).get('from') || '') ? `&from=${new URLSearchParams(location.search).get('from')}` : ''}`;
   const company = info?.company;
 
   return (

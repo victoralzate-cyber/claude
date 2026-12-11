@@ -8,6 +8,10 @@ import { config } from './config.js';
 export const SITE_DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../site');
 const IMG_DIR = path.join(config.dataDir, 'site-img');
 export const LANGS = ['es', 'en', 'pt'];
+// The original code sent "Agendar" to a GHL calendar; every booking button now opens /agendar,
+// which captures the lead in the CRM first and then shows Calendly or Google Calendar.
+const GHL_BOOKING = 'https://api.leadconnectorhq.com/widget/bookings/calendario-tony-valdes-loans';
+const bookingHref = (page) => `/agendar?from=web-${page}`;
 export const PAGE_LABELS = {
   inicio: 'Inicio', inversionistas: 'Inversionistas', realtors: 'Realtors', 'primeros-compradores': 'Primeros compradores',
   terminos: 'Términos', privacidad: 'Privacidad',
@@ -18,7 +22,7 @@ export const CONTACT_FIELDS = [
   { key: 'site_phone', label: 'Teléfono para llamadas', type: 'phone', original: '7708656771' },
   { key: 'site_whatsapp', label: 'WhatsApp', type: 'phone', original: '7708653002' },
   { key: 'site_email', label: 'Correo', type: 'email', original: 'info@tonyvaldesloans.com' },
-  { key: 'site_booking_url', label: 'Enlace para agendar cita', type: 'url', original: 'https://api.leadconnectorhq.com/widget/bookings/calendario-tony-valdes-loans' },
+  { key: 'site_booking_url', label: 'Calendario para citas (Calendly o Google Calendar)', type: 'url', original: '' },
   { key: 'site_instagram', label: 'Instagram', type: 'url', original: 'https://www.instagram.com/tonyvaldesloans/' },
   { key: 'site_youtube', label: 'YouTube', type: 'url', original: 'https://www.youtube.com/@TonyValdesLoans' },
   { key: 'site_facebook', label: 'Facebook', type: 'url', original: 'https://www.facebook.com/tonyvaldesloanss/' },
@@ -150,7 +154,7 @@ export const plainText = (v) => String(v ?? '').replace(/<[^>]*>/g, '').replace(
 function contactMap() {
   const s = getSettings(); const pairs = [];
   for (const f of CONTACT_FIELDS) {
-    const v = (s[f.key] || '').trim(); if (!v || v === f.original) continue;
+    const v = (s[f.key] || '').trim(); if (!f.original || !v || v === f.original) continue;
     if (f.type === 'phone') {
       const d = v.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); if (d.length !== 10) continue;
       pairs.push([`+1${f.original}`, `+1${d}`], [`wa.me/1${f.original}`, `wa.me/1${d}`], [fmtPhone(f.original), fmtPhone(d)],
@@ -184,7 +188,9 @@ export function renderPage(page) {
     if (es._title) html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${es._title}</title>`).replace(/(<meta property="og:title" content=")[^"]*/, `$1${es._title}`);
     if (es._desc) html = html.replace(/(<meta name="description" content=")[^"]*/, `$1${es._desc}`).replace(/(<meta property="og:description" content=")[^"]*/, `$1${es._desc}`);
   }
-  html = withImgVersions(replaceAll(html, contactMap()), imageVersions());
+  html = withImgVersions(replaceAll(html, [[GHL_BOOKING, bookingHref(page)], ...contactMap()]), imageVersions());
+  if (getSettings().site_tools !== '0') html = injectTools(html, page);
+  html = html.replace('</head>', '<link rel="stylesheet" href="/web/assets/css/tvl-crm.css">\n</head>');
   cache.set('p:' + page, html);
   return html;
 }
@@ -204,9 +210,44 @@ export function renderScript(file) {
       js = lines.join('\n');
     }
   }
-  js = replaceAll(js, contactMap());
+  js = replaceAll(js, [[GHL_BOOKING, bookingHref(page)], ...contactMap()]);
   cache.set('j:' + file, js);
   return js;
+}
+
+// ---------- CRM tools inside the website ----------
+// Specialised landing pages (/f/:slug) offered on each page, most relevant first.
+const PAGE_PROGRAMS = {
+  inicio: ['primera-casa', 'self-employed', 'itin', 'veteranos', 'inversionistas', 'refinanciamiento', 'credito'],
+  inversionistas: ['inversionistas', 'fix-flip', 'refinanciamiento', 'self-employed', 'itin'],
+  'primeros-compradores': ['primera-casa', 'credito', 'itin', 'veteranos', 'self-employed'],
+  realtors: ['realtors', 'primera-casa', 'itin', 'self-employed', 'inversionistas'],
+};
+const PROGRAM_LABELS = {
+  'primera-casa': ['Primera casa', 'First home', 'Primeira casa'], 'self-employed': ['Self-employed / 1099', 'Self-employed / 1099', 'Autônomos / 1099'],
+  itin: ['Préstamos con ITIN', 'ITIN loans', 'Empréstimos com ITIN'], veteranos: ['Veteranos (VA)', 'Veterans (VA)', 'Veteranos (VA)'],
+  inversionistas: ['DSCR / inversión', 'DSCR / investment', 'DSCR / investimento'], 'fix-flip': ['Fix & Flip', 'Fix & Flip', 'Fix & Flip'],
+  refinanciamiento: ['Refinanciar', 'Refinance', 'Refinanciar'], credito: ['Mejorar mi crédito', 'Improve my credit', 'Melhorar meu crédito'],
+  realtors: ['Programa para Realtors', 'Realtor program', 'Programa para Realtors'],
+};
+const T3 = (es, en, pt) => `<span data-tl="es">${es}</span><span data-tl="en">${en}</span><span data-tl="pt">${pt}</span>`;
+function injectTools(html, page) {
+  const progs = PAGE_PROGRAMS[page];
+  if (!progs || !html.includes('<footer')) return html;
+  const from = `web-${page}`;
+  const card = (href, type, icon, t, d, cta) => `<a class="tvlx-card" href="${href}" data-ev="${type}"><span class="tvlx-ic" aria-hidden="true">${icon}</span><strong>${t}</strong><span class="tvlx-d">${d}</span><span class="tvlx-cta">${cta} →</span></a>`;
+  const block = `<section class="tvlx" id="herramientas-crm" aria-labelledby="tvlx-h"><div class="tvlx-in">
+<p class="tvlx-k">${T3('Herramientas gratis', 'Free tools', 'Ferramentas grátis')}</p>
+<h2 id="tvlx-h">${T3('Da el siguiente paso hoy', 'Take the next step today', 'Dê o próximo passo hoje')}</h2>
+<div class="tvlx-grid">
+${card(`/apply?from=${from}`, 'apply', '✓', T3('Pre-calificación en 2 minutos', 'Pre-qualify in 2 minutes', 'Pré-qualificação em 2 minutos'), T3('Sin afectar tu crédito. Recibes tu portal seguro y la lista de documentos.', 'No impact on your credit. Get your secure portal and document checklist.', 'Sem afetar seu crédito. Receba seu portal seguro e a lista de documentos.'), T3('Empezar', 'Start', 'Começar'))}
+${card(`/calculadora?from=${from}`, 'calculator', '$', T3('Calculadora de pagos', 'Payment calculator', 'Calculadora de pagamentos'), T3('Calcula tu pago mensual, inicial y cuánto puedes comprar.', 'Estimate your monthly payment, down payment and buying power.', 'Calcule sua parcela mensal, entrada e quanto pode comprar.'), T3('Calcular', 'Calculate', 'Calcular'))}
+${card(bookingHref(page), 'booking', '📅', T3('Agenda tu cita', 'Book your appointment', 'Agende sua consulta'), T3('Escoge el día y la hora que mejor te funcionen.', 'Pick the day and time that work best for you.', 'Escolha o dia e o horário que funcionam melhor.'), T3('Agendar', 'Book', 'Agendar'))}
+</div>
+<p class="tvlx-p">${T3('Programas especializados:', 'Specialized programs:', 'Programas especializados:')} ${progs.map((p) => `<a href="/f/${p}?from=${from}" data-ev="program">${T3(...PROGRAM_LABELS[p])}</a>`).join('')}</p>
+</div></section>
+`;
+  return html.replace('<footer', block + '<footer');
 }
 
 // ---------- images ----------

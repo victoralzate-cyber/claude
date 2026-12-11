@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { db, audit, getSettings } from '../db.js';
 import { STAGES, MILESTONES, PROGRAMS, LEAD_SOURCES } from '../domain.js';
 import { storeFile, encryptText, sha256 } from '../crypto.js';
@@ -242,21 +243,58 @@ export default async function publicRoutes(app) {
         .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${String(v).slice(0, 120)}`).join('\n') || undefined,
     }, req.ip);
     if (r.code) return reply.code(r.code).send({ error: r.error });
-    if (map.sequence && r.portal && !r.existing) {
-      const l = db.prepare('SELECT id FROM loans WHERE portal_token = ?').get(r.portal.slice(3));
-      if (l) { stopEnrollments(l.id, 'pidió ayuda con su crédito', (x) => x.key === 'nuevo_lead'); enroll(l.id, map.sequence); }
+    if (map.sequence && r.id && !r.existing) { stopEnrollments(r.id, 'pidió ayuda con su crédito', (x) => x.key === 'nuevo_lead'); enroll(r.id, map.sequence); }
+    return { ok: true, ref: bookingRef(r.id) };
+  });
+
+  // ---------- website: clicks on call / WhatsApp / booking / tools ----------
+  const EVENT_TYPES = new Set(['call', 'whatsapp', 'email', 'booking', 'apply', 'calculator', 'program']);
+  app.post('/api/public/web-event', { config: { rateLimit: { max: 40, timeWindow: '1 minute' } }, bodyLimit: 1024 }, async (req) => {
+    const page = String(req.body?.page || ''); const type = String(req.body?.type || '');
+    if (/^web-[a-z-]{2,30}$/.test(page) && EVENT_TYPES.has(type)) {
+      db.prepare("INSERT INTO site_events (page, type, day, n) VALUES (?, ?, date('now'), 1) ON CONFLICT(page, type, day) DO UPDATE SET n = n + 1").run(page, type);
     }
+    return { ok: true };
+  });
+
+  // ---------- appointments (Calendly or Google Calendar) ----------
+  app.get('/api/public/booking', async () => {
+    const s = getSettings(); const url = (s.site_booking_url || '').trim();
+    return { provider: bookingProvider(url), url, phone: s.site_phone || '', whatsapp: s.site_whatsapp || '' };
+  });
+  app.post('/api/public/booked', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } }, bodyLimit: 4096 }, async (req, reply) => {
+    const id = checkBookingRef(req.body?.ref);
+    if (!id) return reply.code(400).send({ error: 'Referencia inválida' });
+    const loan = db.prepare("SELECT l.id, l.lo_id, b.first_name FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.id = ?").get(id);
+    if (!loan) return reply.code(404).send({ error: 'No encontrado' });
+    if (db.prepare("SELECT 1 FROM activities WHERE loan_id = ? AND body LIKE '📅 Agendó%' AND created_at >= datetime('now','-1 hour')").get(id)) return { ok: true };
+    const provider = req.body?.provider === 'google' ? 'Google Calendar' : 'Calendly';
+    const confirmed = req.body?.provider !== 'google';
+    logActivity(id, 'portal', `📅 Agendó una cita por ${provider}${confirmed ? '' : ' (lo indicó el cliente)'}. Revisa la fecha y hora en tu ${provider}.`, { actor: 'Agenda web' });
+    db.prepare("INSERT INTO tasks (loan_id, title, due_date, priority, assigned_to, automated) VALUES (?,?,date('now'),'high',?,1)")
+      .run(id, `📅 ${loan.first_name} agendó cita (${provider}): confirmar y preparar la llamada`, loan.lo_id ?? null);
+    stopEnrollments(id, 'agendó una cita', (x) => x.key === 'nuevo_lead');
     return { ok: true };
   });
 
   // ---------- public lead / pre-qualification form ----------
   app.post('/api/public/lead', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } } }, async (req, reply) => {
     const r = createPublicLead(req.body || {}, req.ip);
-    return r.code ? reply.code(r.code).send({ error: r.error }) : r;
+    return r.code ? reply.code(r.code).send({ error: r.error }) : { ok: true, portal: r.portal, existing: r.existing, ref: r.id ? bookingRef(r.id) : undefined };
   });
 }
 
 /** Creates a lead from any public form (funnels, /apply, the website). Returns {code, error} when invalid. */
+// Opaque reference the booking page uses to tie an appointment to the lead it just created.
+export const bookingRef = (id) => (id ? `${id}.${crypto.createHmac('sha256', config.key).update('book:' + id).digest('base64url').slice(0, 22)}` : undefined);
+function checkBookingRef(ref) {
+  const m = /^(\d{1,9})\.([\w-]{22})$/.exec(String(ref || ''));
+  if (!m) return null;
+  const want = bookingRef(Number(m[1])).split('.')[1];
+  return crypto.timingSafeEqual(Buffer.from(want), Buffer.from(m[2])) ? Number(m[1]) : null;
+}
+export const bookingProvider = (url) => (/^https:\/\/([\w-]+\.)?calendly\.com\//i.test(url) ? 'calendly' : /^https:\/\/(calendar\.google\.com|calendar\.app\.google)\//i.test(url) ? 'google' : url ? 'link' : '');
+
 export function createPublicLead(d, ip) {
   if (d.website) return { ok: true }; // honeypot: bots fill hidden field
   const first = String(d.first_name || '').trim().slice(0, 80), last = String(d.last_name || '').trim().slice(0, 80);
@@ -267,10 +305,11 @@ export function createPublicLead(d, ip) {
   const again = matchSender({ phone, email });
   const recent = again?.loanId && db.prepare("SELECT id, portal_token FROM loans WHERE id = ? AND status = 'active' AND created_at >= datetime('now', '-30 days')").get(again.loanId);
   if (recent) {
-    logActivity(recent.id, 'portal', `El cliente volvió a escribir desde ${d.funnel ? `"${d.funnel}"` : 'la web'}${d.message ? `:\n${String(d.message).slice(0, 1000)}` : ''}`, { actor: 'Formulario web' });
+    logActivity(recent.id, 'portal', `El cliente volvió a escribir desde ${d.funnel ? `"${d.funnel}"` : 'la web'}${d.goal_text ? `\nObjetivo: ${String(d.goal_text).slice(0, 200)}` : ''}${d.message ? `\n${String(d.message).slice(0, 1000)}` : ''}`, { actor: 'Formulario web' });
     const lo = db.prepare('SELECT lo_id FROM loans WHERE id = ?').get(recent.id);
     db.prepare("INSERT INTO tasks (loan_id, title, due_date, priority, assigned_to, automated) VALUES (?,?,date('now'),'high',?,1)").run(recent.id, `🔁 ${first} volvió a llenar el formulario: llamar hoy`, lo?.lo_id ?? null);
-    return { ok: true, portal: `/p/${recent.portal_token}`, existing: true };
+    // Never hand out an existing client's portal link to whoever typed their phone or email.
+    return { ok: true, existing: true, id: recent.id };
   }
   const program = PROGRAMS[d.program] ? d.program : 'conventional';
   const funnel = funnelBySlug(d.funnel) && !funnelBySlug(d.funnel).partner ? funnelBySlug(d.funnel) : null;
@@ -303,5 +342,5 @@ export function createPublicLead(d, ip) {
   })();
   audit({ ip, actor: 'lead-form' }, 'lead_created', 'loan', id);
   const l = db.prepare('SELECT portal_token FROM loans WHERE id = ?').get(id);
-  return { ok: true, portal: `/p/${l.portal_token}` };
+  return { ok: true, portal: `/p/${l.portal_token}`, id };
 }

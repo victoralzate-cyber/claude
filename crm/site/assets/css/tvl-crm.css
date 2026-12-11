@@ -1,0 +1,20 @@
+/* Herramientas del CRM dentro de la página web (sección inyectada antes del pie de página). */
+.tvlx{background:#03002E;color:#fff;padding:72px 20px;font-family:"Montserrat",system-ui,-apple-system,"Segoe UI",sans-serif}
+.tvlx-in{max-width:1200px;margin:0 auto}
+.tvlx-k{margin:0 0 8px;color:#D9B23F;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.tvlx h2{margin:0 0 28px;font-size:clamp(26px,3.4vw,38px);line-height:1.15;font-weight:800;color:#fff}
+.tvlx-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.tvlx-card{display:flex;flex-direction:column;gap:8px;padding:24px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(217,178,63,.35);color:#fff;text-decoration:none;transition:transform .2s,border-color .2s,background .2s}
+.tvlx-card:hover,.tvlx-card:focus-visible{transform:translateY(-3px);border-color:#F4E478;background:rgba(255,255,255,.09)}
+.tvlx-ic{display:inline-flex;width:44px;height:44px;align-items:center;justify-content:center;border-radius:12px;background:linear-gradient(90deg,#B07908,#D9B23F 50%,#F4E478);color:#03002E;font-size:20px;font-weight:800}
+.tvlx-card strong{font-size:18px;font-weight:700}
+.tvlx-d{color:rgba(255,255,255,.72);font-size:14.5px;line-height:1.5;flex:1}
+.tvlx-cta{color:#F4E478;font-weight:700;font-size:14px}
+.tvlx-p{margin:28px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:rgba(255,255,255,.72);font-size:14px}
+.tvlx-p a{padding:7px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.22);color:#fff;text-decoration:none;font-weight:600;font-size:13.5px}
+.tvlx-p a:hover,.tvlx-p a:focus-visible{border-color:#F4E478;color:#F4E478}
+.tvlx [data-tl]{display:none}
+html[data-tl="es"] .tvlx [data-tl="es"],html[data-tl="en"] .tvlx [data-tl="en"],html[data-tl="pt"] .tvlx [data-tl="pt"]{display:inline}
+.tvlx-book{display:inline-flex;align-items:center;gap:8px;margin-top:16px;padding:12px 20px;border-radius:12px;background:linear-gradient(90deg,#B07908,#D9B23F 50%,#F4E478);color:#03002E!important;font-weight:800;text-decoration:none}
+@media (max-width:860px){.tvlx-grid{grid-template-columns:1fr}.tvlx{padding:56px 18px}}
+@media (prefers-reduced-motion:reduce){.tvlx-card{transition:none}}
