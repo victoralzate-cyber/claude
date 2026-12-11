@@ -99,3 +99,14 @@ export const SIGNATURE_TEMPLATES = [
   { key: 'thirdparty', title: 'Autorización para compartir información con terceros',
     body: 'Yo, {nombre_completo}, autorizo a {empresa} a compartir el estado de mi solicitud de préstamo ({numero}) con mi agente de bienes raíces ({realtor}), la compañía de título y las demás partes necesarias para completar la transacción de la propiedad en {direccion}.\n\nEsta autorización no incluye compartir mi número de Seguro Social ni mis documentos financieros completos.' },
 ];
+
+/** Quick replies for the conversations inbox (seeded once, editable in Settings → Plantillas). */
+export const QUICK_REPLIES = [
+  { key: 'qr_recibido', name: '⚡ Recibido, lo reviso', body: '¡Gracias {nombre}! Ya lo recibí ✅ Lo reviso y te confirmo hoy mismo.' },
+  { key: 'qr_llamada', name: '⚡ ¿Hablamos por teléfono?', body: 'Hola {nombre}, ¿tienes 10 minutos para una llamada rápida? Te explico el siguiente paso. ¿Qué hora te queda mejor hoy?' },
+  { key: 'qr_estatus', name: '⚡ Estatus del préstamo', body: 'Hola {nombre} 👋 Tu préstamo {numero} está en la etapa: {etapa}. Puedes ver el avance y los documentos pendientes en tu portal: {portal}' },
+  { key: 'qr_ilegible', name: '⚡ Documento ilegible', body: 'Hola {nombre}, el documento que enviaste no se ve completo o claro. ¿Me lo puedes enviar de nuevo? Tip: foto con buena luz, las 4 esquinas visibles, o el PDF original. Súbelo aquí: {portal}' },
+  { key: 'qr_completo', name: '⚡ Archivo completo', body: '¡Excelente noticia {nombre}! 🎉 Ya tenemos todos tus documentos. Tu archivo pasa a revisión y te aviso en cuanto tengamos respuesta.' },
+  { key: 'qr_cierre', name: '⚡ Confirmar cierre', body: 'Hola {nombre} 🏡 Tu cierre está programado para el {fecha_cierre}. Trae tu ID con foto. Antes de enviar cualquier wire, confirma las instrucciones por teléfono con el title: nunca solo por email.' },
+  { key: 'qr_gracias', name: '⚡ Gracias / referidos', body: '¡Gracias por tu confianza {nombre}! 🙌 Si conoces a alguien que quiera comprar, invertir o refinanciar, con gusto lo ayudo. — {lo_nombre}' },
+];

@@ -9,6 +9,7 @@ import {
 import { api } from '../lib/api';
 import { useMeta, programName, stageName, useSession } from '../lib/session';
 import { money, pct, fdate, fdatetime, relTime, daysUntil, fullName, fileSize, waLink, formatPhone, todayStr } from '../lib/format';
+import { ConversationPanel } from '../components/Conversation';
 import { Button, Card, CardHeader, Field, Input, MoneyInput, Modal, PageLoader, Select, Tabs, Textarea, Badge, Avatar, Empty, Progress, useToast, useConfirm, copyText } from '../components/ui';
 import { StageBadge, LockBadge, KV } from '../components/bits';
 import type { Loan, Item, FileRec, Task, Activity, Partner, Template, Borrower } from '../lib/types';
@@ -139,7 +140,7 @@ export default function LoanDetail() {
 
       <Tabs className="mt-6" value={tab} onChange={setTab} tabs={[
         { key: 'summary', label: 'Resumen' }, { key: 'details', label: 'Detalles del préstamo' },
-        { key: 'docs', label: 'Documentos', count: pending.length }, { key: 'tasks', label: 'Tareas', count: openTasks.length }, { key: 'messages', label: 'Mensajes' },
+        { key: 'docs', label: 'Documentos', count: pending.length }, { key: 'tasks', label: 'Tareas', count: openTasks.length }, { key: 'messages', label: 'Conversación' },
       ]} />
 
       <div className="mt-6">
@@ -147,7 +148,7 @@ export default function LoanDetail() {
         {tab === 'details' && <Details loan={l} refresh={refresh} />}
         {tab === 'docs' && <Docs data={data} refresh={refresh} goMsg={() => setTab('messages')} />}
         {tab === 'tasks' && <LoanTasks loanId={l.id} tasks={data.tasks} refresh={refresh} />}
-        {tab === 'messages' && <Messages data={data} refresh={refresh} />}
+        {tab === 'messages' && <div className="space-y-6"><ConversationPanel loanId={l.id} className="h-[640px]" /><Messages data={data} refresh={refresh} /></div>}
       </div>
 
       <LostModal open={lostOpen} onClose={() => setLostOpen(false)} onSave={(r) => setStatus('lost', r)} reasons={meta?.lostReasons ?? []} />
@@ -546,7 +547,7 @@ function Messages({ data, refresh }: { data: Detail; refresh: () => void }) {
   const { data: templates } = useQuery<Template[]>({ queryKey: ['templates'], queryFn: () => api.get('/api/templates') });
   const [tplId, setTplId] = useState<number | ''>('');
   const [channel, setChannel] = useState<'whatsapp' | 'email' | 'sms'>('whatsapp');
-  const [to, setTo] = useState<{ borrower: boolean; realtor: boolean }>({ borrower: true, realtor: false });
+  const [to, setTo] = useState<{ borrower: boolean; realtor: boolean }>({ borrower: !data.realtor, realtor: !!data.realtor });
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
@@ -588,7 +589,7 @@ function Messages({ data, refresh }: { data: Detail; refresh: () => void }) {
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
       <Card>
-        <CardHeader title="Enviar mensaje" subtitle="Las plantillas se llenan solas con los datos de este préstamo" />
+        <CardHeader title="Mensaje al Realtor o a varios" subtitle="Para escribir al cliente usa la conversación de arriba" />
         <div className="space-y-4 px-5 pb-5">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Plantilla"><Select value={tplId} onChange={(e) => setTplId(e.target.value ? Number(e.target.value) : '')}><option value="">— Mensaje libre —</option>{templates?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select></Field>

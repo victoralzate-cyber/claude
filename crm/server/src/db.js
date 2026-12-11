@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import { config } from './config.js';
-import { DEFAULT_AUTOMATIONS, DEFAULT_TEMPLATES } from './domain.js';
+import { DEFAULT_AUTOMATIONS, DEFAULT_TEMPLATES, QUICK_REPLIES } from './domain.js';
 
 export const db = new Database(config.dbFile);
 db.pragma('journal_mode = WAL');
@@ -124,6 +124,16 @@ const MIGRATIONS = [
   );
   CREATE INDEX reminder_loan ON reminder_log(loan_id, kind);
   `,
+  `
+  ALTER TABLE messages ADD COLUMN direction TEXT NOT NULL DEFAULT 'out';
+  ALTER TABLE messages ADD COLUMN read_at TEXT;
+  ALTER TABLE messages ADD COLUMN sender TEXT;
+  ALTER TABLE messages ADD COLUMN ext_id TEXT;
+  UPDATE messages SET read_at = created_at;
+  CREATE INDEX messages_loan ON messages(loan_id, created_at);
+  CREATE INDEX messages_unread ON messages(direction, read_at);
+  CREATE UNIQUE INDEX messages_ext ON messages(ext_id) WHERE ext_id IS NOT NULL;
+  `,
 ];
 
 function migrate() {
@@ -137,6 +147,10 @@ function migrate() {
     const ins = db.prepare('INSERT INTO templates (key, name, channel, subject, body) VALUES (?,?,?,?,?)');
     for (const t of DEFAULT_TEMPLATES) ins.run(t.key, t.name, t.channel, t.subject, t.body);
   }
+  {
+    const ins = db.prepare('INSERT OR IGNORE INTO templates (key, name, channel, subject, body) VALUES (?,?,?,?,?)');
+    for (const t of QUICK_REPLIES) ins.run(t.key, t.name, 'any', t.subject || null, t.body);
+  }
   if (!db.prepare('SELECT 1 FROM automations LIMIT 1').get()) {
     const ins = db.prepare('INSERT INTO automations (stage, action, title, days, template, recipient) VALUES (?,?,?,?,?,?)');
     for (const a of DEFAULT_AUTOMATIONS) ins.run(a.stage, a.action, a.title || null, a.days || 0, a.template || null, a.to || null);
@@ -146,7 +160,7 @@ function migrate() {
     company_phone: '', company_email: '', company_nmls: '', company_website: '', company_address: '',
     disclaimer: 'Esto no es un compromiso de préstamo. Sujeto a aprobación de crédito, verificación y evaluación de la propiedad. Equal Housing Opportunity.',
     stale_days: '14', lock_warning_days: '7', goal_monthly_volume: '', goal_monthly_units: '',
-    reminders_enabled: '0', reminder_channels: 'email,sms', reminder_docs_days: '3', reminder_closing_days: '3', reminder_hour: '10', reminder_tz: 'America/New_York',
+    reminders_enabled: '0', reminder_channels: 'email,sms', reminder_docs_days: '3', reminder_closing_days: '3', reminder_hour: '10', reminder_tz: 'America/New_York', inbox_notify_lo: '1',
   };
   const ins = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(defaults)) ins.run(k, v);

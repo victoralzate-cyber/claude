@@ -85,7 +85,7 @@ export const channelsAvailable = () => ({ email: !!transport, sms: !!config.twil
  * the message is stored with status "not_sent" so nothing is ever reported as delivered falsely.
  */
 export async function sendMessage({ loanId, channel, to, subject, body, userId }) {
-  const info = db.prepare('INSERT INTO messages (loan_id, channel, recipient, subject, body, user_id) VALUES (?,?,?,?,?,?)')
+  const info = db.prepare("INSERT INTO messages (loan_id, channel, recipient, subject, body, user_id, direction, read_at) VALUES (?,?,?,?,?,?,'out',datetime('now'))")
     .run(loanId ?? null, channel, to, subject ?? null, body, userId ?? null);
   const id = info.lastInsertRowid;
   let status = 'sent', error = null;
@@ -99,6 +99,8 @@ export async function sendMessage({ loanId, channel, to, subject, body, userId }
     } else if (channel === 'whatsapp') {
       if (!config.twilio?.whatsappFrom) throw new Error('WhatsApp (Twilio) no configurado');
       await sendSms(to, body, true);
+    } else if (channel === 'portal') {
+      // Stored only: the client reads it in their secure portal.
     } else throw new Error('Canal no soportado');
   } catch (e) { status = 'not_sent'; error = e.message; }
   db.prepare('UPDATE messages SET status = ?, error = ? WHERE id = ?').run(status, error, id);
@@ -108,4 +110,15 @@ export async function sendMessage({ loanId, channel, to, subject, body, userId }
       JSON.stringify({ to, status, error }), userId ?? null, userId ? null : 'Automatización');
   }
   return { id, status, error };
+}
+
+/** Sends a short notice without adding it to the conversation (e.g. "you have a new message in your portal"). */
+export async function sendNotice(channel, to, subject, body) {
+  try {
+    if (!to) return false;
+    if (channel === 'email' && transport) { await transport.sendMail({ from: config.smtp.from, to, subject, text: body, html: brandedEmail(subject, body) }); return true; }
+    if (channel === 'sms' && config.twilio?.from) { await sendSms(to, body); return true; }
+    if (channel === 'whatsapp' && config.twilio?.whatsappFrom) { await sendSms(to, body, true); return true; }
+  } catch (e) { console.error('notice:', e.message); }
+  return false;
 }

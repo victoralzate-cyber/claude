@@ -1,0 +1,264 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import clsx from 'clsx';
+import { AlertTriangle, Check, CheckCheck, Copy, ExternalLink, FileUp, Globe, Mail, MessageCircle, MessageSquare, Phone, Plus, Send, Smartphone, X, Zap } from 'lucide-react';
+import { api } from '../lib/api';
+import { useMeta, stageName } from '../lib/session';
+import { fdate, formatPhone, waLink } from '../lib/format';
+import { Avatar, Badge, Button, Input, Modal, Spinner, copyText, useToast } from './ui';
+import type { Template } from '../lib/types';
+
+export type Channel = 'portal' | 'whatsapp' | 'whatsapp_link' | 'sms' | 'email';
+type Msg = { id: number | string; channel: Channel; subject?: string; body: string; status: string; error?: string; direction: 'in' | 'out'; sender?: string; created_at: string; author?: string };
+type Conv = {
+  loan: { id: number; number: string; stage: string; status: string; program: string; portal_token: string };
+  borrower: { id: number; first_name: string; last_name: string; entity_name?: string; phone?: string; email?: string; language?: string };
+  messages: Msg[]; pendingItems: { id: number; name: string; status: string }[]; markedRead: number;
+};
+
+export const CH: Record<Channel, { label: string; icon: typeof Mail; cls: string }> = {
+  portal: { label: 'Portal', icon: Globe, cls: 'text-indigo-600' },
+  whatsapp: { label: 'WhatsApp', icon: MessageCircle, cls: 'text-emerald-600' },
+  whatsapp_link: { label: 'WhatsApp (app)', icon: MessageCircle, cls: 'text-emerald-600' },
+  sms: { label: 'SMS', icon: Smartphone, cls: 'text-sky-600' },
+  email: { label: 'Email', icon: Mail, cls: 'text-amber-700' },
+};
+const URL_RE = /(https?:\/\/[^\s]+)/g;
+export function Linkify({ text, className }: { text: string; className?: string }) {
+  return <>{text.split(URL_RE).map((part, i) => (i % 2 ? <a key={i} href={part} target="_blank" rel="noopener noreferrer" className={className ?? 'underline underline-offset-2 break-all'}>{part}</a> : part))}</>;
+}
+const toDate = (s: string) => new Date(s.replace(' ', 'T') + (s.includes('Z') ? '' : 'Z'));
+const hhmm = (s: string) => toDate(s).toLocaleTimeString('es-US', { hour: 'numeric', minute: '2-digit' });
+const dayKey = (s: string) => toDate(s).toLocaleDateString('en-CA');
+const dayLabel = (s: string) => {
+  const k = dayKey(s); const today = new Date().toLocaleDateString('en-CA');
+  const y = new Date(Date.now() - 864e5).toLocaleDateString('en-CA');
+  return k === today ? 'Hoy' : k === y ? 'Ayer' : fdate(k, { weekday: 'long', day: 'numeric', month: 'long' });
+};
+
+const DOCS_ES = 'Hola {nombre} 👋 Para avanzar con tu préstamo necesitamos estos documentos:\n\n{lista}\n\nPuedes subirlos de forma segura (cifrados) desde tu celular aquí: {portal}\n\nCualquier duda me escribes por aquí. — {lo_nombre}';
+const DOCS_EN = 'Hi {nombre} 👋 To move your loan forward we need these documents:\n\n{lista}\n\nYou can upload them securely (encrypted) from your phone here: {portal}\n\nAny questions, just reply here. — {lo_nombre}';
+
+export function ConversationPanel({ loanId, showLoanLink = false, className }: { loanId: number; showLoanLink?: boolean; className?: string }) {
+  const meta = useMeta();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { data, refetch } = useQuery<Conv>({ queryKey: ['conversation', loanId], queryFn: () => api.get(`/api/loans/${loanId}/conversation`), refetchInterval: 10_000 });
+  const { data: templates } = useQuery<Template[]>({ queryKey: ['templates'], queryFn: () => api.get('/api/templates') });
+  const [channel, setChannel] = useState<Channel | null>(null);
+  const [body, setBody] = useState('');
+  const [subject, setSubject] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [quick, setQuick] = useState(false);
+  const [docs, setDocs] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
+  const taRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => { if (data?.markedRead) { qc.invalidateQueries({ queryKey: ['inbox'] }); qc.invalidateQueries({ queryKey: ['inbox-count'] }); } }, [data?.markedRead, qc]);
+  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [data?.messages.length, loanId]);
+  useEffect(() => { setChannel(null); setBody(''); setSubject(''); }, [loanId]);
+
+  const b = data?.borrower;
+  const avail = useMemo(() => {
+    const c = meta?.channels;
+    const r: Record<Channel, string | null> = {
+      portal: null,
+      whatsapp: !c?.whatsapp ? 'WhatsApp automático no configurado (Twilio)' : !b?.phone ? 'El cliente no tiene teléfono' : null,
+      whatsapp_link: !b?.phone ? 'El cliente no tiene teléfono' : null,
+      sms: !c?.sms ? 'SMS no configurado (Twilio)' : !b?.phone ? 'El cliente no tiene teléfono' : null,
+      email: !c?.email ? 'Email no configurado (SMTP)' : !b?.email ? 'El cliente no tiene email' : null,
+    };
+    return r;
+  }, [meta, b]);
+  const order: Channel[] = meta?.channels.whatsapp ? ['portal', 'whatsapp', 'sms', 'email'] : ['portal', 'whatsapp_link', 'sms', 'email'];
+  const lastIn = data?.messages.filter((m) => m.direction === 'in').at(-1)?.channel;
+  const fallback: Channel = lastIn && !avail[lastIn] ? lastIn : lastIn === 'whatsapp' && !avail.whatsapp_link ? 'whatsapp_link' : 'portal';
+  const ch: Channel = channel ?? fallback;
+
+  if (!data || !meta) return <div className={clsx('flex items-center justify-center', className)}><Spinner className="size-7" /></div>;
+  const name = b!.entity_name || `${b!.first_name} ${b!.last_name}`.trim();
+
+  async function render(text: string) { return (await api.post(`/api/loans/${loanId}/render`, { subject: '', body: text })).body as string; }
+  async function useTemplate(t: Template) {
+    setQuick(false);
+    const r = await api.post(`/api/loans/${loanId}/render`, { subject: t.subject || '', body: t.body });
+    setBody((x) => (x.trim() ? x.trimEnd() + '\n\n' : '') + r.body);
+    if (r.subject && !subject) setSubject(r.subject);
+    taRef.current?.focus();
+  }
+  async function send() {
+    const text = body.trim();
+    if (!text || busy) return;
+    if (avail[ch]) return toast(avail[ch]!, 'error');
+    setBusy(true);
+    try {
+      if (ch === 'whatsapp_link') {
+        const link = waLink(b!.phone, text);
+        if (!link) throw new Error('El cliente no tiene teléfono');
+        window.open(link, '_blank', 'noopener');
+        await api.post(`/api/loans/${loanId}/activities`, { type: 'whatsapp', body: `WhatsApp a ${name}:\n${text}` });
+        toast('WhatsApp abierto en tu teléfono/computadora · quedó registrado');
+      } else {
+        const r = await api.post(`/api/loans/${loanId}/chat`, { channel: ch, body: text, subject });
+        if (r.status !== 'sent') toast(`No se envió: ${r.error}`, 'error');
+        else toast(ch === 'portal' ? (r.notified ? `Publicado en el portal · aviso enviado por ${r.notified === 'email' ? 'email' : 'SMS'}` : 'Publicado en el portal del cliente') : 'Mensaje enviado');
+      }
+      setBody(''); setSubject('');
+      refetch(); qc.invalidateQueries({ queryKey: ['inbox'] });
+    } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
+  }
+
+  const qr = (templates || []).filter((t) => t.key?.startsWith('qr_'));
+  const others = (templates || []).filter((t) => !t.key?.startsWith('qr_'));
+  let lastDay = '';
+
+  return (
+    <div className={clsx('flex min-h-0 flex-col overflow-hidden rounded-xl bg-white ring-1 ring-stone-200', className)}>
+      {/* header */}
+      <div className="flex items-center gap-3 border-b border-stone-200 px-4 py-3">
+        <Avatar name={name} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2"><span className="truncate font-semibold text-ink-950">{name}</span><Badge tone="dark" className="hidden sm:inline-flex">{stageName(meta, data.loan.stage)}</Badge></div>
+          <div className="flex flex-wrap gap-x-3 text-xs text-stone-500">
+            <span>{data.loan.number}</span>
+            {b!.phone && <span>{formatPhone(b!.phone)}</span>}
+            {b!.email && <span className="truncate">{b!.email}</span>}
+          </div>
+        </div>
+        {b!.phone && <a href={`tel:${b!.phone}`} className="rounded-lg p-2 text-stone-500 hover:bg-stone-100 hover:text-ink-950" title="Llamar"><Phone className="size-4" /></a>}
+        {showLoanLink && <Link to={`/loans/${loanId}`} className="flex items-center gap-1 rounded-lg px-2.5 py-2 text-sm font-medium text-gold-700 hover:bg-gold-50"><ExternalLink className="size-4" /><span className="hidden sm:inline">Préstamo</span></Link>}
+      </div>
+
+      {/* messages */}
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-canvas/60 px-4 py-4">
+        {!data.messages.length && (
+          <div className="mx-auto mt-10 max-w-sm text-center text-sm text-stone-500">
+            <MessageSquare className="mx-auto mb-3 size-8 text-stone-300" />
+            Aún no hay conversación. Escribe abajo: puedes publicar en el portal del cliente o enviar por WhatsApp, SMS o email.
+          </div>
+        )}
+        {data.messages.map((m) => {
+          const showDay = dayKey(m.created_at) !== lastDay; lastDay = dayKey(m.created_at);
+          const C = CH[m.channel] || CH.portal;
+          const out = m.direction === 'out';
+          return (
+            <div key={m.id}>
+              {showDay && <div className="my-3 text-center"><span className="rounded-full bg-white px-3 py-1 text-[11px] font-medium text-stone-500 capitalize ring-1 ring-stone-200">{dayLabel(m.created_at)}</span></div>}
+              <div className={clsx('flex', out ? 'justify-end' : 'justify-start')}>
+                <div className={clsx('max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[14px] leading-relaxed shadow-sm sm:max-w-[75%]',
+                  out ? (m.status === 'not_sent' ? 'rounded-br-md bg-red-50 text-red-950 ring-1 ring-red-200' : 'rounded-br-md bg-ink-950 text-white') : 'rounded-bl-md bg-white text-ink-950 ring-1 ring-stone-200')}>
+                  {m.subject && <div className={clsx('mb-1 text-xs font-semibold', out && m.status !== 'not_sent' ? 'text-gold-300' : 'text-stone-500')}>{m.subject}</div>}
+                  <div className="break-words whitespace-pre-wrap"><Linkify text={m.body} /></div>
+                  <div className={clsx('mt-1.5 flex items-center justify-end gap-1.5 text-[11px]', out && m.status !== 'not_sent' ? 'text-indigo-100/60' : 'text-stone-400')}>
+                    <C.icon className="size-3" /><span>{C.label}</span><span>·</span>
+                    {out && m.author && <><span>{m.author.split(' ')[0]}</span><span>·</span></>}
+                    <span>{hhmm(m.created_at)}</span>
+                    {out && (m.status === 'not_sent' ? <span className="flex items-center gap-0.5 font-semibold text-red-600" title={m.error}><AlertTriangle className="size-3" />No enviado</span>
+                      : m.status === 'opened' ? <Check className="size-3.5" /> : <CheckCheck className="size-3.5 text-gold-300" />)}
+                  </div>
+                  {out && m.status === 'not_sent' && m.error && <div className="mt-1 text-[11px] text-red-700">{m.error}</div>}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+        <div ref={endRef} />
+      </div>
+
+      {/* composer */}
+      <div className="border-t border-stone-200 bg-white p-3">
+        <div className="mb-2 flex flex-wrap items-center gap-1.5">
+          {order.map((c) => {
+            const C = CH[c]; const why = avail[c];
+            return (
+              <button key={c} type="button" onClick={() => setChannel(c)} title={why || undefined}
+                className={clsx('flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ring-1 transition',
+                  ch === c ? 'bg-ink-950 text-white ring-ink-950' : why ? 'text-stone-400 ring-stone-200' : 'text-stone-600 ring-stone-300 hover:bg-stone-50')}>
+                <C.icon className={clsx('size-3.5', ch !== c && !why && C.cls)} />{C.label}{why && <span className="size-1.5 rounded-full bg-amber-400" />}
+              </button>
+            );
+          })}
+          <div className="ml-auto flex gap-1">
+            <div className="relative">
+              <Button size="sm" icon={<Zap className="size-4" />} onClick={() => setQuick((x) => !x)}>Respuestas</Button>
+              {quick && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setQuick(false)} />
+                  <div className="absolute right-0 bottom-10 z-40 max-h-80 w-80 overflow-y-auto rounded-xl bg-white p-1.5 shadow-xl ring-1 ring-stone-200">
+                    <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide text-stone-400 uppercase">Respuestas rápidas</div>
+                    {qr.map((t) => <button key={t.id} onClick={() => useTemplate(t)} className="block w-full rounded-lg px-2.5 py-2 text-left hover:bg-stone-50"><div className="text-sm font-medium">{t.name.replace(/^⚡\s*/, '')}</div><div className="line-clamp-1 text-xs text-stone-500">{t.body}</div></button>)}
+                    {others.length > 0 && <div className="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-stone-400 uppercase">Plantillas</div>}
+                    {others.map((t) => <button key={t.id} onClick={() => useTemplate(t)} className="block w-full rounded-lg px-2.5 py-2 text-left text-sm hover:bg-stone-50">{t.name}</button>)}
+                  </div>
+                </>
+              )}
+            </div>
+            <Button size="sm" variant="gold" icon={<FileUp className="size-4" />} onClick={() => setDocs(true)}>Pedir documentos</Button>
+          </div>
+        </div>
+        {avail[ch] && <p className="mb-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-800">{avail[ch]}. Usa Portal o WhatsApp (app).</p>}
+        {ch === 'portal' && <p className="mb-2 text-xs text-stone-500">Se publica en el portal seguro del cliente{meta.channels.email || meta.channels.sms ? ' y le avisamos por email/SMS que tiene un mensaje nuevo' : ''}.</p>}
+        {ch === 'whatsapp_link' && <p className="mb-2 text-xs text-stone-500">Se abre WhatsApp con el texto listo para enviar desde tu número. Las respuestas llegan a tu WhatsApp, no aquí.</p>}
+        {ch === 'email' && <Input className="mb-2" placeholder={`Asunto (por defecto: Tu préstamo ${data.loan.number})`} value={subject} onChange={(e) => setSubject(e.target.value)} />}
+        <div className="flex items-end gap-2">
+          <textarea ref={taRef} rows={Math.min(6, Math.max(2, body.split('\n').length))} value={body} onChange={(e) => setBody(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); } }}
+            placeholder={`Escribe a ${b!.first_name}… (Ctrl + Enter para enviar)`}
+            className="min-h-[52px] flex-1 resize-none rounded-xl border border-stone-300 px-3.5 py-2.5 text-[14px] outline-none focus:border-gold-500 focus:ring-3 focus:ring-gold-200/60" />
+          <div className="flex flex-col gap-1.5">
+            <button type="button" onClick={() => copyText(body, toast)} className="rounded-lg p-2 text-stone-400 hover:bg-stone-100 hover:text-ink-950" title="Copiar"><Copy className="size-4" /></button>
+            <Button variant="primary" loading={busy} onClick={send} disabled={!body.trim() || !!avail[ch]} icon={<Send className="size-4" />}><span className="hidden sm:inline">{ch === 'whatsapp_link' ? 'Abrir' : 'Enviar'}</span></Button>
+          </div>
+        </div>
+      </div>
+
+      <DocRequest open={docs} onClose={() => setDocs(false)} loanId={loanId} items={data.pendingItems} english={b!.language === 'en'}
+        onInsert={async (text) => { const r = await render(text); setBody((x) => (x.trim() ? x.trimEnd() + '\n\n' : '') + r); setDocs(false); refetch(); setTimeout(() => taRef.current?.focus(), 50); }} />
+    </div>
+  );
+}
+
+function DocRequest({ open, onClose, loanId, items, english, onInsert }: { open: boolean; onClose: () => void; loanId: number; items: Conv['pendingItems']; english: boolean; onInsert: (text: string) => void }) {
+  const toast = useToast();
+  const [sel, setSel] = useState<Set<number>>(new Set());
+  const [extra, setExtra] = useState<string[]>([]);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (open) { setSel(new Set(items.map((i) => i.id))); setExtra([]); setDraft(''); } }, [open, items]);
+  const SUGGEST = ['Estados bancarios (2 meses)', 'Paystubs últimos 30 días', 'W-2 últimos 2 años', 'Declaraciones de impuestos 2 años', 'Carta de explicación', 'ID vigente', 'Carta de regalo (gift letter)', 'Contrato de compra firmado', 'Póliza de seguro de la casa', 'Estado de cuenta de la hipoteca actual'];
+  const add = (n: string) => { const v = n.trim(); if (v && !extra.includes(v) && !items.some((i) => i.name === v)) setExtra([...extra, v]); setDraft(''); };
+  async function go() {
+    const names = [...items.filter((i) => sel.has(i.id)).map((i) => i.name), ...extra];
+    if (!names.length) return toast('Elige al menos un documento', 'error');
+    setBusy(true);
+    try {
+      if (extra.length) await api.post(`/api/loans/${loanId}/request-docs`, { newDocs: extra });
+      onInsert((english ? DOCS_EN : DOCS_ES).replace('{lista}', names.map((n) => '• ' + n).join('\n')));
+    } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
+  }
+  return (
+    <Modal open={open} onClose={onClose} title="Pedir documentos" footer={<><Button onClick={onClose}>Cancelar</Button><Button variant="gold" loading={busy} onClick={go}>Preparar mensaje</Button></>}>
+      <div className="space-y-4">
+        <p className="text-sm text-stone-500">Marca lo que falta. Los documentos nuevos se agregan a la lista del cliente en su portal, con el enlace para subirlos.</p>
+        {items.length > 0 && (
+          <div>
+            <div className="mb-1.5 text-xs font-semibold tracking-wide text-stone-400 uppercase">Pendientes en el checklist</div>
+            <div className="space-y-1">{items.map((i) => (
+              <label key={i.id} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm hover:bg-stone-50">
+                <input type="checkbox" className="size-4 accent-gold-600" checked={sel.has(i.id)} onChange={() => { const n = new Set(sel); n.has(i.id) ? n.delete(i.id) : n.add(i.id); setSel(n); }} />
+                <span className="flex-1">{i.name}</span>{i.status === 'rejected' && <Badge tone="red">Rechazado</Badge>}
+              </label>))}
+            </div>
+          </div>
+        )}
+        <div>
+          <div className="mb-1.5 text-xs font-semibold tracking-wide text-stone-400 uppercase">Agregar documento nuevo</div>
+          <div className="flex gap-2"><Input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add(draft))} placeholder="Ej. Carta de explicación de depósito de $5,000" /><Button icon={<Plus className="size-4" />} onClick={() => add(draft)}>Agregar</Button></div>
+          {extra.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{extra.map((x) => <span key={x} className="flex items-center gap-1 rounded-full bg-gold-50 px-2.5 py-1 text-xs font-medium text-gold-800 ring-1 ring-gold-300">{x}<button onClick={() => setExtra(extra.filter((y) => y !== x))} aria-label="Quitar"><X className="size-3" /></button></span>)}</div>}
+          <div className="mt-2 flex flex-wrap gap-1.5">{SUGGEST.filter((s) => !extra.includes(s) && !items.some((i) => i.name === s)).slice(0, 8).map((s) => <button key={s} onClick={() => add(s)} className="rounded-full px-2.5 py-1 text-xs text-stone-600 ring-1 ring-stone-200 hover:bg-stone-50">+ {s}</button>)}</div>
+        </div>
+      </div>
+    </Modal>
+  );
+}

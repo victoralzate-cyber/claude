@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { LayoutDashboard, KanbanSquare, Users, Handshake, CheckSquare, BarChart3, Calculator, Settings, Search, Plus, LogOut, Menu, X, FileText, Building2 } from 'lucide-react';
+import { MessagesSquare, LayoutDashboard, KanbanSquare, Users, Handshake, CheckSquare, BarChart3, Calculator, Settings, Search, Plus, LogOut, Menu, X, FileText, Building2 } from 'lucide-react';
 import { useSession, useMeta, stageName } from '../lib/session';
 import { api, qs } from '../lib/api';
 import { money } from '../lib/format';
@@ -13,7 +13,8 @@ import NewLoanModal from './NewLoanModal';
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/pipeline', label: 'Pipeline', icon: KanbanSquare },
-  { to: '/tasks', label: 'Tareas', icon: CheckSquare, badge: true },
+  { to: '/inbox', label: 'Conversaciones', icon: MessagesSquare, badge: 'inbox' },
+  { to: '/tasks', label: 'Tareas', icon: CheckSquare, badge: 'tasks' },
   { to: '/contacts', label: 'Clientes', icon: Users },
   { to: '/partners', label: 'Aliados', icon: Handshake },
   { to: '/reports', label: 'Reportes', icon: BarChart3 },
@@ -30,6 +31,8 @@ export default function Shell({ children }: { children: ReactNode }) {
   const loc = useLocation();
   const { data: tasks } = useQuery({ queryKey: ['tasks', 'mine', 'open'], queryFn: () => api.get('/api/tasks' + qs({ scope: 'mine', status: 'open' })) });
   const today = new Date(); const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const { data: inbox } = useQuery<{ unread: number }>({ queryKey: ['inbox-count'], queryFn: () => api.get('/api/inbox/count'), refetchInterval: 20_000 });
+  const unread = inbox?.unread ?? 0;
   const due = (tasks || []).filter((x: any) => x.due_date && x.due_date <= t).length;
 
   useEffect(() => setMobile(false), [loc.pathname]);
@@ -55,7 +58,8 @@ export default function Shell({ children }: { children: ReactNode }) {
             {({ isActive }) => (<>
               <n.icon className={clsx('size-[18px]', isActive ? 'text-gold-300' : 'text-indigo-200/40 group-hover:text-indigo-100')} />
               <span className="flex-1">{n.label}</span>
-              {n.badge && due > 0 && <span className="rounded-full bg-gold-400 px-1.5 text-[11px] font-bold text-ink-950 tabular">{due}</span>}
+              {n.badge === 'inbox' && unread > 0 && <span className="rounded-full bg-emerald-500 px-1.5 text-[11px] font-bold text-white tabular">{unread}</span>}
+              {n.badge === 'tasks' && due > 0 && <span className="rounded-full bg-gold-400 px-1.5 text-[11px] font-bold text-ink-950 tabular">{due}</span>}
             </>)}
           </NavLink>
         ))}

@@ -22,6 +22,7 @@ const PartnerDetail = lazy(() => import('./pages/PartnerDetail'));
 const Tasks = lazy(() => import('./pages/Tasks'));
 const Reports = lazy(() => import('./pages/Reports'));
 const Calculators = lazy(() => import('./pages/Calculators'));
+const Inbox = lazy(() => import('./pages/Inbox'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Portal = lazy(() => import('./public/Portal'));
 const PartnerPortal = lazy(() => import('./public/PartnerPortal'));
@@ -50,6 +51,7 @@ function Staff() {
           <Route path="/tasks" element={<Tasks />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/calculators" element={<Calculators />} />
+          <Route path="/inbox" element={<Inbox />} />
           <Route path="/settings/*" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

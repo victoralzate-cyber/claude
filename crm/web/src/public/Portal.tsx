@@ -1,22 +1,23 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { Check, Upload, Phone, Mail, ShieldCheck, Loader2, FileCheck2, Clock, AlertCircle, Home, MessageCircle, PenLine, X } from 'lucide-react';
+import { Send, Check, Upload, Phone, Mail, ShieldCheck, Loader2, FileCheck2, Clock, AlertCircle, Home, MessageCircle, PenLine, X } from 'lucide-react';
 import { SignaturePad } from '../components/SignaturePad';
+import { Linkify } from '../components/Conversation';
 import { api } from '../lib/api';
 import { money, fdate, formatPhone, waLink } from '../lib/format';
 import { Logo } from '../components/Brand';
 import { PageLoader } from '../components/ui';
 
 const T = {
-  es: { hi: 'Hola', status: 'Estado de tu préstamo', docs: 'Documentos que necesitamos', docsDone: '¡Tenemos todo lo necesario! Te avisaremos si hace falta algo más.', upload: 'Subir', uploading: 'Subiendo…', received: 'Recibido', approved: 'Aprobado', review: 'En revisión', needed: 'Pendiente', rejected: 'Necesitamos otro', secure: 'Tus archivos se envían cifrados y solo tu equipo de préstamo puede verlos.', team: 'Tu equipo', loan: 'Préstamo', amount: 'Monto', closing: 'Cierre estimado', property: 'Propiedad', done: 'archivo(s) enviado(s). ¡Gracias!', tip: 'Puedes tomar una foto con tu teléfono o subir un PDF.', other: 'Enviar otro documento', closed: '¡Felicidades! Tu préstamo está cerrado. 🏡', invalid: 'Este enlace no es válido o expiró. Contacta a tu Loan Officer.', sign: 'Documentos para firmar', signBtn: 'Revisar y firmar', signed: 'Firmado', signTitle: 'Firma electrónica', fullName: 'Tu nombre completo', consent: 'Acepto firmar este documento electrónicamente y que mi firma electrónica tiene la misma validez que mi firma escrita.', submitSign: 'Firmar documento', clear: 'Borrar', hint: 'Firma aquí con tu dedo o el mouse', signedOk: '¡Documento firmado! Gracias.' },
-  en: { hi: 'Hi', status: 'Your loan status', docs: 'Documents we need', docsDone: 'We have everything we need! We will let you know if anything else comes up.', upload: 'Upload', uploading: 'Uploading…', received: 'Received', approved: 'Approved', review: 'In review', needed: 'Needed', rejected: 'Need a new one', secure: 'Your files are encrypted and only your loan team can see them.', team: 'Your team', loan: 'Loan', amount: 'Amount', closing: 'Estimated closing', property: 'Property', done: 'file(s) sent. Thank you!', tip: 'You can take a photo with your phone or upload a PDF.', other: 'Send another document', closed: 'Congratulations! Your loan has closed. 🏡', invalid: 'This link is invalid or expired. Please contact your Loan Officer.', sign: 'Documents to sign', signBtn: 'Review & sign', signed: 'Signed', signTitle: 'Electronic signature', fullName: 'Your full legal name', consent: 'I agree to sign this document electronically and that my electronic signature is as valid as my handwritten signature.', submitSign: 'Sign document', clear: 'Clear', hint: 'Sign here with your finger or mouse', signedOk: 'Document signed! Thank you.' },
+  es: { hi: 'Hola', status: 'Estado de tu préstamo', docs: 'Documentos que necesitamos', docsDone: '¡Tenemos todo lo necesario! Te avisaremos si hace falta algo más.', upload: 'Subir', uploading: 'Subiendo…', received: 'Recibido', approved: 'Aprobado', review: 'En revisión', needed: 'Pendiente', rejected: 'Necesitamos otro', secure: 'Tus archivos se envían cifrados y solo tu equipo de préstamo puede verlos.', team: 'Tu equipo', loan: 'Préstamo', amount: 'Monto', closing: 'Cierre estimado', property: 'Propiedad', done: 'archivo(s) enviado(s). ¡Gracias!', tip: 'Puedes tomar una foto con tu teléfono o subir un PDF.', other: 'Enviar otro documento', closed: '¡Felicidades! Tu préstamo está cerrado. 🏡', invalid: 'Este enlace no es válido o expiró. Contacta a tu Loan Officer.', sign: 'Documentos para firmar', signBtn: 'Revisar y firmar', signed: 'Firmado', signTitle: 'Firma electrónica', fullName: 'Tu nombre completo', consent: 'Acepto firmar este documento electrónicamente y que mi firma electrónica tiene la misma validez que mi firma escrita.', submitSign: 'Firmar documento', clear: 'Borrar', hint: 'Firma aquí con tu dedo o el mouse', signedOk: '¡Documento firmado! Gracias.', chat: 'Mensajes con tu equipo', chatPh: 'Escribe tu pregunta o mensaje…', send: 'Enviar', chatEmpty: '¿Tienes una pregunta? Escríbenos aquí y te respondemos pronto.', you: 'Tú' },
+  en: { hi: 'Hi', status: 'Your loan status', docs: 'Documents we need', docsDone: 'We have everything we need! We will let you know if anything else comes up.', upload: 'Upload', uploading: 'Uploading…', received: 'Received', approved: 'Approved', review: 'In review', needed: 'Needed', rejected: 'Need a new one', secure: 'Your files are encrypted and only your loan team can see them.', team: 'Your team', loan: 'Loan', amount: 'Amount', closing: 'Estimated closing', property: 'Property', done: 'file(s) sent. Thank you!', tip: 'You can take a photo with your phone or upload a PDF.', other: 'Send another document', closed: 'Congratulations! Your loan has closed. 🏡', invalid: 'This link is invalid or expired. Please contact your Loan Officer.', sign: 'Documents to sign', signBtn: 'Review & sign', signed: 'Signed', signTitle: 'Electronic signature', fullName: 'Your full legal name', consent: 'I agree to sign this document electronically and that my electronic signature is as valid as my handwritten signature.', submitSign: 'Sign document', clear: 'Clear', hint: 'Sign here with your finger or mouse', signedOk: 'Document signed! Thank you.', chat: 'Messages with your team', chatPh: 'Type your question or message…', send: 'Send', chatEmpty: 'Have a question? Write to us here and we will reply soon.', you: 'You' },
 };
 
 export default function Portal() {
   const { token } = useParams();
-  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['portal', token], queryFn: () => api.get(`/api/portal/${token}`), retry: false });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['portal', token], queryFn: () => api.get(`/api/portal/${token}`), retry: false, refetchInterval: 30_000 });
   const [lang, setLang] = useState<'es' | 'en' | null>(null);
   const [busy, setBusy] = useState<number | 'other' | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -120,6 +121,8 @@ export default function Portal() {
           </section>
         )}
 
+        <PortalChat token={token!} t={t} messages={data.messages || []} onSent={refetch} />
+
         <section className="grid gap-5 sm:grid-cols-2">
           <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
             <h2 className="mb-3 text-sm font-bold text-stone-500">{t.loan}</h2>
@@ -181,5 +184,45 @@ function SignModal({ sg, t, token, onClose, onDone }: { sg: any; t: any; token: 
         </div>
       </div>
     </div>
+  );
+}
+
+function PortalChat({ token, t, messages, onSent }: { token: string; t: Record<string, string>; messages: { id: number; body: string; direction: 'in' | 'out'; created_at: string; author?: string }[]; onSent: () => void }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [messages.length]);
+  async function send() {
+    if (!text.trim() || busy) return;
+    setBusy(true); setErr('');
+    try { await api.post(`/api/portal/${token}/messages`, { body: text }); setText(''); onSent(); }
+    catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+  }
+  const time = (s: string) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  return (
+    <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200">
+      <h2 className="flex items-center gap-2 px-5 pt-5 pb-3 text-lg font-bold"><MessageCircle className="size-5 text-gold-600" />{t.chat}</h2>
+      <div ref={box} className="max-h-[360px] space-y-2 overflow-y-auto bg-canvas/70 px-4 py-4">
+        {!messages.length && <p className="py-4 text-center text-sm text-stone-500">{t.chatEmpty}</p>}
+        {messages.map((m) => {
+          const mine = m.direction === 'in';
+          return (
+            <div key={m.id} className={clsx('flex', mine ? 'justify-end' : 'justify-start')}>
+              <div className={clsx('max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed shadow-sm', mine ? 'rounded-br-md bg-ink-950 text-white' : 'rounded-bl-md bg-white ring-1 ring-stone-200')}>
+                <div className="break-words whitespace-pre-wrap"><Linkify text={m.body} /></div>
+                <div className={clsx('mt-1 text-right text-[11px]', mine ? 'text-indigo-100/60' : 'text-stone-400')}>{mine ? t.you : m.author?.split(' ')[0]} · {time(m.created_at)}</div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex items-end gap-2 border-t border-stone-200 p-3">
+        <textarea rows={2} value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder={t.chatPh}
+          className="min-h-[48px] flex-1 resize-none rounded-xl border border-stone-300 px-3.5 py-2.5 text-[16px] outline-none focus:border-gold-500 focus:ring-3 focus:ring-gold-200/60" />
+        <button onClick={send} disabled={!text.trim() || busy} className="flex h-12 items-center gap-2 rounded-xl bg-brand-gold px-4 font-bold text-ink-950 disabled:opacity-50">{busy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}<span className="hidden sm:inline">{t.send}</span></button>
+      </div>
+      {err && <p className="px-4 pb-3 text-sm text-red-600">{err}</p>}
+    </section>
   );
 }

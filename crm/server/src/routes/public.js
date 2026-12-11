@@ -2,6 +2,9 @@ import { db, audit, getSettings } from '../db.js';
 import { STAGES, MILESTONES, PROGRAMS, LEAD_SOURCES } from '../domain.js';
 import { storeFile, encryptText, sha256 } from '../crypto.js';
 import { createLoan, logActivity } from '../loans.js';
+import { sendNotice } from '../notify.js';
+import { config } from '../config.js';
+import { recordInbound, validTwilioSignature } from '../inbox.js';
 
 const ALLOWED_MIME = /^(application\/pdf|image\/(jpeg|png|heic|heif|webp)|application\/(msword|vnd\.openxmlformats-officedocument\.[\w.]+|vnd\.ms-excel)|text\/csv)$/;
 const companyInfo = () => {
@@ -34,7 +37,42 @@ export default async function publicRoutes(app) {
       items: db.prepare("SELECT id, name, description, status, due_date, kind FROM items WHERE loan_id = ? AND borrower_visible = 1 AND status != 'waived' ORDER BY sort, id").all(l.id),
       files: db.prepare("SELECT id, item_id, name, created_at FROM files WHERE loan_id = ? AND uploaded_by = 'borrower' ORDER BY id DESC").all(l.id),
       signatures: db.prepare("SELECT id, title, body, status, signer_name, signed_at FROM signatures WHERE loan_id = ? AND status != 'void' ORDER BY status = 'signed', id").all(l.id),
+      messages: db.prepare("SELECT m.id, m.body, m.direction, m.created_at, u.name AS author FROM messages m LEFT JOIN users u ON u.id = m.user_id WHERE m.loan_id = ? AND m.channel = 'portal' ORDER BY m.id DESC LIMIT 200").all(l.id).reverse(),
     };
+  });
+
+  app.post('/api/portal/:token/messages', { config: { rateLimit: { max: 20, timeWindow: '10 minutes' } }, bodyLimit: 16 * 1024 }, async (req, reply) => {
+    const l = loanByToken(req.params.token);
+    if (!l) return reply.code(404).send({ error: 'Enlace inválido o expirado' });
+    const body = String(req.body?.body || '').trim();
+    if (!body) return reply.code(400).send({ error: 'Escribe un mensaje' });
+    if (body.length > 2000) return reply.code(400).send({ error: 'El mensaje es demasiado largo (máx. 2000 caracteres)' });
+    const b = db.prepare('SELECT first_name, last_name FROM borrowers WHERE id = ?').get(l.borrower_id);
+    const id = recordInbound({ channel: 'portal', sender: `${b.first_name} ${b.last_name}`.trim(), body, loanId: l.id });
+    if (getSettings().inbox_notify_lo !== '0' && l.lo_id) {
+      const lo = db.prepare('SELECT email FROM users WHERE id = ?').get(l.lo_id);
+      sendNotice('email', lo?.email, `Nuevo mensaje de ${b.first_name} (${l.number})`, `${b.first_name} ${b.last_name} te escribió desde el portal:\n\n${body}\n\nResponder: ${config.publicUrl}/inbox?loan=${l.id}`);
+    }
+    return { ok: true, id };
+  });
+
+  // Twilio inbound SMS / WhatsApp. Configure in Twilio: "A message comes in" → POST {PUBLIC_URL}/api/webhooks/twilio
+  app.post('/api/webhooks/twilio', { config: { rateLimit: { max: 120, timeWindow: '1 minute' } }, bodyLimit: 64 * 1024 }, async (req, reply) => {
+    const params = req.body && typeof req.body === 'object' ? req.body : {};
+    const url = `${config.publicUrl}${req.url}`;
+    if (!validTwilioSignature(url, params, req.headers['x-twilio-signature'])) return reply.code(403).send({ error: 'Firma inválida' });
+    const from = String(params.From || '');
+    const whatsapp = from.startsWith('whatsapp:');
+    let body = String(params.Body || '');
+    const media = Number(params.NumMedia || 0);
+    if (media > 0) body += `${body ? '\n\n' : ''}📎 El cliente envió ${media} archivo(s) por ${whatsapp ? 'WhatsApp' : 'MMS'}. Pídele que lo suba a su portal para guardarlo cifrado.`;
+    const id = recordInbound({ channel: whatsapp ? 'whatsapp' : 'sms', sender: from.replace(/^whatsapp:/, ''), body, extId: params.MessageSid ? 'tw:' + params.MessageSid : null });
+    if (id && getSettings().inbox_notify_lo !== '0') {
+      const m = db.prepare('SELECT m.loan_id, l.number, l.lo_id, b.first_name FROM messages m LEFT JOIN loans l ON l.id = m.loan_id LEFT JOIN borrowers b ON b.id = l.borrower_id WHERE m.id = ?').get(id);
+      const lo = m?.lo_id ? db.prepare('SELECT email FROM users WHERE id = ?').get(m.lo_id) : null;
+      if (lo?.email) sendNotice('email', lo.email, `Nuevo ${whatsapp ? 'WhatsApp' : 'SMS'} de ${m.first_name} (${m.number})`, `${body}\n\nResponder: ${config.publicUrl}/inbox?loan=${m.loan_id}`);
+    }
+    reply.type('text/xml').send('<?xml version="1.0" encoding="UTF-8"?><Response></Response>');
   });
 
   app.post('/api/portal/:token/sign/:id', { config: { rateLimit: { max: 20, timeWindow: '10 minutes' } }, bodyLimit: 600 * 1024 }, async (req, reply) => {

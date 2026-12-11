@@ -181,6 +181,14 @@ docker compose up -d
 
 ---
 
+## Conversaciones: recibir respuestas de clientes (opcional)
+
+La bandeja **Conversaciones** junta portal, WhatsApp, SMS y email en un hilo por cliente.
+
+- **Portal:** funciona sin configurar nada.
+- **SMS y WhatsApp (Twilio):** en la consola de Twilio, en tu número y en tu remitente de WhatsApp, pon en *A message comes in* (método POST): `https://TU-DOMINIO/api/webhooks/twilio`. `PUBLIC_URL` debe ser exactamente ese dominio, porque se verifica la firma de Twilio.
+- **Email:** agrega `IMAP_HOST` (y `IMAP_USER` / `IMAP_PASS` si es un buzón distinto al de SMTP). Se leen los correos nuevos cada 2 minutos y solo se guardan los de clientes registrados.
+
 ## Seguridad y cumplimiento (FTC Safeguards Rule / GLBA)
 
 El sistema ya incluye:

@@ -10,6 +10,7 @@ import { config } from './config.js';
 import { db } from './db.js';
 import { registerAuth } from './auth.js';
 import { startReminderScheduler } from './reminders.js';
+import { startImapPoller } from './inbox.js';
 import api from './routes/api.js';
 import publicRoutes from './routes/public.js';
 
@@ -35,6 +36,10 @@ export async function build() {
   app.addHook('onSend', async (req, reply, payload) => {
     if (req.url.startsWith('/brand/')) reply.header('Cross-Origin-Resource-Policy', 'cross-origin');
     return payload;
+  });
+  // Twilio webhooks post form-urlencoded bodies.
+  app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 64 * 1024 }, (req, body, done) => {
+    try { done(null, Object.fromEntries(new URLSearchParams(body))); } catch (e) { done(e); }
   });
   await app.register(cookie);
   await app.register(rateLimit, { global: true, max: 600, timeWindow: '1 minute' });
@@ -68,6 +73,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   const app = await build();
   await app.listen({ port: config.port, host: config.host });
   startReminderScheduler();
+  startImapPoller();
   const users = db.prepare('SELECT COUNT(*) n FROM users').get().n;
   console.log(`TVL CRM escuchando en ${config.publicUrl} (puerto ${config.port})`);
   if (!users) console.log('⚠️  No hay usuarios. Crea el administrador con: npm run create-admin');
