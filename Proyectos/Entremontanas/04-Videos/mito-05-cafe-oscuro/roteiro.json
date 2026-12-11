@@ -1,0 +1,24 @@
+{
+  "titulo": "Mito: el café más oscuro es el más fuerte",
+  "capa": "¿El café más *oscuro*\nes el más fuerte?",
+  "cor": "#c8882a",
+  "estilo": "redondo",
+  "fps": 30,
+  "voz": {"motor": "teste"},
+  "alvoPpm": 160,
+  "frases": [
+    {"texto": "¿Crees que el café más oscuro es el más fuerte? Mito.", "plano": "gancho", "mostra": ["taza", "personagem"], "gancho": true},
+    {"texto": "Mira esta tostadora de pueblo. El grano entra verde.", "plano": "tostadora", "mostra": ["tostadora", "personagem"]},
+    {"texto": "Con el calor se pone canela, luego marrón…", "plano": "canela", "mostra": ["granos"]},
+    {"texto": "y si te pasas, negro y brillante.", "plano": "negro", "mostra": ["granos", "personagem"]},
+    {"texto": "Eso no es fuerza. Es grano *quemado*.", "plano": "quemado", "mostra": ["granos", "personagem"], "jogo": "falha"},
+    {"texto": "Lo quemado amarga y tapa el sabor de la montaña.", "plano": "montana", "mostra": ["tostadora", "personagem"]},
+    {"texto": "Y ojo: no tiene más cafeína.", "plano": "cafeina", "mostra": ["balanza", "personagem"]},
+    {"texto": "La fuerza está en cuánto café usas, no en el color.", "plano": "cuchara", "mostra": ["filtro"]},
+    {"texto": "En Entremontañas lo tostamos con paciencia, para que lo sientas todo.", "plano": "paciencia", "mostra": ["costales", "personagem"], "jogo": "conserta", "rebobina": 0.6},
+    {"texto": "¿Quieres probarlo? Escribe *ORIGEN*.", "plano": "origen", "mostra": ["tostadora", "personagem"]}
+  ],
+  "cauda": {"segundos": 1.6, "plano": "cartao"},
+  "trilha": {"arquivo": "trilha", "ganho": 0.22},
+  "efeitos": {"abaixa": true}
+}

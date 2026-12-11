@@ -1,0 +1,758 @@
+{
+  "frases": [
+    {
+      "plano": "gancho",
+      "mostra": [
+        "taza",
+        "personagem"
+      ],
+      "gancho": true,
+      "texto": "¿Crees que el café más oscuro es el más fuerte? Mito.",
+      "marcado": "¿Crees que el café más oscuro es el más fuerte? Mito.",
+      "inicio": 0.15,
+      "fim": 3.8554999999999997,
+      "palavras": [
+        {
+          "texto": "¿Crees",
+          "chave": false,
+          "inicio": 0.15,
+          "fim": 0.3868906549118388
+        },
+        {
+          "texto": "que",
+          "chave": false,
+          "inicio": 0.3868906549118388,
+          "fim": 0.6237813098236776
+        },
+        {
+          "texto": "el",
+          "chave": false,
+          "inicio": 0.6237813098236776,
+          "fim": 0.8606719647355164
+        },
+        {
+          "texto": "café",
+          "chave": false,
+          "inicio": 0.8606719647355164,
+          "fim": 1.2730371788413097
+        },
+        {
+          "texto": "más",
+          "chave": false,
+          "inicio": 1.2730371788413097,
+          "fim": 1.5099278337531485
+        },
+        {
+          "texto": "oscuro",
+          "chave": false,
+          "inicio": 1.5099278337531485,
+          "fim": 2.0977676070528966
+        },
+        {
+          "texto": "es",
+          "chave": false,
+          "inicio": 2.0977676070528966,
+          "fim": 2.3346582619647354
+        },
+        {
+          "texto": "el",
+          "chave": false,
+          "inicio": 2.3346582619647354,
+          "fim": 2.571548916876574
+        },
+        {
+          "texto": "más",
+          "chave": false,
+          "inicio": 2.571548916876574,
+          "fim": 2.808439571788413
+        },
+        {
+          "texto": "fuerte",
+          "chave": false,
+          "inicio": 2.808439571788413,
+          "fim": 3.2208047858942064
+        },
+        {
+          "texto": "Mito",
+          "chave": false,
+          "inicio": 3.2208047858942064,
+          "fim": 3.63317
+        }
+      ]
+    },
+    {
+      "plano": "tostadora",
+      "mostra": [
+        "tostadora",
+        "personagem"
+      ],
+      "texto": "Mira esta tostadora de pueblo. El grano entra verde.",
+      "marcado": "Mira esta tostadora de pueblo. El grano entra verde.",
+      "inicio": 4.0355,
+      "fim": 7.630208,
+      "palavras": [
+        {
+          "texto": "Mira",
+          "chave": false,
+          "inicio": 4.0355,
+          "fim": 4.41094728
+        },
+        {
+          "texto": "esta",
+          "chave": false,
+          "inicio": 4.41094728,
+          "fim": 4.78639456
+        },
+        {
+          "texto": "tostadora",
+          "chave": false,
+          "inicio": 4.78639456,
+          "fim": 5.481371439999999
+        },
+        {
+          "texto": "de",
+          "chave": false,
+          "inicio": 5.481371439999999,
+          "fim": 5.697053919999999
+        },
+        {
+          "texto": "pueblo",
+          "chave": false,
+          "inicio": 5.697053919999999,
+          "fim": 6.0725012
+        },
+        {
+          "texto": "El",
+          "chave": false,
+          "inicio": 6.0725012,
+          "fim": 6.2881836799999995
+        },
+        {
+          "texto": "grano",
+          "chave": false,
+          "inicio": 6.2881836799999995,
+          "fim": 6.663630959999999
+        },
+        {
+          "texto": "entra",
+          "chave": false,
+          "inicio": 6.663630959999999,
+          "fim": 7.039078239999999
+        },
+        {
+          "texto": "verde",
+          "chave": false,
+          "inicio": 7.039078239999999,
+          "fim": 7.41452552
+        }
+      ]
+    },
+    {
+      "plano": "canela",
+      "mostra": [
+        "granos"
+      ],
+      "texto": "Con el calor se pone canela, luego marrón…",
+      "marcado": "Con el calor se pone canela, luego marrón…",
+      "inicio": 7.810207999999999,
+      "fim": 10.675979,
+      "palavras": [
+        {
+          "texto": "Con",
+          "chave": false,
+          "inicio": 7.810207999999999,
+          "fim": 8.026676059464284
+        },
+        {
+          "texto": "el",
+          "chave": false,
+          "inicio": 8.026676059464284,
+          "fim": 8.243144118928571
+        },
+        {
+          "texto": "calor",
+          "chave": false,
+          "inicio": 8.243144118928571,
+          "fim": 8.619958889107142
+        },
+        {
+          "texto": "se",
+          "chave": false,
+          "inicio": 8.619958889107142,
+          "fim": 8.836426948571429
+        },
+        {
+          "texto": "pone",
+          "chave": false,
+          "inicio": 8.836426948571429,
+          "fim": 9.21324171875
+        },
+        {
+          "texto": "canela",
+          "chave": false,
+          "inicio": 9.21324171875,
+          "fim": 9.750403199642857
+        },
+        {
+          "texto": "luego",
+          "chave": false,
+          "inicio": 9.750403199642857,
+          "fim": 10.127217969821428
+        },
+        {
+          "texto": "marrón…",
+          "chave": false,
+          "inicio": 10.127217969821428,
+          "fim": 10.50403274
+        }
+      ]
+    },
+    {
+      "plano": "negro",
+      "mostra": [
+        "granos",
+        "personagem"
+      ],
+      "texto": "y si te pasas, negro y brillante.",
+      "marcado": "y si te pasas, negro y brillante.",
+      "inicio": 10.855979,
+      "fim": 13.2345,
+      "palavras": [
+        {
+          "texto": "y",
+          "chave": false,
+          "inicio": 10.855979,
+          "fim": 11.080391130037174
+        },
+        {
+          "texto": "si",
+          "chave": false,
+          "inicio": 11.080391130037174,
+          "fim": 11.30480326007435
+        },
+        {
+          "texto": "te",
+          "chave": false,
+          "inicio": 11.30480326007435,
+          "fim": 11.529215390111524
+        },
+        {
+          "texto": "pasas",
+          "chave": false,
+          "inicio": 11.529215390111524,
+          "fim": 11.919858727583643
+        },
+        {
+          "texto": "negro",
+          "chave": false,
+          "inicio": 11.919858727583643,
+          "fim": 12.310502065055761
+        },
+        {
+          "texto": "y",
+          "chave": false,
+          "inicio": 12.310502065055761,
+          "fim": 12.534914195092936
+        },
+        {
+          "texto": "brillante",
+          "chave": false,
+          "inicio": 12.534914195092936,
+          "fim": 13.09178874
+        }
+      ]
+    },
+    {
+      "plano": "quemado",
+      "mostra": [
+        "granos",
+        "personagem"
+      ],
+      "jogo": "falha",
+      "texto": "Eso no es fuerza. Es grano quemado.",
+      "marcado": "Eso no es fuerza. Es grano *quemado*.",
+      "inicio": 13.4145,
+      "fim": 16.224854,
+      "palavras": [
+        {
+          "texto": "Eso",
+          "chave": false,
+          "inicio": 13.4145,
+          "fim": 13.844124358892733
+        },
+        {
+          "texto": "no",
+          "chave": false,
+          "inicio": 13.844124358892733,
+          "fim": 14.0909298416609
+        },
+        {
+          "texto": "es",
+          "chave": false,
+          "inicio": 14.0909298416609,
+          "fim": 14.337735324429065
+        },
+        {
+          "texto": "fuerza",
+          "chave": false,
+          "inicio": 14.337735324429065,
+          "fim": 14.7673596833218
+        },
+        {
+          "texto": "Es",
+          "chave": false,
+          "inicio": 14.7673596833218,
+          "fim": 15.014165166089965
+        },
+        {
+          "texto": "grano",
+          "chave": false,
+          "inicio": 15.014165166089965,
+          "fim": 15.4437895249827
+        },
+        {
+          "texto": "quemado",
+          "chave": true,
+          "inicio": 15.4437895249827,
+          "fim": 16.05623276
+        }
+      ]
+    },
+    {
+      "plano": "montana",
+      "mostra": [
+        "tostadora",
+        "personagem"
+      ],
+      "texto": "Lo quemado amarga y tapa el sabor de la montaña.",
+      "marcado": "Lo quemado amarga y tapa el sabor de la montaña.",
+      "inicio": 16.404854,
+      "fim": 19.433167,
+      "palavras": [
+        {
+          "texto": "Lo",
+          "chave": false,
+          "inicio": 16.404854,
+          "fim": 16.58359489288372
+        },
+        {
+          "texto": "quemado",
+          "chave": false,
+          "inicio": 16.58359489288372,
+          "fim": 17.02713710855814
+        },
+        {
+          "texto": "amarga",
+          "chave": false,
+          "inicio": 17.02713710855814,
+          "fim": 17.47067932423256
+        },
+        {
+          "texto": "y",
+          "chave": false,
+          "inicio": 17.47067932423256,
+          "fim": 17.64942021711628
+        },
+        {
+          "texto": "tapa",
+          "chave": false,
+          "inicio": 17.64942021711628,
+          "fim": 17.960561771395348
+        },
+        {
+          "texto": "el",
+          "chave": false,
+          "inicio": 17.960561771395348,
+          "fim": 18.139302664279068
+        },
+        {
+          "texto": "sabor",
+          "chave": false,
+          "inicio": 18.139302664279068,
+          "fim": 18.45044421855814
+        },
+        {
+          "texto": "de",
+          "chave": false,
+          "inicio": 18.45044421855814,
+          "fim": 18.62918511144186
+        },
+        {
+          "texto": "la",
+          "chave": false,
+          "inicio": 18.62918511144186,
+          "fim": 18.80792600432558
+        },
+        {
+          "texto": "montaña",
+          "chave": false,
+          "inicio": 18.80792600432558,
+          "fim": 19.25146822
+        }
+      ]
+    },
+    {
+      "plano": "cafeina",
+      "mostra": [
+        "balanza",
+        "personagem"
+      ],
+      "texto": "Y ojo: no tiene más cafeína.",
+      "marcado": "Y ojo: no tiene más cafeína.",
+      "inicio": 19.613167,
+      "fim": 21.885459,
+      "palavras": [
+        {
+          "texto": "Y",
+          "chave": false,
+          "inicio": 19.613167,
+          "fim": 19.851475970909092
+        },
+        {
+          "texto": "ojo",
+          "chave": false,
+          "inicio": 19.851475970909092,
+          "fim": 20.266310105454547
+        },
+        {
+          "texto": "no",
+          "chave": false,
+          "inicio": 20.266310105454547,
+          "fim": 20.50461907636364
+        },
+        {
+          "texto": "tiene",
+          "chave": false,
+          "inicio": 20.50461907636364,
+          "fim": 20.91945321090909
+        },
+        {
+          "texto": "más",
+          "chave": false,
+          "inicio": 20.91945321090909,
+          "fim": 21.157762181818182
+        },
+        {
+          "texto": "cafeína",
+          "chave": false,
+          "inicio": 21.157762181818182,
+          "fim": 21.74912148
+        }
+      ]
+    },
+    {
+      "plano": "cuchara",
+      "mostra": [
+        "filtro"
+      ],
+      "texto": "La fuerza está en cuánto café usas, no en el color.",
+      "marcado": "La fuerza está en cuánto café usas, no en el color.",
+      "inicio": 22.065459,
+      "fim": 25.594167,
+      "palavras": [
+        {
+          "texto": "La",
+          "chave": false,
+          "inicio": 22.065459,
+          "fim": 22.280227846618704
+        },
+        {
+          "texto": "fuerza",
+          "chave": false,
+          "inicio": 22.280227846618704,
+          "fim": 22.654084727769785
+        },
+        {
+          "texto": "está",
+          "chave": false,
+          "inicio": 22.654084727769785,
+          "fim": 23.027941608920862
+        },
+        {
+          "texto": "en",
+          "chave": false,
+          "inicio": 23.027941608920862,
+          "fim": 23.24271045553957
+        },
+        {
+          "texto": "cuánto",
+          "chave": false,
+          "inicio": 23.24271045553957,
+          "fim": 23.616567336690647
+        },
+        {
+          "texto": "café",
+          "chave": false,
+          "inicio": 23.616567336690647,
+          "fim": 23.990424217841728
+        },
+        {
+          "texto": "usas",
+          "chave": false,
+          "inicio": 23.990424217841728,
+          "fim": 24.364281098992805
+        },
+        {
+          "texto": "no",
+          "chave": false,
+          "inicio": 24.364281098992805,
+          "fim": 24.579049945611512
+        },
+        {
+          "texto": "en",
+          "chave": false,
+          "inicio": 24.579049945611512,
+          "fim": 24.793818792230216
+        },
+        {
+          "texto": "el",
+          "chave": false,
+          "inicio": 24.793818792230216,
+          "fim": 25.008587638848923
+        },
+        {
+          "texto": "color",
+          "chave": false,
+          "inicio": 25.008587638848923,
+          "fim": 25.38244452
+        }
+      ]
+    },
+    {
+      "plano": "paciencia",
+      "mostra": [
+        "costales",
+        "personagem"
+      ],
+      "jogo": "conserta",
+      "rebobina": 0.6,
+      "texto": "En Entremontañas lo tostamos con paciencia, para que lo sientas todo.",
+      "marcado": "En Entremontañas lo tostamos con paciencia, para que lo sientas todo.",
+      "inicio": 25.774167000000002,
+      "fim": 30.087063,
+      "palavras": [
+        {
+          "texto": "En",
+          "chave": false,
+          "inicio": 25.774167000000002,
+          "fim": 25.985890985454546
+        },
+        {
+          "texto": "Entremontañas",
+          "chave": false,
+          "inicio": 25.985890985454546,
+          "fim": 26.82494529818182
+        },
+        {
+          "texto": "lo",
+          "chave": false,
+          "inicio": 26.82494529818182,
+          "fim": 27.036669283636364
+        },
+        {
+          "texto": "tostamos",
+          "chave": false,
+          "inicio": 27.036669283636364,
+          "fim": 27.562058432727273
+        },
+        {
+          "texto": "con",
+          "chave": false,
+          "inicio": 27.562058432727273,
+          "fim": 27.77378241818182
+        },
+        {
+          "texto": "paciencia",
+          "chave": false,
+          "inicio": 27.77378241818182,
+          "fim": 28.29917156727273
+        },
+        {
+          "texto": "para",
+          "chave": false,
+          "inicio": 28.29917156727273,
+          "fim": 28.667728134545456
+        },
+        {
+          "texto": "que",
+          "chave": false,
+          "inicio": 28.667728134545456,
+          "fim": 28.879452120000003
+        },
+        {
+          "texto": "lo",
+          "chave": false,
+          "inicio": 28.879452120000003,
+          "fim": 29.091176105454547
+        },
+        {
+          "texto": "sientas",
+          "chave": false,
+          "inicio": 29.091176105454547,
+          "fim": 29.459732672727274
+        },
+        {
+          "texto": "todo",
+          "chave": false,
+          "inicio": 29.459732672727274,
+          "fim": 29.828289240000004
+        }
+      ]
+    },
+    {
+      "plano": "origen",
+      "mostra": [
+        "tostadora",
+        "personagem"
+      ],
+      "texto": "¿Quieres probarlo? Escribe ORIGEN.",
+      "marcado": "¿Quieres probarlo? Escribe *ORIGEN*.",
+      "inicio": 30.267063,
+      "fim": 32.793688,
+      "palavras": [
+        {
+          "texto": "¿Quieres",
+          "chave": false,
+          "inicio": 30.267063,
+          "fim": 30.71716901814516
+        },
+        {
+          "texto": "probarlo",
+          "chave": false,
+          "inicio": 30.71716901814516,
+          "fim": 31.358809512096773
+        },
+        {
+          "texto": "Escribe",
+          "chave": false,
+          "inicio": 31.358809512096773,
+          "fim": 32.00045000604839
+        },
+        {
+          "texto": "ORIGEN",
+          "chave": true,
+          "inicio": 32.00045000604839,
+          "fim": 32.6420905
+        }
+      ]
+    },
+    {
+      "texto": "",
+      "marcado": "",
+      "plano": "cartao",
+      "inicio": 32.973688,
+      "fim": 34.573688000000004,
+      "palavras": []
+    }
+  ],
+  "total": 34.573688000000004,
+  "cta": "",
+  "capa": "¿El café más *oscuro*\nes el más fuerte?",
+  "estilo": "redondo",
+  "roteiro": {
+    "titulo": "Mito: el café más oscuro es el más fuerte",
+    "capa": "¿El café más *oscuro*\nes el más fuerte?",
+    "cor": "#c8882a",
+    "estilo": "redondo",
+    "fps": 30,
+    "voz": {
+      "motor": "teste"
+    },
+    "alvoPpm": 160,
+    "frases": [
+      {
+        "texto": "¿Crees que el café más oscuro es el más fuerte? Mito.",
+        "plano": "gancho",
+        "mostra": [
+          "taza",
+          "personagem"
+        ],
+        "gancho": true
+      },
+      {
+        "texto": "Mira esta tostadora de pueblo. El grano entra verde.",
+        "plano": "tostadora",
+        "mostra": [
+          "tostadora",
+          "personagem"
+        ]
+      },
+      {
+        "texto": "Con el calor se pone canela, luego marrón…",
+        "plano": "canela",
+        "mostra": [
+          "granos"
+        ]
+      },
+      {
+        "texto": "y si te pasas, negro y brillante.",
+        "plano": "negro",
+        "mostra": [
+          "granos",
+          "personagem"
+        ]
+      },
+      {
+        "texto": "Eso no es fuerza. Es grano *quemado*.",
+        "plano": "quemado",
+        "mostra": [
+          "granos",
+          "personagem"
+        ],
+        "jogo": "falha"
+      },
+      {
+        "texto": "Lo quemado amarga y tapa el sabor de la montaña.",
+        "plano": "montana",
+        "mostra": [
+          "tostadora",
+          "personagem"
+        ]
+      },
+      {
+        "texto": "Y ojo: no tiene más cafeína.",
+        "plano": "cafeina",
+        "mostra": [
+          "balanza",
+          "personagem"
+        ]
+      },
+      {
+        "texto": "La fuerza está en cuánto café usas, no en el color.",
+        "plano": "cuchara",
+        "mostra": [
+          "filtro"
+        ]
+      },
+      {
+        "texto": "En Entremontañas lo tostamos con paciencia, para que lo sientas todo.",
+        "plano": "paciencia",
+        "mostra": [
+          "costales",
+          "personagem"
+        ],
+        "jogo": "conserta",
+        "rebobina": 0.6
+      },
+      {
+        "texto": "¿Quieres probarlo? Escribe *ORIGEN*.",
+        "plano": "origen",
+        "mostra": [
+          "tostadora",
+          "personagem"
+        ]
+      }
+    ],
+    "cauda": {
+      "segundos": 1.6,
+      "plano": "cartao"
+    },
+    "trilha": {
+      "arquivo": "trilha",
+      "ganho": 0.22
+    },
+    "efeitos": {
+      "abaixa": true
+    }
+  }
+}
