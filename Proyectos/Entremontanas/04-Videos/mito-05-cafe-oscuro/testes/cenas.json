@@ -1,0 +1,104 @@
+{
+  "feito": "2026-12-11T14:57:19.908Z",
+  "cenas": [
+    {
+      "n": 1,
+      "plano": "gancho",
+      "texto": "¿Crees que el café más oscuro es el más fuerte? Mito.",
+      "inicio": 0.15,
+      "fim": 4.04,
+      "imagem": "testes/cenas/01.jpg",
+      "corrigir": []
+    },
+    {
+      "n": 2,
+      "plano": "tostadora",
+      "texto": "Mira esta tostadora de pueblo. El grano entra verde.",
+      "inicio": 4.04,
+      "fim": 7.81,
+      "imagem": "testes/cenas/02.jpg",
+      "corrigir": []
+    },
+    {
+      "n": 3,
+      "plano": "canela",
+      "texto": "Con el calor se pone canela, luego marrón…",
+      "inicio": 7.81,
+      "fim": 10.86,
+      "imagem": "testes/cenas/03.jpg",
+      "corrigir": []
+    },
+    {
+      "n": 4,
+      "plano": "negro",
+      "texto": "y si te pasas, negro y brillante.",
+      "inicio": 10.86,
+      "fim": 13.41,
+      "imagem": "testes/cenas/04.jpg",
+      "corrigir": []
+    },
+    {
+      "n": 5,
+      "plano": "quemado",
+      "texto": "Eso no es fuerza. Es grano quemado.",
+      "inicio": 13.41,
+      "fim": 16.4,
+      "imagem": "testes/cenas/05.jpg",
+      "corrigir": []
+    },
+    {
+      "n": 6,
+      "plano": "montana",
+      "texto": "Lo quemado amarga y tapa el sabor de la montaña.",
+      "inicio": 16.4,
+      "fim": 19.61,
+      "imagem": "testes/cenas/06.jpg",
+      "corrigir": []
+    },
+    {
+      "n": 7,
+      "plano": "cafeina",
+      "texto": "Y ojo: no tiene más cafeína.",
+      "inicio": 19.61,
+      "fim": 22.07,
+      "imagem": "testes/cenas/07.jpg",
+      "corrigir": []
+    },
+    {
+      "n": 8,
+      "plano": "cuchara",
+      "texto": "La fuerza está en cuánto café usas, no en el color.",
+      "inicio": 22.07,
+      "fim": 25.77,
+      "imagem": "testes/cenas/08.jpg",
+      "corrigir": []
+    },
+    {
+      "n": 9,
+      "plano": "paciencia",
+      "texto": "En Entremontañas lo tostamos con paciencia, para que lo sientas todo.",
+      "inicio": 25.77,
+      "fim": 30.27,
+      "imagem": "testes/cenas/09.jpg",
+      "corrigir": []
+    },
+    {
+      "n": 10,
+      "plano": "origen",
+      "texto": "¿Quieres probarlo? Escribe ORIGEN.",
+      "inicio": 30.27,
+      "fim": 32.97,
+      "imagem": "testes/cenas/10.jpg",
+      "corrigir": []
+    },
+    {
+      "n": 11,
+      "plano": "cartao",
+      "texto": "",
+      "inicio": 32.97,
+      "fim": 34.57,
+      "imagem": "testes/cenas/11.jpg",
+      "corrigir": []
+    }
+  ]
+}

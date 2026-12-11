@@ -1,0 +1,28 @@
+REVISÃO DAS CENAS: ../../../../../../home/user/claude/Proyectos/Entremontanas/04-Videos/mito-05-cafe-oscuro (10 frases)
+
+1. gancho (0,1 a 4,0 s) "¿Crees que el café más oscuro es el más fuert…"
+   tem: câmera mexendo · personagem atuando · 2 sons · texto: pergunta da capa, ✓/✗, etiqueta · mostra taza, personagem
+2. tostadora (4,0 a 7,8 s) "Mira esta tostadora de pueblo. El grano entra…"
+   tem: câmera mexendo · personagem atuando · 4 sons · texto: etiqueta · mostra tostadora, personagem
+3. canela (7,8 a 10,9 s) "Con el calor se pone canela, luego marrón…"
+   tem: câmera mexendo · 4 sons · texto: etiqueta · mostra granos
+   [conferir] o personagem não aparece
+4. negro (10,9 a 13,4 s) "y si te pasas, negro y brillante."
+   tem: câmera mexendo · personagem atuando · 2 sons · texto: etiqueta · mostra granos, personagem
+5. quemado (13,4 a 16,4 s) "Eso no es fuerza. Es grano quemado."
+   tem: câmera mexendo · personagem atuando · 3 sons · texto: ✓/✗, etiqueta · mostra granos, personagem
+6. montana (16,4 a 19,6 s) "Lo quemado amarga y tapa el sabor de la monta…"
+   tem: câmera mexendo · personagem atuando · 3 sons · texto: etiqueta · mostra tostadora, personagem
+7. cafeina (19,6 a 22,1 s) "Y ojo: no tiene más cafeína."
+   tem: câmera mexendo · personagem atuando · 3 sons · texto: etiqueta · mostra balanza, personagem
+8. cuchara (22,1 a 25,8 s) "La fuerza está en cuánto café usas, no en el …"
+   tem: câmera mexendo · 14 sons · texto: etiqueta · mostra filtro
+   [conferir] o personagem não aparece
+9. paciencia (25,8 a 30,3 s) "En Entremontañas lo tostamos con paciencia, p…"
+   tem: câmera mexendo · personagem atuando · 5 sons · texto: ✓/✗, etiqueta · mostra costales, personagem
+10. origen (30,3 a 33,0 s) "¿Quieres probarlo? Escribe ORIGEN."
+   tem: câmera mexendo · personagem atuando · 3 sons · texto: etiqueta, rótulo · mostra tostadora, personagem
+11. cartao (33,0 a 34,6 s) (cauda)
+   tem: personagem atuando · 1 som · texto: rótulo, etiqueta
+
+RESULTADO: APROVADO (2 coisas pra conferir na folha: veja se foram de propósito).
