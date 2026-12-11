@@ -9,17 +9,20 @@
 - **Mercado:** comunidad latina en EE. UU. (español principal, inglés secundario)
 
 ## 2. Unit Economics
-- Comisión promedio por préstamo cerrado: _pendiente_
-- Préstamo promedio: _pendiente_
-- Costo por lead / por préstamo cerrado aceptable: _pendiente_
+- Comisión neta por préstamo cerrado: _pendiente (confirmar con Tony)_
+- Préstamo promedio: _pendiente (confirmar con Tony)_
+- SUPUESTO DE TRABAJO hasta confirmar: préstamo $300k, ingreso neto ~1% = $3,000 por cierre
+- Gasto máximo de marketing por préstamo cerrado (30% del ingreso): ~$900
+- Si 2% de los leads cierra préstamo, el lead puede costar como máximo ~$18
 
 ## 3. Avatar y dolor crítico
-- Avatar prioritario: _pendiente_
-- Dolor principal: _pendiente_
+- Avatar prioritario: inversionistas primerizos (1.ª propiedad de inversión) e inversionistas con experiencia (Fix & Flip, DSCR, STR/LTR)
+- Avatares secundarios: compradores primerizos, self-employed/1099, realtors (canal de referidos)
+- Dolor principal: _validar con 06-investigador-mercado_
 
 ## 4. Infraestructura actual
-- Dónde se cierra la venta: _pendiente_
-- Activos existentes: _pendiente_
+- Entrada de leads: WhatsApp, llamada, formulario, GHL
+- Activos existentes: web, landing, CRM (GHL)
 
 ## 5. Tráfico y datos
 - Gasto diario en anuncios: _pendiente_
@@ -30,4 +33,5 @@
 - Presupuesto disponible: _pendiente_
 
 ## 7. Decisiones tomadas
-- (vacío)
+- 2026-12-11: el contacto del proyecto es el asistente de marketing de Tony; unit economics pendientes de confirmar con Tony.
+- 2026-12-11: foco inicial en inversionistas. No se escala la pauta hasta medir el cierre de leads a préstamos.
