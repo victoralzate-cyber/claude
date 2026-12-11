@@ -2,26 +2,38 @@
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Manrope", "Inter", ui-sans-serif, system-ui, sans-serif;
-  --color-gold-50: #fbf7ec;
-  --color-gold-100: #f5ebcf;
-  --color-gold-200: #ebd59e;
-  --color-gold-300: #e3c27a;
-  --color-gold-400: #d4ac57;
-  --color-gold-500: #c29a43;
-  --color-gold-600: #9e732a;
-  --color-gold-700: #7d5a22;
-  --color-ink-950: #0b0c0e;
-  --color-ink-900: #121317;
-  --color-ink-800: #1b1d22;
-  --color-ink-700: #2a2c33;
-  --color-ink-600: #3d4049;
-  --color-canvas: #f6f5f2;
+  --font-display: "Montserrat", "Inter", ui-sans-serif, system-ui, sans-serif;
+  /* Brand: Philippine Gold #B07908 → Jasmine #F4E478 */
+  --color-gold-50: #fdfaea;
+  --color-gold-100: #fbf3cc;
+  --color-gold-200: #f8eba3;
+  --color-gold-300: #f4e478;
+  --color-gold-400: #dfbd45;
+  --color-gold-500: #c9981f;
+  --color-gold-600: #b07908;
+  --color-gold-700: #8a5f06;
+  --color-gold-800: #684705;
+  /* Brand: Cetacean Blue #03002E */
+  --color-ink-950: #03002e;
+  --color-ink-900: #0a0841;
+  --color-ink-800: #15125a;
+  --color-ink-700: #252271;
+  --color-ink-600: #3b388a;
+  /* Secondary palette */
+  --color-cobalt: #083fb0;
+  --color-cornflower: #7888f4;
+  --color-canvas: #f5f5f9;
 }
 
 html, body, #root { height: 100%; }
-body { background: var(--color-canvas); color: #17181c; -webkit-font-smoothing: antialiased; }
-h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.01em; }
+body { background: var(--color-canvas); color: #0c0a2e; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.015em; }
+
+/* Brand gold gradient (logo, rules, highlights) */
+.bg-brand-gold { background-image: linear-gradient(100deg, #b07908 0%, #d9b54a 55%, #f4e478 100%); }
+.text-brand-gold { background-image: linear-gradient(100deg, #b07908, #e3c55a 60%, #f4e478); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.bg-brand-navy { background-color: #03002e; background-image: radial-gradient(1200px 500px at 85% -10%, rgba(176,121,8,.18), transparent 60%), radial-gradient(800px 400px at -10% 110%, rgba(8,63,176,.25), transparent 60%); }
+.brand-house-bg { background-image: url('/brand/mark.png'); background-repeat: no-repeat; background-size: 520px; background-position: right -120px bottom -140px; }
 
 .tabular { font-variant-numeric: tabular-nums; }
 .scrollbar-thin::-webkit-scrollbar { height: 8px; width: 8px; }
@@ -37,7 +49,13 @@ input, select, textarea { font-size: 16px; }
 .anim-fade { animation: fade-up .2s ease-out; }
 @media (prefers-reduced-motion: reduce) { .anim-slide, .anim-fade { animation: none; } }
 
+.print-only { display: none; }
 @media print {
+  @page { margin: 14mm 12mm; }
+  body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   aside, header, .no-print { display: none !important; }
-  main { padding: 0 !important; }
+  .print-only { display: block !important; }
+  main { padding: 0 !important; margin: 0 !important; }
+  .print-break { break-before: page; }
+  .print-avoid { break-inside: avoid; }
 }

@@ -52,6 +52,30 @@ async function sendSms(to, body) {
   if (!res.ok) throw new Error(`Twilio ${res.status}: ${(await res.text()).slice(0, 200)}`);
 }
 
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+/** Branded HTML version of a plain-text message (navy header, gold rule, logo, footer with disclaimer). */
+export function brandedEmail(subject, body) {
+  const s = getSettings();
+  const logo = `${config.publicUrl}/brand/logo.png`;
+  const html = esc(body)
+    .replace(/(https?:\/\/[^\s<]+)/g, (u) => u.includes('/p/') || u.includes('/r/')
+      ? `<a href="${u}" style="display:inline-block;margin:6px 0;padding:12px 22px;border-radius:8px;background:#b07908;background-image:linear-gradient(100deg,#b07908,#f4e478);color:#03002e;font-weight:700;text-decoration:none">Abrir mi portal seguro →</a>`
+      : `<a href="${u}" style="color:#8a5f06">${u}</a>`)
+    .split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${p.replace(/\n/g, '<br>')}</p>`).join('');
+  const contact = [s.company_phone, s.company_email, s.company_website, s.company_nmls && `NMLS #${esc(s.company_nmls)}`].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ');
+  return `<!doctype html><html><body style="margin:0;background:#f5f5f9;font-family:Montserrat,Segoe UI,Arial,sans-serif;color:#0c0a2e">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f9;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden">
+<tr><td style="background:#03002e;padding:26px 32px" align="left"><img src="${logo}" width="150" alt="${esc(s.company_name)}" style="display:block;border:0;width:150px;height:auto"></td></tr>
+<tr><td style="height:4px;background:#b07908;background-image:linear-gradient(90deg,#b07908,#f4e478);font-size:0;line-height:0">&nbsp;</td></tr>
+<tr><td style="padding:30px 32px 10px;font-size:15px;line-height:1.6">${subject ? `<h1 style="margin:0 0 18px;font-size:20px;color:#03002e">${esc(subject)}</h1>` : ''}${html}</td></tr>
+<tr><td style="padding:18px 32px 26px;border-top:1px solid #ececf2;font-size:12px;line-height:1.5;color:#6b6a80">
+<strong style="color:#03002e">${esc(s.company_name)}</strong>${s.company_tagline ? ` — ${esc(s.company_tagline)}` : ''}<br>${contact}
+<p style="margin:10px 0 0;font-size:11px;color:#8b8aa0">${esc(s.disclaimer)}</p></td></tr>
+</table></td></tr></table></body></html>`;
+}
+
 export const channelsAvailable = () => ({ email: !!transport, sms: !!config.twilio });
 
 /**
@@ -66,7 +90,7 @@ export async function sendMessage({ loanId, channel, to, subject, body, userId }
   try {
     if (channel === 'email') {
       if (!transport) throw new Error('Email (SMTP) no configurado');
-      await transport.sendMail({ from: config.smtp.from, to, subject: subject || getSettings().company_name, text: body });
+      await transport.sendMail({ from: config.smtp.from, to, subject: subject || getSettings().company_name, text: body, html: brandedEmail(subject, body) });
     } else if (channel === 'sms') {
       if (!config.twilio) throw new Error('SMS (Twilio) no configurado');
       await sendSms(to, body);

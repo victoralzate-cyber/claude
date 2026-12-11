@@ -38,6 +38,8 @@ const LOAN_LIST_SQL = `
     (SELECT COUNT(*) FROM tasks t WHERE t.loan_id = l.id AND t.done_at IS NULL) AS open_tasks
   FROM loans l JOIN borrowers b ON b.id = l.borrower_id
   LEFT JOIN partners p ON p.id = l.realtor_id LEFT JOIN users u ON u.id = l.lo_id`;
+// Probability a loan in each stage ends up funding (industry pull-through rule of thumb), used for the weighted pipeline forecast.
+const STAGE_PROB = { lead: 0.05, contacted: 0.1, prequal: 0.2, application: 0.35, preapproved: 0.45, contract: 0.6, processing: 0.7, underwriting: 0.8, conditional: 0.88, ctc: 0.97, closed: 1 };
 const withMetrics = (l) => ({ ...l, ...loanMetrics(l) });
 
 export default async function api(app) {
@@ -45,7 +47,7 @@ export default async function api(app) {
   app.get('/api/meta', { preHandler: STAFF }, async () => ({
     stages: STAGES, milestones: MILESTONES, programs: PROGRAMS, sources: LEAD_SOURCES, partnerTypes: PARTNER_TYPES,
     roles: ROLES, lostReasons: LOST_REASONS, settings: getSettings(), channels: channelsAvailable(),
-    users: db.prepare('SELECT id, name, role, email, phone FROM users WHERE active = 1 ORDER BY name').all(),
+    users: db.prepare('SELECT id, name, role, email, phone, nmls, title FROM users WHERE active = 1 ORDER BY name').all(),
     publicUrl: config.publicUrl,
   }));
 
@@ -60,6 +62,7 @@ export default async function api(app) {
     const closedMonth = closed.filter((l) => (l.funded_date || '').startsWith(month));
     const closedYear = closed.filter((l) => (l.funded_date || '').startsWith(year));
     const sum = (a, f) => a.reduce((x, l) => x + (Number(f(l)) || 0), 0);
+    const rev = (l) => (l.amount && l.comp_bps ? (l.amount * l.comp_bps) / 1e4 : 0);
     const today = new Date().toISOString().slice(0, 10);
     const in14 = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
     const staleDays = Number(s.stale_days || 14), lockWarn = Number(s.lock_warning_days || 7);
@@ -94,8 +97,19 @@ export default async function api(app) {
       const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i);
       const k = d.toISOString().slice(0, 7);
       const ls = closed.filter((l) => (l.funded_date || '').startsWith(k));
-      months.push({ month: k, label: d.toLocaleDateString('es-US', { month: 'short' }), count: ls.length, volume: sum(ls, (l) => l.amount) });
+      months.push({ month: k, label: d.toLocaleDateString('es-US', { month: 'short' }), count: ls.length, volume: sum(ls, (l) => l.amount), revenue: sum(ls, rev) });
     }
+    const addDays = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+    const forecast = [30, 60, 90].map((n) => {
+      const ls = active.filter((l) => l.closing_date && l.closing_date >= today && l.closing_date <= addDays(n));
+      return { days: n, count: ls.length, volume: sum(ls, (l) => l.amount), revenue: sum(ls, rev) };
+    });
+    const pipe = active.filter((l) => !['lead', 'contacted'].includes(l.stage));
+    const weighted = { volume: sum(active, (l) => (l.amount || 0) * (STAGE_PROB[l.stage] ?? 0)), revenue: sum(active, (l) => rev(l) * (STAGE_PROB[l.stage] ?? 0)) };
+    const programMix = Object.values(pipe.reduce((m, l) => {
+      const k = PROGRAMS[l.program]?.name || l.program; m[k] ??= { key: k, count: 0, volume: 0 }; m[k].count++; m[k].volume += l.amount || 0; return m;
+    }, {})).sort((a, b) => b.volume - a.volume);
+    const src90 = db.prepare(`SELECT COALESCE(l.source,'Sin dato') key, COUNT(*) leads, SUM(l.status='closed') closed FROM loans l WHERE l.created_at >= datetime('now','-90 days') ${scope} GROUP BY 1 ORDER BY 2 DESC LIMIT 8`).all();
     const leads30 = db.prepare(`SELECT COUNT(*) n FROM loans l WHERE l.created_at >= datetime('now','-30 days') ${scope}`).get().n;
     const upcoming = active.filter((l) => l.closing_date && l.closing_date >= today).sort((a, b) => a.closing_date.localeCompare(b.closing_date)).slice(0, 6);
     const recent = db.prepare(`SELECT a.*, b.first_name || ' ' || b.last_name AS borrower, u.name AS user_name FROM activities a
@@ -110,7 +124,10 @@ export default async function api(app) {
         closedYearCount: closedYear.length, closedYearVolume: sum(closedYear, (l) => l.amount),
         revenueYear: sum(closedYear, (l) => (l.amount && l.comp_bps ? (l.amount * l.comp_bps) / 1e4 : 0)),
         leads30,
+        revenueMonth: sum(closedMonth, rev),
       },
+      goals: { volume: Number(s.goal_monthly_volume) || 0, units: Number(s.goal_monthly_units) || 0 },
+      forecast, weighted, programMix, src90,
       alerts: alerts.slice(0, 20), tasks, byStage, months, upcoming, recent,
     };
   });
@@ -451,6 +468,20 @@ export default async function api(app) {
     const stageDays = STAGES.filter((s) => s.key !== 'closed').map((s) => ({ key: s.key, name: s.name, days: dur[s.key]?.length ? +(dur[s.key].reduce((a, b) => a + b, 0) / dur[s.key].length).toFixed(1) : null }));
     const cycle = closedIn.filter((l) => l.funded_date).map((l) => (new Date(l.funded_date) - new Date(l.created_at.slice(0, 10))) / 864e5);
     const lost = group(loans.filter((l) => l.status === 'lost'), (l) => l.lost_reason).map((r) => ({ key: r.key, count: r.leads }));
+    const rev = (l) => (l.amount && l.comp_bps ? (l.amount * l.comp_bps) / 1e4 : 0);
+    const monthly = [];
+    for (let d = new Date(from.slice(0, 7) + '-01T12:00:00'); d.toISOString().slice(0, 7) <= to.slice(0, 7); d.setMonth(d.getMonth() + 1)) {
+      const k = d.toISOString().slice(0, 7);
+      const cl = closedIn.filter((l) => l.funded_date.startsWith(k));
+      monthly.push({ month: k, label: d.toLocaleDateString('es-US', { month: 'short', year: '2-digit' }), leads: loans.filter((l) => l.created_at.startsWith(k)).length,
+        closed: cl.length, volume: cl.reduce((a, l) => a + (l.amount || 0), 0), revenue: cl.reduce((a, l) => a + rev(l), 0) });
+      if (monthly.length > 36) break;
+    }
+    const PURPOSE = { purchase: 'Compra', refi: 'Refinanciamiento', cashout: 'Cash-out refi', construction: 'Construcción' };
+    const mix = (arr, key) => Object.values(arr.reduce((m, l) => { const k = key(l) || 'Sin dato'; m[k] ??= { key: k, count: 0, volume: 0 }; m[k].count++; m[k].volume += l.amount || 0; return m; }, {})).sort((a, b) => b.volume - a.volume);
+    const decided = loans.filter((l) => l.status === 'closed' || l.status === 'lost');
+    const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null);
+    const apps = Object.values(maxStage).filter((m) => m >= idx.application).length;
     return {
       from, to,
       totals: {
@@ -459,7 +490,12 @@ export default async function api(app) {
         avgLoan: closedIn.length ? closedIn.reduce((a, l) => a + (l.amount || 0), 0) / closedIn.length : 0,
         avgCycle: cycle.length ? Math.round(cycle.reduce((a, b) => a + b, 0) / cycle.length) : null,
         lost: loans.filter((l) => l.status === 'lost').length,
+        apps, pullThrough: decided.length ? Math.round((decided.filter((l) => l.status === 'closed').length / decided.length) * 100) : null,
+        leadToApp: loans.length ? Math.round((apps / loans.length) * 100) : null,
+        avgRate: avg(closedIn.filter((l) => l.rate).map((l) => l.rate)), avgCredit: avg(closedIn.filter((l) => l.credit_score).map((l) => l.credit_score)),
       },
+      monthly, byPurpose: mix(closedIn, (l) => PURPOSE[l.purpose] || l.purpose), byState: mix(closedIn, (l) => l.property_state).slice(0, 10),
+      closedMix: mix(closedIn, (l) => PROGRAMS[l.program]?.name),
       bySource: group(loans, (l) => l.source), byProgram: group(loans, (l) => PROGRAMS[l.program]?.name),
       byRealtor: group(loans.filter((l) => l.realtor_name), (l) => l.realtor_name), byLo: group(loans, (l) => l.lo_name),
       funnel, stageDays, lost,

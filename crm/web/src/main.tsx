@@ -11,6 +11,7 @@ import Login from './pages/Login';
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Pipeline = lazy(() => import('./pages/Pipeline'));
 const LoanDetail = lazy(() => import('./pages/LoanDetail'));
+const PreapprovalLetter = lazy(() => import('./pages/PreapprovalLetter'));
 const Contacts = lazy(() => import('./pages/Contacts'));
 const ContactDetail = lazy(() => import('./pages/ContactDetail'));
 const Partners = lazy(() => import('./pages/Partners'));
@@ -36,6 +37,7 @@ function Staff() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/pipeline" element={<Pipeline />} />
           <Route path="/loans/:id" element={<LoanDetail />} />
+          <Route path="/loans/:id/letter" element={<PreapprovalLetter />} />
           <Route path="/contacts" element={<Contacts />} />
           <Route path="/contacts/:id" element={<ContactDetail />} />
           <Route path="/partners" element={<Partners />} />

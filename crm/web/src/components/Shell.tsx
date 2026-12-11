@@ -7,7 +7,7 @@ import { useSession, useMeta, stageName } from '../lib/session';
 import { api, qs } from '../lib/api';
 import { money } from '../lib/format';
 import { Avatar, Button } from './ui';
-import { Logo } from './Brand';
+import { Logo, Mark } from './Brand';
 import NewLoanModal from './NewLoanModal';
 
 const NAV = [
@@ -43,23 +43,24 @@ export default function Shell({ children }: { children: ReactNode }) {
   }, []);
 
   const sidebar = (
-    <div className="flex h-full flex-col bg-ink-950 px-3 py-5 text-stone-300">
-      <div className="px-2"><Logo /></div>
+    <div className="relative flex h-full flex-col overflow-hidden bg-brand-navy px-3 py-5 text-stone-300">
+      <img src="/brand/mark.png" alt="" aria-hidden className="pointer-events-none absolute -bottom-10 -left-16 w-[300px] opacity-[0.05]" />
+      <div className="relative px-3 pt-1"><Logo size="md" /></div>
       <Button variant="gold" className="mx-1 mt-6" icon={<Plus className="size-4" />} onClick={() => setNewLoan(true)}>Nuevo préstamo</Button>
       <nav className="mt-6 flex flex-1 flex-col gap-0.5">
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end}
             className={({ isActive }) => clsx('group flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-medium transition-colors',
-              isActive ? 'bg-ink-800 text-white' : 'text-stone-400 hover:bg-ink-900 hover:text-white')}>
+              isActive ? 'bg-white/[0.08] text-white shadow-[inset_3px_0_0_#dfbd45]' : 'text-indigo-100/60 hover:bg-white/[0.05] hover:text-white')}>
             {({ isActive }) => (<>
-              <n.icon className={clsx('size-[18px]', isActive ? 'text-gold-400' : 'text-stone-500 group-hover:text-stone-300')} />
+              <n.icon className={clsx('size-[18px]', isActive ? 'text-gold-300' : 'text-indigo-200/40 group-hover:text-indigo-100')} />
               <span className="flex-1">{n.label}</span>
               {n.badge && due > 0 && <span className="rounded-full bg-gold-400 px-1.5 text-[11px] font-bold text-ink-950 tabular">{due}</span>}
             </>)}
           </NavLink>
         ))}
       </nav>
-      <div className="mt-4 rounded-xl bg-ink-900 p-3">
+      <div className="relative mt-4 rounded-xl border border-white/10 bg-white/[0.04] p-3">
         <div className="flex items-center gap-3">
           <Avatar name={user!.name} size="sm" />
           <div className="min-w-0 flex-1 leading-tight">
@@ -84,6 +85,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col lg:pl-[248px]">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-stone-200 bg-canvas/85 px-4 backdrop-blur sm:px-6">
           <button className="rounded-lg p-2 text-stone-600 hover:bg-stone-200 lg:hidden" onClick={() => setMobile(true)} aria-label="Menú"><Menu className="size-5" /></button>
+          <Mark className="w-8 lg:hidden" />
           <button onClick={() => setSearch(true)} className="flex h-10 w-full max-w-md items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-400 hover:border-stone-400">
             <Search className="size-4" /><span className="flex-1 text-left">Buscar cliente, préstamo, dirección…</span>
             <kbd className="hidden rounded border border-stone-200 bg-stone-50 px-1.5 text-[11px] text-stone-500 sm:block">Ctrl K</kbd>

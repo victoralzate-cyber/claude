@@ -17,7 +17,7 @@ export function Button({ variant = 'secondary', size = 'md', loading, icon, clas
         'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap',
         size === 'sm' && 'h-8 px-3 text-[13px]', size === 'md' && 'h-10 px-4 text-sm', size === 'lg' && 'h-12 px-6 text-[15px]',
         variant === 'primary' && 'bg-ink-950 text-white hover:bg-ink-800 shadow-sm',
-        variant === 'gold' && 'bg-gold-400 text-ink-950 hover:bg-gold-300 shadow-sm',
+        variant === 'gold' && 'bg-brand-gold text-ink-950 font-semibold hover:brightness-105 shadow-sm',
         variant === 'secondary' && 'bg-white text-ink-900 border border-stone-300 hover:border-stone-400 hover:bg-stone-50 shadow-xs',
         variant === 'ghost' && 'text-stone-600 hover:bg-stone-100 hover:text-ink-900',
         variant === 'subtle' && 'bg-stone-100 text-ink-900 hover:bg-stone-200',
@@ -56,7 +56,7 @@ export function MoneyInput({ value, onChange, ...p }: { value: any; onChange: (v
 
 // ---------- Surfaces ----------
 export function Card({ className, children, ...p }: { className?: string; children: ReactNode } & React.HTMLAttributes<HTMLDivElement>) {
-  return <div {...p} className={clsx('rounded-xl border border-stone-200 bg-white shadow-[0_1px_2px_rgba(16,16,20,.04)]', className)}>{children}</div>;
+  return <div {...p} className={clsx('rounded-xl border border-stone-200/80 bg-white shadow-[0_1px_2px_rgba(3,0,46,.04),0_6px_24px_-12px_rgba(3,0,46,.08)]', className)}>{children}</div>;
 }
 export function CardHeader({ title, subtitle, action, className }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode; className?: string }) {
   return (
@@ -83,7 +83,7 @@ export function Badge({ tone = 'gray', children, className, dot }: { tone?: Badg
 export function Progress({ value, className, tone = 'gold' }: { value: number; className?: string; tone?: 'gold' | 'green' }) {
   return (
     <div className={clsx('h-1.5 w-full overflow-hidden rounded-full bg-stone-200', className)}>
-      <div className={clsx('h-full rounded-full transition-all', tone === 'gold' ? 'bg-gold-400' : 'bg-emerald-500')} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+      <div className={clsx('h-full rounded-full transition-all', tone === 'gold' ? 'bg-brand-gold' : 'bg-emerald-500')} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
     </div>
   );
 }
@@ -199,12 +199,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
 export function Stat({ label, value, sub, icon, tone }: { label: string; value: ReactNode; sub?: ReactNode; icon?: ReactNode; tone?: 'dark' }) {
   return (
-    <Card className={clsx('p-4', tone === 'dark' && 'border-ink-800 bg-ink-950 text-white')}>
+    <Card className={clsx('relative overflow-hidden p-4', tone === 'dark' && 'border-ink-800 bg-brand-navy text-white')}>
+      {tone !== 'dark' && <div className="absolute inset-x-0 top-0 h-[3px] bg-brand-gold opacity-80" />}
       <div className="flex items-center justify-between">
         <span className={clsx('text-[13px] font-medium', tone === 'dark' ? 'text-stone-400' : 'text-stone-500')}>{label}</span>
         {icon && <span className={clsx('rounded-lg p-1.5', tone === 'dark' ? 'bg-ink-800 text-gold-300' : 'bg-gold-50 text-gold-600')}>{icon}</span>}
       </div>
-      <div className={clsx('mt-2 font-display text-[26px] leading-none font-bold tabular', tone === 'dark' && 'text-gold-300')}>{value}</div>
+      <div className={clsx('mt-2 font-display text-[26px] leading-none font-bold tabular', tone === 'dark' ? 'text-brand-gold' : 'text-ink-950')}>{value}</div>
       {sub && <div className={clsx('mt-1.5 text-xs', tone === 'dark' ? 'text-stone-400' : 'text-stone-500')}>{sub}</div>}
     </Card>
   );

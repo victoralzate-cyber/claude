@@ -46,4 +46,4 @@ export function PageHeader({ title, subtitle, actions }: { title: React.ReactNod
   );
 }
 
-export const CHART = { gold: '#D4AC57', goldDark: '#9E732A', ink: '#1b1d22', gray: '#a8a29e', grid: '#e7e5e4', green: '#059669' };
+export const CHART = { gold: '#b07908', goldDark: '#8a5f06', ink: '#03002e', gray: '#a8a29e', grid: '#ebebf2', green: '#059669' };

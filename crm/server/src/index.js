@@ -30,6 +30,11 @@ export async function build() {
     crossOriginEmbedderPolicy: false,
     hsts: config.production ? { maxAge: 31536000, includeSubDomains: true } : false,
   });
+  // Brand assets are embedded in emails, so they must be loadable cross-origin.
+  app.addHook('onSend', async (req, reply, payload) => {
+    if (req.url.startsWith('/brand/')) reply.header('Cross-Origin-Resource-Policy', 'cross-origin');
+    return payload;
+  });
   await app.register(cookie);
   await app.register(rateLimit, { global: true, max: 600, timeWindow: '1 minute' });
   await app.register(multipart, { limits: { fileSize: config.maxUploadMb * 1024 * 1024, files: 10 } });

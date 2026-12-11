@@ -51,8 +51,8 @@ export default function Apply() {
   return (
     <div className={clsx('min-h-full', embed ? 'bg-white' : 'bg-canvas')}>
       {!embed && (
-        <header className="bg-ink-950 text-white">
-          <div className="mx-auto flex max-w-2xl items-center justify-between px-5 py-4"><Logo sub={null} />
+        <header className="relative overflow-hidden border-b-[3px] border-gold-500 bg-brand-navy text-white">
+          <div className="mx-auto flex max-w-2xl items-center justify-between px-5 py-4"><Logo size="sm" sub={null} />
             <div className="flex rounded-lg bg-ink-800 p-0.5 text-xs">{(['es', 'en'] as const).map((k) => <button key={k} onClick={() => setLang(k)} className={clsx('rounded-md px-2.5 py-1 font-semibold uppercase', lang === k ? 'bg-gold-400 text-ink-950' : 'text-stone-400')}>{k}</button>)}</div>
           </div>
           <div className="mx-auto max-w-2xl px-5 pt-3 pb-20">
@@ -61,7 +61,7 @@ export default function Apply() {
           </div>
         </header>
       )}
-      <main className={clsx('mx-auto max-w-2xl px-5 pb-12', !embed && '-mt-12')}>
+      <main className={clsx('relative z-10 mx-auto max-w-2xl px-5 pb-12', !embed && '-mt-12')}>
         <div className="rounded-2xl bg-white p-6 shadow-lg ring-1 ring-stone-200 sm:p-8">
           {done !== null ? (
             <div className="py-6 text-center">

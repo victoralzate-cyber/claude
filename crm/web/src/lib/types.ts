@@ -6,7 +6,7 @@ export interface Meta {
   stages: Stage[]; milestones: { es: string; en: string }[]; programs: Record<string, Program>; sources: string[];
   partnerTypes: Record<string, string>; roles: Record<string, string>; lostReasons: string[];
   settings: Record<string, string>; channels: { email: boolean; sms: boolean };
-  users: { id: number; name: string; role: Role; email: string; phone?: string }[]; publicUrl: string;
+  users: { id: number; name: string; role: Role; email: string; phone?: string; nmls?: string; title?: string }[]; publicUrl: string;
 }
 export interface Loan {
   id: number; number: string; borrower_id: number; co_borrower_id?: number; realtor_id?: number; title_partner_id?: number;

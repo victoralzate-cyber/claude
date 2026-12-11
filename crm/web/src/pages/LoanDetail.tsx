@@ -81,6 +81,7 @@ export default function LoanDetail() {
             {b.phone && <a href={`tel:${b.phone}`}><Button icon={<Phone className="size-4" />} size="sm">Llamar</Button></a>}
             {waLink(b.phone) && <a href={waLink(b.phone)!} target="_blank" rel="noreferrer"><Button icon={<MessageCircle className="size-4" />} size="sm">WhatsApp</Button></a>}
             <Button size="sm" icon={<Link2 className="size-4" />} onClick={() => copyText(data.portalUrl, toast)}>Link del portal</Button>
+            <Link to={`/loans/${l.id}/letter`}><Button size="sm" variant="gold" icon={<FileText className="size-4" />}>Carta pre-aprobación</Button></Link>
             <div className="relative">
               <Button size="sm" variant="ghost" onClick={() => setMenu(!menu)} aria-label="Más acciones"><MoreHorizontal className="size-4" /></Button>
               {menu && (

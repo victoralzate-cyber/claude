@@ -130,7 +130,7 @@ function migrate() {
     company_name: 'Tony Valdes Loans', company_tagline: 'Financiamiento inteligente para crecer tu patrimonio',
     company_phone: '', company_email: '', company_nmls: '', company_website: '', company_address: '',
     disclaimer: 'Esto no es un compromiso de préstamo. Sujeto a aprobación de crédito, verificación y evaluación de la propiedad. Equal Housing Opportunity.',
-    stale_days: '14', lock_warning_days: '7',
+    stale_days: '14', lock_warning_days: '7', goal_monthly_volume: '', goal_monthly_units: '',
   };
   const ins = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(defaults)) ins.run(k, v);

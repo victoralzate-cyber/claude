@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import clsx from 'clsx';
-import { Briefcase, TrendingUp, DollarSign, UserPlus, AlertTriangle, Lock, CalendarClock, Hourglass, Flame, CheckCircle2, Home } from 'lucide-react';
+import { Briefcase, TrendingUp, DollarSign, UserPlus, AlertTriangle, Lock, CalendarClock, Hourglass, Flame, CheckCircle2, Home, Target, Telescope } from 'lucide-react';
 import { api, qs } from '../lib/api';
 import { useSession } from '../lib/session';
 import { money, fdate, relTime, daysUntil } from '../lib/format';
 import { Card, CardHeader, Stat, PageLoader, Empty, Tabs, useToast } from '../components/ui';
-import { PageHeader, StageBadge, CHART } from '../components/bits';
+import { PageHeader, StageBadge } from '../components/bits';
+import { TrendChart, RankBars, GoalBar, fmtMoney, fmtInt } from '../components/charts';
 
 const ALERT_ICON: Record<string, any> = { lock: Lock, closing: CalendarClock, stale: Hourglass, lead: Flame, appraisal: Home };
 
@@ -41,6 +41,37 @@ export default function Dashboard() {
         <Stat label="Fondeado en el año" value={money(k.closedYearVolume, true)} sub={`${k.closedYearCount} préstamos`} icon={<TrendingUp className="size-4" />} />
         <Stat label="Comisión estimada (año)" value={money(k.revenueYear, true)} sub="Según bps de cada préstamo" icon={<DollarSign className="size-4" />} />
         <Stat label="Leads (30 días)" value={k.leads30} sub={`${k.leadsOpen} por trabajar`} icon={<UserPlus className="size-4" />} />
+      </div>
+
+      <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_1.4fr]">
+        <Card>
+          <CardHeader title={<span className="flex items-center gap-2"><Target className="size-4 text-gold-600" />Meta del mes</span>}
+            subtitle={new Date().toLocaleDateString('es-US', { month: 'long', year: 'numeric' })}
+            action={(!data.goals.volume && !data.goals.units) ? <Link to="/settings" className="text-sm font-medium text-gold-700 hover:underline">Definir metas</Link> : undefined} />
+          <div className="grid gap-5 px-5 pb-5 sm:grid-cols-2">
+            <GoalBar label="Volumen fondeado" value={k.closedMonthVolume} goal={data.goals.volume} fmt={fmtMoney} />
+            <GoalBar label="Préstamos cerrados" value={k.closedMonthCount} goal={data.goals.units} fmt={fmtInt} />
+          </div>
+          <div className="mx-5 mb-5 flex items-center justify-between rounded-lg bg-gold-50 px-4 py-3 text-sm">
+            <span className="text-stone-600">Comisión estimada del mes</span><span className="font-display text-lg font-bold text-ink-950 tabular">{money(k.revenueMonth)}</span>
+          </div>
+        </Card>
+        <Card>
+          <CardHeader title={<span className="flex items-center gap-2"><Telescope className="size-4 text-gold-600" />Pronóstico de cierres</span>} subtitle="Préstamos activos con fecha de cierre en los próximos días" />
+          <div className="grid grid-cols-3 divide-x divide-stone-100 px-2">
+            {data.forecast.map((f: any) => (
+              <div key={f.days} className="px-3 pb-4">
+                <div className="text-xs font-semibold tracking-wide text-stone-500 uppercase">{f.days} días</div>
+                <div className="mt-1 font-display text-2xl font-bold text-ink-950 tabular">{money(f.volume, true)}</div>
+                <div className="mt-0.5 text-xs text-stone-500">{f.count} préstamos · {money(f.revenue, true)} comisión</div>
+              </div>
+            ))}
+          </div>
+          <div className="mx-5 mb-5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-brand-navy px-4 py-3 text-sm text-white">
+            <span className="text-indigo-100/80">Pipeline ponderado <span className="text-indigo-100/50">(volumen × probabilidad de cierre por etapa)</span></span>
+            <span className="font-display text-lg font-bold text-brand-gold tabular">{money(data.weighted.volume, true)} · {money(data.weighted.revenue, true)}</span>
+          </div>
+        </Card>
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.35fr_1fr]">
@@ -92,7 +123,7 @@ export default function Dashboard() {
                 <Link to="/pipeline" key={s.key} className="group grid grid-cols-[140px_1fr_90px] items-center gap-3 text-sm">
                   <span className="truncate text-stone-600 group-hover:text-ink-900">{s.name}</span>
                   <span className="h-6 overflow-hidden rounded-md bg-stone-100">
-                    <span className="flex h-full items-center rounded-md bg-gradient-to-r from-gold-500 to-gold-300 px-2 text-xs font-semibold text-ink-950" style={{ width: `${Math.max(s.volume / max * 100, s.count ? 8 : 0)}%` }}>{s.count || ''}</span>
+                    <span className="flex h-full items-center rounded-md bg-brand-gold px-2 text-xs font-semibold text-ink-950" style={{ width: `${Math.max(s.volume / max * 100, s.count ? 8 : 0)}%` }}>{s.count || ''}</span>
                   </span>
                   <span className="text-right font-medium tabular">{money(s.volume, true)}</span>
                 </Link>
@@ -101,18 +132,19 @@ export default function Dashboard() {
           </div>
         </Card>
         <Card>
-          <CardHeader title="Volumen fondeado" subtitle="Últimos 12 meses" />
-          <div className="h-[290px] px-2 pb-4">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.months} margin={{ left: 8, right: 16, top: 8 }}>
-                <CartesianGrid vertical={false} stroke={CHART.grid} />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: '#78716c' }} />
-                <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: '#78716c' }} tickFormatter={(v) => money(v, true)} width={56} />
-                <Tooltip cursor={{ fill: '#f5f5f4' }} formatter={(v: any, n: any) => (n === 'volume' ? [money(v), 'Volumen'] : [v, 'Préstamos'])} labelFormatter={(l, p) => p?.[0]?.payload ? `${p[0].payload.month} · ${p[0].payload.count} préstamos` : l} />
-                <Bar dataKey="volume" fill={CHART.gold} radius={[6, 6, 0, 0]} maxBarSize={36} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <CardHeader title="Producción" subtitle="Últimos 12 meses · el mes actual en azul" />
+          <TrendChart height={260} data={data.months} metrics={[{ key: 'volume', label: 'Volumen', fmt: fmtMoney }, { key: 'count', label: 'Préstamos', fmt: fmtInt }, { key: 'revenue', label: 'Comisión', fmt: fmtMoney }]} />
+        </Card>
+      </div>
+
+      <div className="mt-6 grid gap-6 xl:grid-cols-2">
+        <Card>
+          <CardHeader title="Mezcla de programas" subtitle="Volumen activo en proceso, por programa" />
+          <RankBars rows={data.programMix} value={(r) => r.volume} label={(r) => r.key} extra={(r) => `${r.count} · ${money(r.volume, true)}`} empty="Sin préstamos en proceso" />
+        </Card>
+        <Card>
+          <CardHeader title="De dónde vienen tus leads" subtitle="Últimos 90 días · leads y cerrados por fuente" action={<Link to="/reports" className="text-sm font-medium text-gold-700 hover:underline">Ver reportes</Link>} />
+          <RankBars rows={data.src90} value={(r) => r.leads} label={(r) => r.key} extra={(r) => `${r.leads} leads · ${r.closed} cerrados`} empty="Sin leads en 90 días" />
         </Card>
       </div>
 
@@ -144,7 +176,7 @@ export default function Dashboard() {
             <ol className="relative border-l border-stone-200 pl-5">
               {data.recent.map((a: any) => (
                 <li key={a.id} className="mb-4 last:mb-0">
-                  <span className="absolute -left-[5px] mt-1.5 size-2.5 rounded-full border-2 border-white bg-gold-400" />
+                  <span className="absolute -left-[5px] mt-1.5 size-2.5 rounded-full border-2 border-white bg-gold-500" />
                   <div className="text-sm"><Link to={`/loans/${a.loan_id}`} className="font-semibold hover:underline">{a.borrower || 'Sistema'}</Link> <span className="text-stone-600">· {a.body?.split('\n')[0]}</span></div>
                   <div className="text-xs text-stone-400">{a.user_name || a.actor || 'Sistema'} · {relTime(a.created_at)}</div>
                 </li>

@@ -156,6 +156,12 @@ function Company() {
           <Field label="Aviso legal (disclaimer)" className="sm:col-span-2" hint="Revísalo con compliance de tu compañía. Incluye NMLS y Equal Housing Opportunity."><Textarea rows={3} value={f.disclaimer ?? ''} onChange={s('disclaimer')} /></Field>
         </div>
       </Card>
+      <Card><CardHeader title="Metas mensuales" subtitle="Se muestran en el Dashboard con tu avance del mes" />
+        <div className="grid gap-4 px-5 pb-5 sm:grid-cols-2">
+          <Field label="Meta de volumen fondeado al mes (USD)"><Input type="number" min={0} value={f.goal_monthly_volume ?? ''} onChange={s('goal_monthly_volume')} placeholder="Ej. 2000000" /></Field>
+          <Field label="Meta de préstamos cerrados al mes"><Input type="number" min={0} value={f.goal_monthly_units ?? ''} onChange={s('goal_monthly_units')} placeholder="Ej. 6" /></Field>
+        </div>
+      </Card>
       <Card><CardHeader title="Alertas" />
         <div className="grid gap-4 px-5 pb-5 sm:grid-cols-2">
           <Field label="Días sin avanzar para alerta de estancado"><Input type="number" value={f.stale_days ?? ''} onChange={s('stale_days')} /></Field>

@@ -18,8 +18,8 @@ export default function PartnerPortal() {
   const total = milestones.length - 1;
   return (
     <div className="min-h-full bg-canvas">
-      <header className="bg-ink-950 text-white">
-        <div className="mx-auto max-w-5xl px-5 py-5"><Logo sub="Portal de aliados" /></div>
+      <header className="relative overflow-hidden border-b-[3px] border-gold-500 bg-brand-navy text-white">
+        <div className="mx-auto max-w-5xl px-5 py-5"><Logo size="sm" sub="Portal de aliados" /></div>
         <div className="mx-auto max-w-5xl px-5 pt-2 pb-10">
           <p className="text-gold-300">Hola, {partner.name.split(' ')[0]} 🤝</p>
           <h1 className="mt-1 text-[32px] font-extrabold">Tus clientes en proceso</h1>

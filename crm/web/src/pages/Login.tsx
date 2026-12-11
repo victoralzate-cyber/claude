@@ -30,31 +30,22 @@ export default function Login() {
 
   return (
     <div className="grid min-h-full lg:grid-cols-[1.1fr_1fr]">
-      <section className="relative hidden overflow-hidden bg-ink-950 p-12 text-white lg:flex lg:flex-col">
-        <Logo />
+      <section className="relative hidden overflow-hidden bg-brand-navy p-12 text-white lg:flex lg:flex-col">
+        <img src="/brand/mark.png" alt="" aria-hidden className="pointer-events-none absolute -right-28 -bottom-24 w-[620px] opacity-[0.07]" />
+        <Logo size="lg" />
         <div className="relative z-10 mt-auto max-w-lg">
-          <h1 className="text-[44px] leading-[1.05] font-extrabold text-balance">Cada préstamo, cada cliente, cada fecha. <span className="text-gold-400">Bajo control.</span></h1>
-          <p className="mt-5 text-lg text-stone-400">Pipeline, documentos cifrados, portal del cliente, Realtors y reportes en un solo lugar.</p>
+          <div className="mb-5 h-[3px] w-20 bg-brand-gold" />
+          <h1 className="text-[42px] leading-[1.08] font-extrabold text-balance">Cada préstamo, cada cliente, cada fecha. <span className="text-brand-gold">Bajo control.</span></h1>
+          <p className="mt-5 text-lg text-indigo-100/70">Pipeline, documentos cifrados, portal del cliente, Realtors y reportes en un solo lugar.</p>
         </div>
-        <svg className="absolute -right-24 top-24 h-[560px] w-[560px] opacity-90" viewBox="0 0 400 400" aria-hidden>
-          <defs>
-            <linearGradient id="g1" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stopColor="#EBC972" /><stop offset="1" stopColor="#9E732A" /></linearGradient>
-            <linearGradient id="g2" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#2a2c33" /><stop offset="1" stopColor="#121317" /></linearGradient>
-          </defs>
-          {[0, 1, 2, 3, 4, 5].map((i) => <rect key={i} x={70 + i * 46} y={300 - (i + 1) * 36} width="34" height={(i + 1) * 36} rx="6" fill={i === 5 ? 'url(#g1)' : 'url(#g2)'} stroke="#3d4049" />)}
-          <path d="M60 250 C140 230 190 170 250 120 S340 50 360 40" stroke="#D4AC57" strokeWidth="3" fill="none" strokeDasharray="6 8" />
-          <circle cx="360" cy="40" r="8" fill="#EBC972" />
-          <path d="M150 330 l60 -45 l60 45 v50 h-120z" fill="#1b1d22" stroke="#D4AC57" strokeWidth="2" />
-          <rect x="196" y="345" width="28" height="35" fill="#D4AC57" />
-        </svg>
-        <div className="relative z-10 mt-10 flex gap-6 text-sm text-stone-400">
-          <span className="flex items-center gap-2"><ShieldCheck className="size-4 text-gold-400" /> Cifrado AES-256</span>
-          <span className="flex items-center gap-2"><KeyRound className="size-4 text-gold-400" /> Verificación en 2 pasos</span>
+        <div className="relative z-10 mt-10 flex gap-6 text-sm text-indigo-100/70">
+          <span className="flex items-center gap-2"><ShieldCheck className="size-4 text-gold-300" /> Cifrado AES-256</span>
+          <span className="flex items-center gap-2"><KeyRound className="size-4 text-gold-300" /> Verificación en 2 pasos</span>
         </div>
       </section>
       <section className="flex items-center justify-center p-6 sm:p-12">
         <form onSubmit={submit} className="w-full max-w-sm">
-          <div className="mb-8 lg:hidden"><Logo light={false} /></div>
+          <div className="mb-8 lg:hidden"><Logo size="lg" light={false} /></div>
           <h2 className="text-[28px] font-extrabold">{step === 'login' ? 'Iniciar sesión' : 'Verificación en 2 pasos'}</h2>
           <p className="mt-1.5 text-stone-500">{step === 'login' ? 'Accede al centro de operaciones.' : 'Escribe el código de 6 dígitos de tu app autenticadora.'}</p>
           <div className="mt-8 space-y-4">

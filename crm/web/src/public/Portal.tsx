@@ -44,9 +44,9 @@ export default function Portal() {
   return (
     <div className="min-h-full bg-canvas">
       <input ref={fileRef} type="file" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv" hidden onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
-      <header className="bg-ink-950 text-white">
+      <header className="relative overflow-hidden border-b-[3px] border-gold-500 bg-brand-navy text-white">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-4">
-          <Logo sub={company.tagline ? null : 'Portal del cliente'} />
+          <Logo size="sm" sub="Portal del cliente" />
           <div className="flex rounded-lg bg-ink-800 p-0.5 text-xs">{(['es', 'en'] as const).map((k) => <button key={k} onClick={() => setLang(k)} className={clsx('rounded-md px-2.5 py-1 font-semibold uppercase', L === k ? 'bg-gold-400 text-ink-950' : 'text-stone-400')}>{k}</button>)}</div>
         </div>
         <div className="mx-auto max-w-3xl px-5 pt-4 pb-24">
@@ -56,7 +56,7 @@ export default function Portal() {
         </div>
       </header>
 
-      <main className="mx-auto -mt-16 max-w-3xl space-y-5 px-5 pb-12">
+      <main className="relative z-10 mx-auto -mt-16 max-w-3xl space-y-5 px-5 pb-12">
         <section className="rounded-2xl bg-white p-5 shadow-lg ring-1 ring-stone-200">
           <h2 className="mb-5 text-sm font-bold text-stone-500">{t.status}</h2>
           <ol className="relative">

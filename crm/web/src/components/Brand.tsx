@@ -1,17 +1,22 @@
 import clsx from 'clsx';
 
-export function Logo({ className, light = true, sub = 'Centro de operaciones' }: { className?: string; light?: boolean; sub?: string | null }) {
+/** Official Tony Valdes Loans logo (gold gradient). Works on navy (dark theme) and on white (gradient use). */
+export function Logo({ className, sub = 'Centro de operaciones', size = 'md', light = true }: { className?: string; sub?: string | null; size?: 'sm' | 'md' | 'lg' | 'xl'; light?: boolean }) {
+  const w = { sm: 'w-[120px]', md: 'w-[150px]', lg: 'w-[200px]', xl: 'w-[280px]' }[size];
   return (
-    <div className={clsx('flex items-center gap-3', className)}>
-      <svg viewBox="0 0 64 64" className="size-9 shrink-0" aria-hidden>
-        <rect width="64" height="64" rx="14" fill={light ? '#1b1d22' : '#0b0c0e'} />
-        <path d="M14 20h36v6H35v24h-6V26H14z" fill="#D4AC57" />
-        <path d="M38 34l6 16h-6l-3-9z" fill="#EBC972" />
-      </svg>
-      <div className="leading-tight">
-        <div className={clsx('font-display text-[15px] font-extrabold', light ? 'text-white' : 'text-ink-950')}>Tony Valdes Loans</div>
-        {sub && <div className="text-[11px] font-medium text-gold-400">{sub}</div>}
-      </div>
+    <div className={clsx('flex flex-col items-start', className)}>
+      <img src="/brand/logo.png" alt="Tony Valdes Loans" className={clsx(w, 'h-auto select-none')} draggable={false} />
+      {sub && <div className={clsx('mt-1.5 text-[10px] font-semibold tracking-[0.22em] uppercase', light ? 'text-gold-300/80' : 'text-gold-700')}>{sub}</div>}
     </div>
   );
+}
+
+/** House mark only, for tight spaces (headers, avatars, favicons). */
+export function Mark({ className }: { className?: string }) {
+  return <img src="/brand/mark.png" alt="" aria-hidden className={clsx('h-auto select-none', className)} draggable={false} />;
+}
+
+/** Thin gold rule used across the brand (business cards, letterheads). */
+export function GoldRule({ className }: { className?: string }) {
+  return <div className={clsx('h-[3px] w-full bg-gradient-to-r from-gold-600 via-gold-400 to-gold-300', className)} />;
 }
