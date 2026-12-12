@@ -95,12 +95,12 @@ export default function Shell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-stone-200 bg-canvas/85 px-4 backdrop-blur sm:px-6">
           <button className="rounded-lg p-2 text-stone-600 hover:bg-stone-200 lg:hidden" onClick={() => setMobile(true)} aria-label="Menú"><Menu className="size-5" /></button>
           <Mark className="w-8 lg:hidden" />
-          {webOnly ? <div className="font-display text-sm font-semibold text-ink-900">Panel del sitio web</div> : <button onClick={() => setSearch(true)} className="flex h-10 w-full max-w-md items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-400 hover:border-stone-400">
-            <Search className="size-4" /><span className="flex-1 text-left">Buscar cliente, préstamo, dirección…</span>
+          {webOnly ? <div className="font-display text-sm font-semibold text-ink-900">Panel del sitio web</div> : <button onClick={() => setSearch(true)} aria-label="Buscar" className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-400 hover:border-stone-400 sm:w-full sm:max-w-md sm:flex-none">
+            <Search className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate text-left whitespace-nowrap"><span className="sm:hidden">Buscar…</span><span className="hidden sm:inline">Buscar cliente, préstamo, dirección…</span></span>
             <kbd className="hidden rounded border border-stone-200 bg-stone-50 px-1.5 text-[11px] text-stone-500 sm:block">Ctrl K</kbd>
           </button>}
-          <div className="flex-1" />
-          {!webOnly && <Button variant="primary" className="lg:hidden" size="sm" icon={<Plus className="size-4" />} onClick={() => setNewLoan(true)}>Nuevo</Button>}
+          <div className="hidden flex-1 sm:block" />
+          {!webOnly && <Button variant="primary" className="shrink-0 lg:hidden" size="sm" icon={<Plus className="size-4" />} onClick={() => setNewLoan(true)}>Nuevo</Button>}
         </header>
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
