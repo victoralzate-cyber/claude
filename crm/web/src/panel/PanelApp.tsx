@@ -7,6 +7,7 @@ import { LayoutDashboard, Type, LayoutList, Link2, Image, Megaphone, Star, Phone
 import { api } from '../lib/api';
 import { Avatar, Button, Field, Input, PageLoader } from '../components/ui';
 import { Logo, Mark } from '../components/Brand';
+import { ForgotForm } from '../public/ResetPassword';
 import { OverviewTab, TextsTab, ContactTab, ImagesTab, type Overview } from './sections';
 import { SectionsPage, LinksPage, AnnouncePage, ReviewsPage, StylesPage, AccountPage } from './extras';
 
@@ -24,7 +25,7 @@ const NAV = [
   { to: 'cuenta', label: 'Mi cuenta', icon: UserCog, title: 'Mi cuenta', sub: 'Tu contraseña y los usuarios que pueden entrar al panel.' },
 ];
 
-export type PanelUser = { id: number; username: string; name: string; owner: boolean; active: boolean; last_login_at: string | null; created_at: string };
+export type PanelUser = { id: number; username: string; name: string; email: string; owner: boolean; active: boolean; last_login_at: string | null; created_at: string };
 type Ctx = { user: PanelUser | null; setUser: (u: PanelUser | null) => void; logout: () => Promise<void> };
 const PanelCtx = createContext<Ctx>({ user: null, setUser: () => {}, logout: async () => {} });
 export const usePanel = () => useContext(PanelCtx);
@@ -50,7 +51,8 @@ function PanelLogin({ onLogin }: { onLogin: (u: PanelUser) => void }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const { data: status } = useQuery({ queryKey: ['panel-status'], queryFn: () => api.get<{ configured: boolean }>('/api/panel/status') });
+  const [forgot, setForgot] = useState(false);
+  const { data: status } = useQuery({ queryKey: ['panel-status'], queryFn: () => api.get<{ configured: boolean; problem: string | null }>('/api/panel/status') });
   async function submit(e: FormEvent) {
     e.preventDefault(); setError(''); setBusy(true);
     try { const r = await api.post('/api/panel/login', { username, password }); onLogin(r.user); } catch (err: any) { setError(err.message); } finally { setBusy(false); }
@@ -68,12 +70,14 @@ function PanelLogin({ onLogin }: { onLogin: (u: PanelUser) => void }) {
         <div className="relative z-10 mt-10 flex gap-6 text-sm text-indigo-100/70"><span className="flex items-center gap-2"><ShieldCheck className="size-4 text-gold-300" /> Acceso independiente del CRM</span></div>
       </section>
       <section className="flex items-center justify-center p-6 sm:p-12">
+        {forgot ? <div className="w-full max-w-sm"><div className="mb-8 lg:hidden"><Logo size="lg" light={false} /></div><ForgotForm kind="panel" onBack={() => setForgot(false)} /></div> :
         <form onSubmit={submit} className="w-full max-w-sm">
           <div className="mb-8 lg:hidden"><Logo size="lg" light={false} /></div>
           <div className="text-xs font-bold tracking-[0.16em] text-gold-700 uppercase">Panel de la página web</div>
           <h2 className="mt-1 text-[28px] font-extrabold">Iniciar sesión</h2>
           <p className="mt-1.5 text-stone-500">Ingresa con tu usuario y contraseña del panel.</p>
-          {status && !status.configured && <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Aún no hay usuarios del panel. Agrega <code>PANEL_USER</code> y <code>PANEL_PASSWORD</code> en Easypanel → Entorno y dale Implementar.</p>}
+          {status?.problem && <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert"><strong>Revisa Easypanel → Entorno:</strong> {status.problem} Corrígelo, guarda y dale Implementar.</p>}
+          {status && !status.configured && !status.problem && <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Aún no hay usuarios del panel. Agrega <code>PANEL_USER</code> y <code>PANEL_PASSWORD</code> en Easypanel → Entorno y dale Implementar.</p>}
           <div className="mt-8 space-y-4">
             <Field label="Usuario">
               <div className="relative"><User className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-400" />
@@ -85,9 +89,10 @@ function PanelLogin({ onLogin }: { onLogin: (u: PanelUser) => void }) {
             </Field>
             {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
             <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy}>Entrar</Button>
+            <button type="button" className="w-full text-sm font-medium text-gold-700 hover:underline" onClick={() => { setError(''); setForgot(true); }}>¿Olvidaste tu contraseña?</button>
           </div>
           <p className="mt-10 text-xs text-stone-400">Acceso solo para el equipo autorizado. Toda actividad queda registrada.</p>
-        </form>
+        </form>}
       </section>
     </div>
   );

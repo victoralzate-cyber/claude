@@ -32,6 +32,7 @@ const Funnel = lazy(() => import('./public/Funnel'));
 const Agendar = lazy(() => import('./public/Agendar'));
 const Funnels = lazy(() => import('./pages/Funnels'));
 const PanelApp = lazy(() => import('./panel/PanelApp'));
+const ResetPassword = lazy(() => import('./public/ResetPassword'));
 const Growth = lazy(() => import('./pages/Growth'));
 const Flyer = lazy(() => import('./pages/Flyer'));
 const Guide = lazy(() => import('./public/Guide'));
@@ -107,6 +108,8 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/guia/:slug" element={<Guide />} />
                 <Route path="/alerta-tasa" element={<RateAlert />} />
                 <Route path="/ref/:code" element={<Referral />} />
+                <Route path="/restablecer" element={<ResetPassword kind="crm" />} />
+                <Route path="/web/panel/restablecer" element={<ResetPassword kind="panel" />} />
                 <Route path="/web/panel/*" element={<PanelApp />} />
                 <Route path="/*" element={<SessionProvider><Staff /></SessionProvider>} />
               </Routes>

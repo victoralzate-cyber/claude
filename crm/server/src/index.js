@@ -10,6 +10,7 @@ import { config } from './config.js';
 import { db } from './db.js';
 import { registerAuth } from './auth.js';
 import { registerPanelAuth } from './panelauth.js';
+import { registerRecovery } from './recovery.js';
 import { startReminderScheduler } from './reminders.js';
 import { startImapPoller } from './inbox.js';
 import { startSequenceScheduler } from './funnels.js';
@@ -71,6 +72,7 @@ export async function build() {
 
   registerAuth(app);
   registerPanelAuth(app);
+  registerRecovery(app);
   await app.register(api);
   await app.register(publicRoutes);
   await app.register(siteRoutes);

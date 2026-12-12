@@ -222,6 +222,10 @@ const MIGRATIONS = [
   ALTER TABLE site_content ADD COLUMN updated_by_name TEXT;
   ALTER TABLE site_images ADD COLUMN updated_by_name TEXT;
   `,
+  `
+  CREATE TABLE password_resets (id TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id INTEGER NOT NULL, expires_at TEXT NOT NULL, used_at TEXT);
+  ALTER TABLE panel_users ADD COLUMN email TEXT COLLATE NOCASE;
+  `,
 ];
 
 function migrate() {

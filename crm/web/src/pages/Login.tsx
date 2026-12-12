@@ -1,18 +1,21 @@
 import { useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { ShieldCheck, Lock, Mail, KeyRound } from 'lucide-react';
 import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 import { Button, Input, Field } from '../components/ui';
 import { Logo } from '../components/Brand';
+import { ForgotForm } from '../public/ResetPassword';
 
 export default function Login() {
   const { setUser } = useSession();
-  const [step, setStep] = useState<'login' | 'mfa'>('login');
+  const [step, setStep] = useState<'login' | 'mfa' | 'forgot'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const { data: rec } = useQuery({ queryKey: ['recovery'], queryFn: () => api.get<{ email: boolean; problem: string | null }>('/api/auth/recovery') });
 
   async function submit(e: FormEvent) {
     e.preventDefault(); setError(''); setBusy(true);
@@ -44,6 +47,7 @@ export default function Login() {
         </div>
       </section>
       <section className="flex items-center justify-center p-6 sm:p-12">
+        {step === 'forgot' ? <div className="w-full max-w-sm"><div className="mb-8 lg:hidden"><Logo size="lg" light={false} /></div><ForgotForm kind="crm" onBack={() => setStep('login')} /></div> :
         <form onSubmit={submit} className="w-full max-w-sm">
           <div className="mb-8 lg:hidden"><Logo size="lg" light={false} /></div>
           <h2 className="text-[28px] font-extrabold">{step === 'login' ? 'Iniciar sesión' : 'Verificación en 2 pasos'}</h2>
@@ -66,12 +70,14 @@ export default function Login() {
                   className="h-14 text-center font-display text-2xl tracking-[0.5em]" autoFocus />
               </Field>
             )}
+            {rec?.problem && step === 'login' && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800"><strong>Revisa Easypanel → Entorno:</strong> {rec.problem} Corrígelo, guarda y dale Implementar.</p>}
             {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
             <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy}>{step === 'login' ? 'Entrar' : 'Verificar'}</Button>
             {step === 'mfa' && <button type="button" className="w-full text-sm text-stone-500 hover:text-ink-900" onClick={() => { setStep('login'); setCode(''); }}>← Volver</button>}
+            {step === 'login' && <button type="button" className="w-full text-sm font-medium text-gold-700 hover:underline" onClick={() => { setError(''); setStep('forgot'); }}>¿Olvidaste tu contraseña?</button>}
           </div>
           <p className="mt-10 text-xs text-stone-400">Acceso exclusivo para el equipo. Toda actividad queda registrada.</p>
-        </form>
+        </form>}
       </section>
     </div>
   );

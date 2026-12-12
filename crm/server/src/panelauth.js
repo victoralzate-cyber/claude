@@ -10,7 +10,9 @@ const MAX_FAILED = 5;
 const LOCK_MINUTES = 15;
 const SESSION_HOURS = 12;
 const USERNAME = /^[a-zA-Z0-9._-]{3,40}$/;
-const pub = (u) => u && { id: u.id, username: u.username, name: u.name, owner: !!u.owner, active: !!u.active, last_login_at: u.last_login_at, created_at: u.created_at };
+let envProblem = null;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const pub = (u) => u && { id: u.id, username: u.username, name: u.name, email: u.email || '', owner: !!u.owner, active: !!u.active, last_login_at: u.last_login_at, created_at: u.created_at };
 
 function session(req) {
   const raw = req.cookies?.[COOKIE];
@@ -35,9 +37,10 @@ export function requirePanel({ owner = false } = {}) {
 /** First access: PANEL_USER / PANEL_PASSWORD in Easypanel → Entorno create (or reset, when the password there changes) the main panel user. */
 function seedFromEnv() {
   const user = (process.env.PANEL_USER || '').trim(); const pass = process.env.PANEL_PASSWORD || '';
-  if (!user || !pass) return;
-  if (!USERNAME.test(user)) return console.warn('⚠️  PANEL_USER: usa de 3 a 40 letras, números, punto, guion o guion bajo.');
-  const prob = passwordProblem(pass); if (prob) return console.warn('⚠️  PANEL_PASSWORD: ' + prob);
+  envProblem = null;
+  if (!user && !pass) return;
+  if (!USERNAME.test(user)) { envProblem = 'PANEL_USER: usa de 3 a 40 letras, números, punto, guion o guion bajo, sin espacios.'; return console.warn('⚠️  ' + envProblem); }
+  const prob = passwordProblem(pass); if (prob) { envProblem = 'PANEL_PASSWORD: ' + prob; return console.warn('⚠️  ' + envProblem); }
   const mark = sha256(user + '\n' + pass);
   if (getSettings().panel_env_mark === mark) return; // already applied: changes made in the panel are kept
   const ex = db.prepare('SELECT id FROM panel_users WHERE username = ?').get(user);
@@ -51,7 +54,7 @@ export function registerPanelAuth(app) {
   seedFromEnv();
   const OWNER = requirePanel({ owner: true }); const ANY = requirePanel();
 
-  app.get('/api/panel/status', async () => ({ configured: !!db.prepare('SELECT 1 FROM panel_users WHERE active = 1 LIMIT 1').get() }));
+  app.get('/api/panel/status', async () => ({ configured: !!db.prepare('SELECT 1 FROM panel_users WHERE active = 1 LIMIT 1').get(), problem: envProblem }));
 
   app.post('/api/panel/login', { config: { rateLimit: { max: 10, timeWindow: '5 minutes' } } }, async (req, reply) => {
     const username = String(req.body?.username || '').trim(); const password = String(req.body?.password || '');
@@ -78,6 +81,13 @@ export function registerPanelAuth(app) {
   });
 
   app.get('/api/panel/me', { preHandler: ANY }, async (req) => ({ user: pub(req.panelUser) }));
+  app.patch('/api/panel/me', { preHandler: ANY }, async (req, reply) => {
+    const name = String(req.body?.name || '').trim().slice(0, 80); const email = String(req.body?.email || '').trim();
+    if (!name) return reply.code(400).send({ error: 'Escribe tu nombre.' });
+    if (email && !EMAIL.test(email)) return reply.code(400).send({ error: 'Correo no válido.' });
+    db.prepare('UPDATE panel_users SET name = ?, email = ? WHERE id = ?').run(name, email || null, req.panelUser.id);
+    return { user: pub(db.prepare('SELECT * FROM panel_users WHERE id = ?').get(req.panelUser.id)) };
+  });
 
   app.post('/api/panel/password', { preHandler: ANY, config: { rateLimit: { max: 10, timeWindow: '5 minutes' } } }, async (req, reply) => {
     const { current_password, new_password } = req.body || {};
@@ -97,7 +107,9 @@ export function registerPanelAuth(app) {
     if (!name) return reply.code(400).send({ error: 'Escribe el nombre.' });
     const prob = passwordProblem(req.body?.password); if (prob) return reply.code(400).send({ error: prob });
     if (db.prepare('SELECT 1 FROM panel_users WHERE username = ?').get(username)) return reply.code(409).send({ error: 'Ese usuario ya existe.' });
-    const id = db.prepare('INSERT INTO panel_users (username, name, password_hash, owner) VALUES (?,?,?,?)').run(username, name, hashPassword(req.body.password), req.body?.owner ? 1 : 0).lastInsertRowid;
+    const email = String(req.body?.email || '').trim();
+    if (email && !EMAIL.test(email)) return reply.code(400).send({ error: 'Correo no válido.' });
+    const id = db.prepare('INSERT INTO panel_users (username, name, email, password_hash, owner) VALUES (?,?,?,?,?)').run(username, name, email || null, hashPassword(req.body.password), req.body?.owner ? 1 : 0).lastInsertRowid;
     audit(req, 'create', 'panel_user', id, { username });
     return { ok: true, id };
   });
@@ -107,8 +119,9 @@ export function registerPanelAuth(app) {
     const b = req.body || {};
     if (id === req.panelUser.id && (b.active === false || b.owner === false)) return reply.code(400).send({ error: 'No puedes desactivarte ni quitarte el rol de administrador a ti mismo.' });
     if (b.password) { const prob = passwordProblem(b.password); if (prob) return reply.code(400).send({ error: prob }); }
-    db.prepare('UPDATE panel_users SET name = ?, owner = ?, active = ?, password_hash = ?, failed_logins = 0, locked_until = NULL WHERE id = ?').run(
-      b.name ? String(b.name).trim().slice(0, 80) : u.name, 'owner' in b ? (b.owner ? 1 : 0) : u.owner, 'active' in b ? (b.active ? 1 : 0) : u.active, b.password ? hashPassword(b.password) : u.password_hash, id);
+    if ('email' in b && b.email && !EMAIL.test(String(b.email).trim())) return reply.code(400).send({ error: 'Correo no válido.' });
+    db.prepare('UPDATE panel_users SET name = ?, email = ?, owner = ?, active = ?, password_hash = ?, failed_logins = 0, locked_until = NULL WHERE id = ?').run(
+      b.name ? String(b.name).trim().slice(0, 80) : u.name, 'email' in b ? String(b.email || '').trim() || null : u.email, 'owner' in b ? (b.owner ? 1 : 0) : u.owner, 'active' in b ? (b.active ? 1 : 0) : u.active, b.password ? hashPassword(b.password) : u.password_hash, id);
     if (b.password || b.active === false) db.prepare('DELETE FROM panel_sessions WHERE user_id = ?').run(id);
     audit(req, 'update', 'panel_user', id, { fields: Object.keys(b).filter((k) => k !== 'password').concat(b.password ? ['password'] : []) });
     return { ok: true };
