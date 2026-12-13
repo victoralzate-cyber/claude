@@ -6,16 +6,16 @@ import numpy as np
 SR = 48000
 DIR = os.path.dirname(os.path.abspath(__file__))
 FR = [
-    ('gancho', '¿Crees que el café más oscuro es el más fuerte? Mito.'),
-    ('tostadora', 'Mira esta tostadora de pueblo. El grano entra verde.'),
-    ('canela', 'Con el calor se pone canela, luego marrón…'),
-    ('negro', 'y si te pasas, negro y brillante.'),
-    ('quemado', 'Eso no es fuerza. Es grano quemado.'),
-    ('montana', 'Lo quemado amarga y tapa el sabor de la montaña.'),
-    ('cafeina', 'Y ojo: no tiene más cafeína.'),
-    ('cuchara', 'La fuerza está en cuánto café usas, no en el color.'),
-    ('paciencia', 'En Entremontañas lo tostamos con paciencia, para que lo sientas todo.'),
-    ('origen', '¿Quieres probarlo? Escribe ORIGEN.'),
+    ('gancho', '¿Sabías que el agua hirviendo le puede quemar el sabor a tu café?'),
+    ('deuna', 'Muchos lo preparan así: el agua hierve y, de una, sobre el café.'),
+    ('cien', 'Pero a cien grados el agua saca de más:'),
+    ('amargo', 'extrae lo amargo y tapa los sabores que el grano trae del origen.'),
+    ('ideal', 'La temperatura ideal está entre noventa y noventa y seis grados.'),
+    ('truco', '¿El truco? Cuando el agua hierva, apágala'),
+    ('espera', 'y espera unos treinta segundos antes de servir.'),
+    ('mismo', 'Mismo café, misma taza, otra experiencia.'),
+    ('comparte', 'Mándaselo a quien siempre prepara el café con el agua a mil.'),
+    ('origen', 'Y si quieres un café que valga la pena cuidar, escríbenos ORIGEN.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 
@@ -112,22 +112,23 @@ def fanfarria():
 E = {e['id']: e for e in ESC}
 for i, e in enumerate(ESC):
     if i > 0: add(fx, e['a'] - 0.06, whoosh(), 0.35)
-e = E['gancho']; add(fx, cuando(e, 'Mito'), golpe(), 0.9)
-e = E['tostadora']; tv = cuando(e, 'verde', 0.8)
-for k in range(10): add(fx, tv - 0.2 + k * 0.07, tic(), 0.25)
-for k in ('tostadora', 'quemado', 'montana', 'paciencia'): add(fx, E[k]['a'], fuego(E[k]['b'] - E[k]['a']), 0.18)
-e = E['canela']; add(fx, cuando(e, 'canela', 0.35), pop(), 0.6); add(fx, cuando(e, 'marrón', 0.75), pop(), 0.6)
-e = E['negro']; add(fx, cuando(e, 'negro', 0.5), alarma(), 0.45); add(fx, cuando(e, 'brillante', 0.8), ding(2093), 0.25)
-e = E['quemado']; tq = cuando(e, 'quemado', 0.7); add(fx, tq, golpe(), 0.7)
-for k in range(3): add(fx, tq + 0.25 + k * 0.22, tos(), 0.5)
-e = E['montana']; add(fx, cuando(e, 'tapa', 0.5) - 0.3, ruido(1.4) * np.sin(np.linspace(0, np.pi, int(1.4 * SR))) * 0.3, 0.6)
-e = E['cafeina']; add(fx, cuando(e, 'cafeína', 0.7), ding(), 0.5)
-e = E['cuchara']
-for k in range(3): add(fx, e['a'] + k * 0.85 + 0.85 * 0.6, clink(), 0.6)
-e = E['paciencia']; add(fx, e['a'], rebobina(), 0.45); te = cuando(e, 'Entremontañas', 0.2)
-for k in range(4): add(fx, te + k * 0.12 + 0.3, golpe(), 0.35)
-add(fx, cuando(e, 'todo', 0.85), fanfarria(), 0.35)
-e = E['origen']; add(fx, cuando(e, 'ORIGEN', 0.7), ding(1568), 0.5); add(fx, e['b'] + 0.1, fanfarria(), 0.4)
+def hervor(d): r = ruido(d); m = (rng.uniform(0, 1, len(r)) > 0.997).astype(float); return np.convolve(m, np.exp(-np.linspace(0, 6, 600)), 'same') * np.sin(np.linspace(0, 40 * np.pi * d, len(r)) * 9) * 0.6
+def agua(d): r = ruido(d); return np.convolve(r, np.ones(30) / 30, 'same') * 2.0
+e = E['gancho']; add(fx, e['a'], hervor(e['b'] - e['a']), 0.35); add(fx, cuando(e, 'sabor', 0.8), golpe(), 0.8)
+e = E['deuna']; add(fx, cuando(e, 'una', 0.6) - 0.1, agua(1.6), 0.25)
+e = E['cien']; add(fx, e['a'], barrido(300, 1200, 1.1) * np.linspace(0.2, 0.6, int(1.1 * SR)), 0.3); add(fx, e['a'] + 1.1, alarma(), 0.4)
+e = E['amargo']; add(fx, cuando(e, 'amargo', 0.3), pop(), 0.5); add(fx, cuando(e, 'tapa', 0.4), ruido(1.2) * np.sin(np.linspace(0, np.pi, int(1.2 * SR))) * 0.3, 0.6)
+e = E['ideal']; add(fx, cuando(e, 'noventa', 0.4), barrido(900, 500, 1.0) * np.linspace(0.5, 0.1, int(1.0 * SR)), 0.25); add(fx, cuando(e, 'seis', 0.8), ding(), 0.5)
+e = E['truco']; add(fx, e['a'], hervor(cuando(e, 'apágala', 0.7) - e['a']), 0.3); add(fx, cuando(e, 'truco', 0.2), pop(), 0.5); add(fx, cuando(e, 'apágala', 0.7), clink(), 0.7)
+e = E['espera']
+for k in range(int((e['b'] - e['a']) / 0.25)): add(fx, e['a'] + 0.15 + k * 0.25, tic(), 0.2)
+e = E['mismo']
+for w in ('Mismo', 'misma', 'otra'): add(fx, cuando(e, w, 0.5), pop(), 0.45)
+add(fx, cuando(e, 'experiencia', 0.8), ding(1568), 0.35)
+e = E['comparte']; add(fx, e['a'] + 0.1, pop(), 0.5); add(fx, cuando(e, 'quien', 0.3), clink(), 0.4); add(fx, cuando(e, 'quien', 0.3) + 0.5, clink(), 0.4)
+e = E['origen']; tb = cuando(e, 'cuidar', 0.5)
+for k in range(4): add(fx, tb + k * 0.1 + 0.3, golpe(), 0.3)
+add(fx, cuando(e, 'ORIGEN', 0.7), ding(1568), 0.5); add(fx, e['b'] + 0.1, fanfarria(), 0.4)
 
 voz = None
 if len(sys.argv) > 1:
