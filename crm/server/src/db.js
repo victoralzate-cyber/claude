@@ -226,6 +226,35 @@ const MIGRATIONS = [
   CREATE TABLE password_resets (id TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id INTEGER NOT NULL, expires_at TEXT NOT NULL, used_at TEXT);
   ALTER TABLE panel_users ADD COLUMN email TEXT COLLATE NOCASE;
   `,
+  `
+  ALTER TABLE campaigns ADD COLUMN scheduled_at TEXT;
+  ALTER TABLE campaigns ADD COLUMN auto INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE campaign_recipients ADD COLUMN token TEXT;
+  ALTER TABLE campaign_recipients ADD COLUMN opened_at TEXT;
+  ALTER TABLE campaign_recipients ADD COLUMN clicked_at TEXT;
+  ALTER TABLE campaign_recipients ADD COLUMN clicks INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE campaign_recipients ADD COLUMN unsubscribed_at TEXT;
+  CREATE UNIQUE INDEX campaign_rcpt_token ON campaign_recipients(token);
+  CREATE INDEX campaign_rcpt_sent ON campaign_recipients(sent_at);
+  CREATE TABLE email_series (
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL, segment TEXT NOT NULL, steps TEXT NOT NULL DEFAULT '[]', active INTEGER NOT NULL DEFAULT 0,
+    include_existing INTEGER NOT NULL DEFAULT 0, created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE email_series_enroll (
+    id INTEGER PRIMARY KEY, series_id INTEGER NOT NULL REFERENCES email_series(id) ON DELETE CASCADE, kind TEXT NOT NULL, ref_id INTEGER NOT NULL,
+    step INTEGER NOT NULL DEFAULT 0, next_at TEXT, status TEXT NOT NULL DEFAULT 'active', reason TEXT, enrolled_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(series_id, kind, ref_id)
+  );
+  CREATE TABLE series_sends (
+    id INTEGER PRIMARY KEY, series_id INTEGER NOT NULL REFERENCES email_series(id) ON DELETE CASCADE, step INTEGER NOT NULL, kind TEXT NOT NULL, ref_id INTEGER NOT NULL,
+    email TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, token TEXT UNIQUE, status TEXT NOT NULL DEFAULT 'pending', error TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')), sent_at TEXT, opened_at TEXT, clicked_at TEXT, clicks INTEGER NOT NULL DEFAULT 0, unsubscribed_at TEXT
+  );
+  CREATE INDEX series_sends_status ON series_sends(status);
+  CREATE INDEX series_sends_sent ON series_sends(sent_at);
+  CREATE TABLE mail_clicks (id INTEGER PRIMARY KEY, src TEXT NOT NULL, send_id INTEGER NOT NULL, url TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now')));
+  CREATE INDEX mail_clicks_send ON mail_clicks(src, send_id);
+  `,
 ];
 
 function migrate() {

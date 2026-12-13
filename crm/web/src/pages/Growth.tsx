@@ -8,6 +8,7 @@ import { useSession } from '../lib/session';
 import { money, fdate } from '../lib/format';
 import { Badge, Button, Card, CardHeader, Empty, Field, Input, Modal, PageLoader, Select, Stat, Tabs, Textarea, copyText, useConfirm, useToast } from '../components/ui';
 import { PageHeader } from '../components/bits';
+import { CampaignsTab } from './Campaigns';
 
 type Refi = { id: number; number: string; first_name: string; last_name: string; rate: number; balance: number; months_left: number; savings: number; diff: number; flagged_at?: string; opt_out: number };
 type Watcher = { id: number; loan_id: number; number?: string; name: string; email?: string; phone?: string; current_rate?: number; target_rate?: number; balance?: number; ready: boolean; last_alert_at?: string; created_at: string };
@@ -261,97 +262,6 @@ function DatesTab({ data, save, canEdit }: { data: Overview; save: (p: Record<st
             <span className="font-medium tabular text-stone-600">{fdate(c.date, { day: 'numeric', month: 'short' })}</span>
           </li>))}</ul> : <Empty icon={<Cake className="size-6" />} title="Nada en los próximos 30 días" text="Agrega la fecha de cumpleaños en la ficha de tus clientes." />}
       </Card>
-    </div>
-  );
-}
-
-type Campaign = { id: number; subject: string; body: string; segment: string; status: 'draft' | 'sending' | 'sent'; total: number; sent: number; failed: number; created_at: string; sent_at?: string; by_name?: string };
-const STARTER = `Hola {nombre},
-
-Este mes te comparto 3 cosas que te pueden ayudar:
-
-1. Tasas: [escribe aquí cómo están las tasas y qué significa para comprar o refinanciar].
-2. Consejo del mes: [por ejemplo, cómo subir tu crédito antes de aplicar].
-3. Oportunidad: [un programa, un evento o una casa/deal destacado].
-
-¿Quieres saber cuánto puedes comprar o si te conviene refinanciar? Pre-califícate en 2 minutos: {aplicar}
-
-Un abrazo,
-Tony Valdes`;
-const monthName = () => new Intl.DateTimeFormat('es', { month: 'long', year: 'numeric' }).format(new Date());
-const MARKET = (rate: string) => `Hola {nombre},
-
-Este es tu Reporte del mercado de ${monthName()} 🏡
-
-• Tasas: este mes las tasas a 30 años para un buen perfil rondan ${rate ? rate + '%' : '[tasa]'} (promedio aproximado; no es una oferta y depende de cada caso).
-• Qué significa para ti: [si conviene comprar ahora, esperar o revisar un refinanciamiento].
-• Consejo del mes: [por ejemplo, no abras tarjetas nuevas antes de comprar casa].
-• Oportunidad: [un programa de ayuda para la inicial, una casa o un deal para inversionistas].
-
-¿Quieres saber cuánto puedes comprar o si te conviene refinanciar? Pre-califícate en 2 minutos: {aplicar}
-
-Un abrazo,
-Tony Valdes`;
-
-function CampaignsTab({ settings, save }: { settings: Record<string, string>; save: (p: Record<string, string>, m?: string) => void }) {
-  const { data, refetch } = useQuery({ queryKey: ['campaigns'], queryFn: () => api.get<{ segments: { key: string; label: string; count: number }[]; campaigns: Campaign[]; address: string; footer: string }>('/api/campaigns'), refetchInterval: (q) => (q.state.data?.campaigns.some((c) => c.status === 'sending') ? 4000 : false) });
-  const [edit, setEdit] = useState<Partial<Campaign> | null>(null);
-  const [topic, setTopic] = useState('');
-  const [drafting, setDrafting] = useState(false);
-  const toast = useToast(); const confirm = useConfirm(); const qc = useQueryClient();
-  async function aiDraft() {
-    setDrafting(true);
-    try { const r = await api.post('/api/campaigns/draft-ai', { segment: edit!.segment, topic }); setEdit({ ...edit!, subject: r.subject, body: r.body }); toast('Borrador listo: revísalo antes de guardar'); }
-    catch (e: any) { toast(e.message, 'error'); } finally { setDrafting(false); }
-  }
-  if (!data) return <PageLoader />;
-  const segLabel = (k: string) => data.segments.find((s) => s.key === k)?.label || k;
-  async function submit() {
-    try { if (edit!.id) await api.put(`/api/campaigns/${edit!.id}`, edit); else await api.post('/api/campaigns', edit); setEdit(null); refetch(); toast('Borrador guardado'); }
-    catch (e: any) { toast(e.message, 'error'); }
-  }
-  async function test(c: Campaign) { try { const r = await api.post(`/api/campaigns/${c.id}/test`, {}); toast(`Prueba enviada a ${r.to}`); } catch (e: any) { toast(e.message, 'error'); } }
-  async function send(c: Campaign) {
-    const n = data!.segments.find((s) => s.key === c.segment)?.count || 0;
-    if (!(await confirm({ title: `¿Enviar a ${n} contactos?`, text: `“${c.subject}” · ${segLabel(c.segment)}. Se envía poco a poco (1 correo cada ~1 segundo) y no se puede deshacer.` }))) return;
-    try { await api.post(`/api/campaigns/${c.id}/send`, {}); toast('Enviando…'); refetch(); qc.invalidateQueries({ queryKey: ['campaigns'] }); } catch (e: any) { toast(e.message, 'error'); }
-  }
-  return (
-    <div className="space-y-5">
-      {!data.address && <Note>Antes de enviar, agrega la <strong>dirección física</strong> de tu oficina en Ajustes → Empresa. La ley CAN-SPAM la exige en cada correo.</Note>}
-      <label className="flex items-start gap-3 rounded-xl bg-white p-4 text-sm ring-1 ring-stone-200"><input type="checkbox" className="mt-1 size-4 accent-[#03002e]" checked={settings.newsletter_reminder !== '0'} onChange={(e) => save({ newsletter_reminder: e.target.checked ? '1' : '0' })} />
-        <span><strong>Recordatorio mensual:</strong> el día 1 de cada mes te creamos la tarea “Enviar el Reporte del mercado”.</span></label>
-      <Note>Cada correo lleva tu marca, la dirección física y un enlace para darse de baja (también el botón “Cancelar suscripción” de Gmail). Quien se da de baja deja de recibir correos informativos y mensajes automáticos. Variables: <code>{'{nombre}'}</code>, <code>{'{aplicar}'}</code>, <code>{'{calculadora}'}</code>.</Note>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">{data.segments.map((s) => <Stat key={s.key} label={s.label} value={s.count} sub="con email, sin baja" />)}</div>
-      <Card>
-        <CardHeader title="Campañas" action={<div className="flex gap-2">
-          <Button size="sm" icon={<TrendingDown className="size-4" />} onClick={() => setEdit({ subject: `Reporte del mercado · ${monthName()} 🏡`, body: MARKET(settings.market_rate_30y), segment: 'todos' })}>Reporte del mercado</Button>
-          <Button size="sm" variant="primary" icon={<Plus className="size-4" />} onClick={() => setEdit({ subject: '', body: STARTER, segment: 'clientes' })}>Nueva campaña</Button></div>} />
-        {data.campaigns.length ? <ul className="divide-y divide-stone-100">{data.campaigns.map((c) => (
-          <li key={c.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
-            <Mail className="size-5 text-stone-400" />
-            <div className="min-w-0 flex-1"><div className="font-semibold">{c.subject}</div><div className="text-xs text-stone-500">{segLabel(c.segment)} · {c.by_name || '—'} · {fdate(c.created_at.slice(0, 10))}</div></div>
-            {c.status === 'draft' ? <Badge>Borrador</Badge> : c.status === 'sending' ? <Badge tone="gold" dot>Enviando {c.sent}/{c.total}</Badge> : <Badge tone="green">Enviada · {c.sent}/{c.total}{c.failed ? ` · ${c.failed} fallaron` : ''}</Badge>}
-            {c.status === 'draft' && <div className="flex gap-1.5">
-              <Button size="sm" icon={<Pencil className="size-3.5" />} onClick={() => setEdit(c)}>Editar</Button>
-              <Button size="sm" icon={<FlaskConical className="size-3.5" />} onClick={() => test(c)}>Prueba</Button>
-              <Button size="sm" variant="primary" icon={<Send className="size-3.5" />} onClick={() => send(c)}>Enviar</Button>
-              <button aria-label="Borrar" className="rounded p-1.5 text-stone-400 hover:bg-stone-100 hover:text-red-600" onClick={async () => { if (await confirm({ title: '¿Borrar el borrador?', danger: true })) { await api.del(`/api/campaigns/${c.id}`); refetch(); } }}><Trash2 className="size-4" /></button>
-            </div>}
-          </li>))}</ul> : <Empty icon={<Mail className="size-6" />} title="Aún no hay campañas" text="Un newsletter mensual mantiene tu nombre presente para la próxima compra, refi o referido." />}
-      </Card>
-      <Modal size="lg" open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Editar campaña' : 'Nueva campaña'} footer={<><Button onClick={() => setEdit(null)}>Cancelar</Button><Button variant="primary" onClick={submit}>Guardar borrador</Button></>}>
-        {edit && <div className="space-y-3">
-          <Field label="Asunto"><Input value={edit.subject} onChange={(e) => setEdit({ ...edit, subject: e.target.value })} placeholder="Tasas de este mes + 1 consejo para tu casa 🏡" /></Field>
-          <Field label="Enviar a"><Select value={edit.segment} onChange={(e) => setEdit({ ...edit, segment: e.target.value })}>{data.segments.map((s) => <option key={s.key} value={s.key}>{s.label} ({s.count})</option>)}</Select></Field>
-          <div className="rounded-xl bg-gold-50/60 p-3 ring-1 ring-gold-200">
-            <Field label="Redactar con IA (opcional)" hint="Escribe el tema o ideas y la IA arma el asunto y el mensaje para el público elegido. Reemplaza lo que hay abajo."><Textarea rows={2} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Ej.: bajaron un poco las tasas; consejo para subir el crédito; recordar el programa de ayuda para la inicial en Florida" /></Field>
-            <Button size="sm" className="mt-2" loading={drafting} icon={<Sparkles className="size-4" />} onClick={aiDraft}>Redactar con IA</Button>
-          </div>
-          <Field label="Mensaje"><Textarea rows={14} value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} /></Field>
-          <pre className="rounded-lg bg-stone-50 p-3 text-xs whitespace-pre-wrap text-stone-500">{`—\n${data.footer}\nPara no recibir más correos: [enlace de baja]`}</pre>
-        </div>}
-      </Modal>
     </div>
   );
 }

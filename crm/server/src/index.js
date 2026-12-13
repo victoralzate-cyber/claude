@@ -19,6 +19,7 @@ import api from './routes/api.js';
 import publicRoutes from './routes/public.js';
 import siteRoutes from './routes/site.js';
 import growthRoutes from './routes/growth.js';
+import campaignRoutes from './routes/campaigns.js';
 import aiRoutes from './routes/ai.js';
 import opsRoutes from './routes/ops.js';
 import { startBackupScheduler } from './backup.js';
@@ -77,6 +78,7 @@ export async function build() {
   await app.register(publicRoutes);
   await app.register(siteRoutes);
   await app.register(growthRoutes);
+  await app.register(campaignRoutes);
   await app.register(aiRoutes);
   await app.register(opsRoutes);
   // Meta webhooks need the raw body to verify the signature, so they live in their own scope.

@@ -6,11 +6,11 @@ import { checkRef, signRef } from '../crypto.js';
 import { logActivity } from '../loans.js';
 import { enroll, stopEnrollments } from '../funnels.js';
 import { invalidateSite } from '../site.js';
-import { draftNewsletter, AiError } from '../ai.js';
+import { recordUnsubscribe } from '../campaigns.js';
 import { createPublicLead, bookingRef } from './public.js';
 import {
   GUIDES, GUIDE_DISCLAIMER, guideBySlug, refiOpportunities, rateWatchers, addRateWatch, ensureRefCode, referralUrl, referrerByCode, topReferrers,
-  publishedReviews, upcomingCelebrations, runGrowthDaily, SEGMENTS, segmentRecipients, sendCampaign, testCampaign, campaignFooter,
+  publishedReviews, upcomingCelebrations, runGrowthDaily,
 } from '../growth.js';
 
 const STAFF = requireUser();
@@ -116,12 +116,14 @@ export default async function growthRoutes(app) {
     const t = unsubTarget(req.query || {});
     if (!t) return reply.code(400).type('text/html').send(page('Enlace no válido', 'Este enlace no es válido o está incompleto.'));
     return reply.type('text/html').send(page('Cancelar suscripción', `¿Quieres dejar de recibir correos informativos de ${getSettings().company_name}? Seguirás recibiendo los mensajes sobre un préstamo en proceso.`,
-      `<form method="post"><input type="hidden" name="k" value="${t.kind}"><input type="hidden" name="t" value="${String(req.query.t).replace(/[^\w.-]/g, '')}"><button type="submit">Sí, cancelar mi suscripción</button></form>`));
+      `<form method="post"><input type="hidden" name="k" value="${t.kind}"><input type="hidden" name="t" value="${String(req.query.t).replace(/[^\w.-]/g, '')}"><input type="hidden" name="r" value="${String(req.query.r || '').replace(/[^\w-]/g, '').slice(0, 40)}"><button type="submit">Sí, cancelar mi suscripción</button></form>`));
   });
   app.post('/api/public/unsubscribe', { config: { rateLimit: { max: 20, timeWindow: '10 minutes' } }, bodyLimit: 4096 }, async (req, reply) => {
     const t = unsubTarget({ ...(req.query || {}), ...(req.body || {}) });
     if (!t) return reply.code(400).type('text/html').send(page('Enlace no válido', 'Este enlace no es válido o está incompleto.'));
     db.prepare(`UPDATE ${t.kind === 'p' ? 'partners' : 'borrowers'} SET opt_out = 1 WHERE id = ?`).run(t.id);
+    const r = String(req.body?.r || req.query?.r || '');
+    if (r) recordUnsubscribe(r, t.kind, t.id);
     if (t.kind === 'b') {
       for (const { id } of db.prepare('SELECT id FROM loans WHERE borrower_id = ?').all(t.id)) {
         stopEnrollments(id, 'canceló la suscripción');
@@ -187,49 +189,6 @@ export default async function growthRoutes(app) {
     return { ok: true };
   });
   app.delete('/api/reviews/:id', { preHandler: MANAGERS }, async (req) => { db.prepare('DELETE FROM reviews WHERE id = ?').run(req.params.id); invalidateSite(); audit(req, 'delete', 'review', req.params.id); return { ok: true }; });
-
-  // campaigns (newsletter)
-  app.get('/api/campaigns', { preHandler: MANAGERS }, async () => ({
-    segments: Object.entries(SEGMENTS).map(([key, s]) => ({ key, label: s.label, count: segmentRecipients(key).length })),
-    campaigns: db.prepare('SELECT c.*, u.name AS by_name FROM campaigns c LEFT JOIN users u ON u.id = c.created_by ORDER BY c.id DESC LIMIT 50').all(),
-    address: getSettings().company_address || '', footer: campaignFooter(),
-  }));
-  app.post('/api/campaigns/draft-ai', { preHandler: MANAGERS, config: { rateLimit: { max: 15, timeWindow: '10 minutes' } }, bodyLimit: 8 * 1024 }, async (req, reply) => {
-    const seg = SEGMENTS[req.body?.segment] || SEGMENTS.todos;
-    const st = getSettings();
-    const month = new Intl.DateTimeFormat('es', { month: 'long', year: 'numeric', timeZone: st.reminder_tz || 'America/New_York' }).format(new Date());
-    try { return await draftNewsletter({ segmentLabel: seg.label, topic: req.body?.topic, rate: Number(st.market_rate_30y) > 0 ? st.market_rate_30y : null, month, lang: req.body?.lang === 'en' ? 'en' : 'es' }); }
-    catch (e) { if (e instanceof AiError) return reply.code(e.code).send({ error: e.message }); throw e; }
-  });
-  const campaignFields = (d) => ({ subject: clip(d.subject, 160), body: String(d.body ?? '').slice(0, 20000), segment: SEGMENTS[d.segment] ? d.segment : null });
-  app.post('/api/campaigns', { preHandler: MANAGERS }, async (req, reply) => {
-    const f = campaignFields(req.body || {});
-    if (!f.subject || f.body.trim().length < 20 || !f.segment) return reply.code(400).send({ error: 'Completa el asunto, el mensaje y el segmento.' });
-    const id = db.prepare('INSERT INTO campaigns (subject, body, segment, created_by) VALUES (?,?,?,?)').run(f.subject, f.body, f.segment, req.user.id).lastInsertRowid;
-    return { ok: true, id };
-  });
-  app.put('/api/campaigns/:id', { preHandler: MANAGERS }, async (req, reply) => {
-    const f = campaignFields(req.body || {});
-    if (!f.subject || f.body.trim().length < 20 || !f.segment) return reply.code(400).send({ error: 'Completa el asunto, el mensaje y el segmento.' });
-    const r = db.prepare("UPDATE campaigns SET subject = ?, body = ?, segment = ? WHERE id = ? AND status = 'draft'").run(f.subject, f.body, f.segment, req.params.id);
-    return r.changes ? { ok: true } : reply.code(400).send({ error: 'Solo se pueden editar borradores.' });
-  });
-  app.post('/api/campaigns/:id/test', { preHandler: MANAGERS }, async (req, reply) => {
-    const c = db.prepare('SELECT * FROM campaigns WHERE id = ?').get(req.params.id);
-    if (!c) return reply.code(404).send({ error: 'No encontrada' });
-    const r = await testCampaign(c, req.user.email);
-    return r.ok ? { ok: true, to: req.user.email } : reply.code(400).send({ error: r.error });
-  });
-  app.post('/api/campaigns/:id/send', { preHandler: MANAGERS }, async (req, reply) => {
-    const r = await sendCampaign(Number(req.params.id));
-    if (r.error) return reply.code(400).send({ error: r.error });
-    audit(req, 'send', 'campaign', req.params.id);
-    return r;
-  });
-  app.delete('/api/campaigns/:id', { preHandler: MANAGERS }, async (req, reply) => {
-    const r = db.prepare("DELETE FROM campaigns WHERE id = ? AND status = 'draft'").run(req.params.id);
-    return r.changes ? { ok: true } : reply.code(400).send({ error: 'Solo se pueden borrar borradores.' });
-  });
 
   // Rate/APR the flyers use for the payment example. Set by the LO; a Realtor can never change them.
   const flyerRate = () => { const s = getSettings(); const rate = Number(s.market_rate_30y), apr = Number(s.flyer_apr); return rate > 0 && apr >= rate ? { rate, apr } : null; };

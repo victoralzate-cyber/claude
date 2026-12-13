@@ -61,13 +61,15 @@ async function sendSms(to, body, whatsapp = false) {
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /** Branded HTML version of a plain-text message (navy header, gold rule, logo, footer with disclaimer). */
-export function brandedEmail(subject, body) {
+/** `track` (campaigns only): { link(url) → tracked url, pixel: open-tracking image url }. The unsubscribe link is never tracked. */
+export function brandedEmail(subject, body, track = null) {
   const s = getSettings();
   const logo = `${config.publicUrl}/brand/logo.png`;
+  const href = (u) => (track?.link && !u.includes('/api/public/unsubscribe') ? esc(track.link(u.replace(/&amp;/g, '&'))) : u);
   const html = esc(body)
     .replace(/(https?:\/\/[^\s<]+)/g, (u) => u.includes('/p/') || u.includes('/r/')
-      ? `<a href="${u}" style="display:inline-block;margin:6px 0;padding:12px 22px;border-radius:8px;background:#b07908;background-image:linear-gradient(100deg,#b07908,#f4e478);color:#03002e;font-weight:700;text-decoration:none">Abrir mi portal seguro →</a>`
-      : `<a href="${u}" style="color:#8a5f06">${u}</a>`)
+      ? `<a href="${href(u)}" style="display:inline-block;margin:6px 0;padding:12px 22px;border-radius:8px;background:#b07908;background-image:linear-gradient(100deg,#b07908,#f4e478);color:#03002e;font-weight:700;text-decoration:none">Abrir mi portal seguro →</a>`
+      : `<a href="${href(u)}" style="color:#8a5f06">${u}</a>`)
     .split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${p.replace(/\n/g, '<br>')}</p>`).join('');
   const contact = [s.company_phone, s.company_email, s.company_website, s.company_nmls && `NMLS #${esc(s.company_nmls)}`].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ');
   return `<!doctype html><html><body style="margin:0;background:#f5f5f9;font-family:Montserrat,Segoe UI,Arial,sans-serif;color:#0c0a2e">
@@ -79,7 +81,7 @@ export function brandedEmail(subject, body) {
 <tr><td style="padding:18px 32px 26px;border-top:1px solid #ececf2;font-size:12px;line-height:1.5;color:#6b6a80">
 <strong style="color:#03002e">${esc(s.company_name)}</strong>${s.company_tagline ? ` — ${esc(s.company_tagline)}` : ''}<br>${contact}
 <p style="margin:10px 0 0;font-size:11px;color:#8b8aa0">${esc(s.disclaimer)}</p></td></tr>
-</table></td></tr></table></body></html>`;
+</table></td></tr></table>${track?.pixel ? `<img src="${esc(track.pixel)}" width="1" height="1" alt="" style="display:block;border:0;width:1px;height:1px">` : ''}</body></html>`;
 }
 
 export const channelsAvailable = () => ({ email: !!transport, sms: !!config.twilio, whatsapp: !!config.twilio?.whatsappFrom || !!(config.meta.waToken && config.meta.waPhoneId), messenger: !!config.meta.pageToken, instagram: !!config.meta.pageToken });
@@ -131,11 +133,11 @@ export async function sendNotice(channel, to, subject, body) {
 }
 
 /** Newsletter email: branded, with List-Unsubscribe headers (one-click). Never stored in a client's conversation. */
-export async function sendBulkEmail({ to, subject, body, unsubscribe }) {
+export async function sendBulkEmail({ to, subject, body, unsubscribe, track = null }) {
   if (!transport) return { ok: false, error: 'Email (SMTP) no configurado' };
   try {
     const headers = unsubscribe ? { 'List-Unsubscribe': `<${unsubscribe}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } : {};
-    await transport.sendMail({ from: config.smtp.from, to, subject, text: body, html: brandedEmail(subject, body), headers });
+    await transport.sendMail({ from: config.smtp.from, to, subject, text: body, html: brandedEmail(subject, body, track), headers });
     return { ok: true };
   } catch (e) { return { ok: false, error: e.message.slice(0, 300) }; }
 }

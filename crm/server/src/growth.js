@@ -2,8 +2,9 @@
 // birthday / home-anniversary messages and email campaigns (newsletter).
 import { db, getSettings } from './db.js';
 import { config } from './config.js';
-import { token, signRef } from './crypto.js';
-import { loanContext, renderTemplate, sendMessage, channelsAvailable, sendBulkEmail } from './notify.js';
+import { token } from './crypto.js';
+import { loanContext, renderTemplate, sendMessage, channelsAvailable } from './notify.js';
+import { startMailScheduler } from './campaigns.js';
 import { logActivity } from './loans.js';
 
 const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
@@ -299,7 +300,7 @@ export async function runGrowthDaily({ force = false } = {}) {
     }
   }
   // 3) Monthly reminder to send the market report newsletter (first run of each month).
-  if (s.newsletter_reminder !== '0' && s.newsletter_reminded !== date.slice(0, 7)) {
+  if (s.newsletter_reminder !== '0' && (s.auto_report_mode || 'off') === 'off' && s.newsletter_reminded !== date.slice(0, 7)) {
     db.prepare("INSERT INTO settings (key, value) VALUES ('newsletter_reminded', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(date.slice(0, 7));
     const lo = db.prepare("SELECT id FROM users WHERE active = 1 AND role IN ('lo','admin') ORDER BY role = 'lo' DESC, id LIMIT 1").get();
     const month = new Intl.DateTimeFormat('es', { month: 'long', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'));
@@ -317,83 +318,9 @@ export async function runGrowthDaily({ force = false } = {}) {
   return out;
 }
 
-// ---------- email campaigns (newsletter) ----------
-export const SEGMENTS = {
-  clientes: { label: 'Clientes que ya cerraron', sql: "SELECT DISTINCT b.id, b.first_name, b.email FROM borrowers b JOIN loans l ON l.borrower_id = b.id WHERE l.status = 'closed'" },
-  activos: { label: 'Clientes en proceso', sql: "SELECT DISTINCT b.id, b.first_name, b.email FROM borrowers b JOIN loans l ON l.borrower_id = b.id WHERE l.status IN ('active','on_hold') AND l.stage NOT IN ('lead','contacted')" },
-  leads: { label: 'Leads y prospectos', sql: "SELECT DISTINCT b.id, b.first_name, b.email FROM borrowers b JOIN loans l ON l.borrower_id = b.id WHERE l.status IN ('active','on_hold','lost') AND l.stage IN ('lead','contacted','prequal')" },
-  todos: { label: 'Todos los contactos', sql: 'SELECT b.id, b.first_name, b.email FROM borrowers b' },
-  compradores: { label: 'Compradores (vivienda propia)', sql: "SELECT DISTINCT b.id, b.first_name, b.email FROM borrowers b JOIN loans l ON l.borrower_id = b.id WHERE l.purpose = 'purchase' AND l.occupancy <> 'investment' AND l.program NOT IN ('dscr','str','fixflip','construction','multifamily','commercial') AND l.status IN ('active','on_hold','lost')" },
-  inversionistas: { label: 'Inversionistas', sql: "SELECT DISTINCT b.id, b.first_name, b.email FROM borrowers b JOIN loans l ON l.borrower_id = b.id WHERE l.occupancy = 'investment' OR l.program IN ('dscr','str','fixflip','construction','multifamily','commercial')" },
-  realtors: { label: 'Realtors y aliados', partner: true, sql: "SELECT p.id, p.name AS first_name, p.email FROM partners p WHERE p.type = 'realtor'" },
-};
-export function segmentRecipients(key) {
-  const seg = SEGMENTS[key];
-  if (!seg) return [];
-  const t = seg.partner ? 'p' : 'b';
-  const rows = db.prepare(`SELECT * FROM (${seg.sql}) x WHERE x.email IS NOT NULL AND x.email LIKE '%@%.%' AND NOT EXISTS (SELECT 1 FROM ${seg.partner ? 'partners' : 'borrowers'} o WHERE o.id = x.id AND o.opt_out = 1)`).all();
-  const seen = new Set();
-  return rows.filter((r) => { const e = r.email.toLowerCase(); if (seen.has(e)) return false; seen.add(e); return true; }).map((r) => ({ ...r, kind: t }));
-}
-export const unsubscribeUrl = (kind, id) => `${config.publicUrl}/api/public/unsubscribe?k=${kind}&t=${signRef('unsub-' + kind, id)}`;
-
-export function campaignFooter(lang = 'es') {
-  const s = getSettings();
-  return lang === 'en'
-    ? `You receive this email because you are a client or partner of ${s.company_name}.\n${s.company_address}`
-    : `Recibes este correo porque eres cliente o aliado de ${s.company_name}.\n${s.company_address}`;
-}
-function campaignBody(c, r) {
-  const s = getSettings();
-  const text = c.body.replace(/\{nombre\}/g, r.first_name || '').replace(/\{empresa\}/g, s.company_name)
-    .replace(/\{aplicar\}/g, `${config.publicUrl}/apply?from=newsletter`).replace(/\{calculadora\}/g, `${config.publicUrl}/calculadora`);
-  return `${text}\n\n—\n${campaignFooter()}\nPara no recibir más correos: ${unsubscribeUrl(r.kind, r.id)}`;
-}
-
-let sending = false;
-export async function sendCampaign(id) {
-  const c = db.prepare('SELECT * FROM campaigns WHERE id = ?').get(id);
-  if (!c || !['draft', 'sending'].includes(c.status)) return { error: 'La campaña ya fue enviada' };
-  if (!getSettings().company_address?.trim()) return { error: 'Falta la dirección física de la empresa (Configuración → Empresa). La ley CAN-SPAM la exige en cada correo.' };
-  if (!channelsAvailable().email) return { error: 'El correo (SMTP) no está configurado en Easypanel → Entorno.' };
-  if (c.status === 'draft') {
-    const list = segmentRecipients(c.segment);
-    if (!list.length) return { error: 'Este segmento no tiene contactos con email.' };
-    db.transaction(() => {
-      const ins = db.prepare('INSERT INTO campaign_recipients (campaign_id, kind, ref_id, email) VALUES (?,?,?,?)');
-      for (const r of list) ins.run(id, r.kind, r.id, r.email);
-      db.prepare("UPDATE campaigns SET status = 'sending', total = ?, sent_at = datetime('now') WHERE id = ?").run(list.length, id);
-    })();
-  }
-  if (!sending) drain().catch((e) => console.error('campaigns', e));
-  return { ok: true };
-}
-async function drain() {
-  sending = true;
-  try {
-    for (;;) {
-      const r = db.prepare("SELECT cr.*, c.subject, c.body FROM campaign_recipients cr JOIN campaigns c ON c.id = cr.campaign_id WHERE cr.status = 'pending' AND c.status = 'sending' ORDER BY cr.id LIMIT 1").get();
-      if (!r) break;
-      const who = r.kind === 'p' ? db.prepare('SELECT id, name AS first_name, opt_out FROM partners WHERE id = ?').get(r.ref_id) : db.prepare('SELECT id, first_name, opt_out FROM borrowers WHERE id = ?').get(r.ref_id);
-      if (!who || who.opt_out) { db.prepare("UPDATE campaign_recipients SET status = 'skipped' WHERE id = ?").run(r.id); continue; }
-      const unsub = unsubscribeUrl(r.kind, r.ref_id);
-      const res = await sendBulkEmail({ to: r.email, subject: r.subject, body: campaignBody(r, { ...who, kind: r.kind }), unsubscribe: unsub });
-      db.prepare("UPDATE campaign_recipients SET status = ?, error = ?, sent_at = datetime('now') WHERE id = ?").run(res.ok ? 'sent' : 'failed', res.error || null, r.id);
-      db.prepare(`UPDATE campaigns SET ${res.ok ? 'sent = sent + 1' : 'failed = failed + 1'} WHERE id = ?`).run(r.campaign_id);
-      await new Promise((ok) => setTimeout(ok, 1200)); // stay well under Gmail / Workspace sending limits
-    }
-    db.prepare("UPDATE campaigns SET status = 'sent' WHERE status = 'sending' AND NOT EXISTS (SELECT 1 FROM campaign_recipients r WHERE r.campaign_id = campaigns.id AND r.status = 'pending')").run();
-  } finally { sending = false; }
-}
-export async function testCampaign(c, email) {
-  const res = await sendBulkEmail({ to: email, subject: `[Prueba] ${c.subject}`, body: campaignBody(c, { id: 0, kind: 'b', first_name: 'Nombre' }), unsubscribe: null });
-  return res;
-}
-
 export function startGrowthScheduler() {
   const tick = () => runGrowthDaily().catch((e) => console.error('growth', e));
   setTimeout(tick, 60e3).unref();
   setInterval(tick, 20 * 60e3).unref();
-  // Resume a campaign interrupted by a restart.
-  setTimeout(() => { if (db.prepare("SELECT 1 FROM campaigns WHERE status = 'sending'").get()) drain().catch(() => {}); }, 15e3).unref();
+  startMailScheduler(); // campaigns queue, scheduled sends, automatic report and series (resumes after a restart)
 }
