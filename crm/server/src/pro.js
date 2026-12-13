@@ -258,11 +258,7 @@ export async function runAppointmentReminders() {
     const ch = ctx.borrower.phone && avail.sms ? 'sms' : ctx.borrower.email && avail.email ? 'email' : null;
     if (ch) { await sendMessage({ loanId: a.loan_id, channel: ch, to: ch === 'sms' ? ctx.borrower.phone : ctx.borrower.email, subject: lang === 'en' ? 'Appointment reminder' : 'Recordatorio de tu cita', body }); n++; }
   }
-  // the LO: a push 15 minutes before
-  for (const a of db.prepare("SELECT * FROM appointments WHERE status = 'scheduled' AND starts_at > datetime('now') AND starts_at <= datetime('now', '+15 minutes')").all()) {
-    if (!db.prepare("INSERT OR IGNORE INTO compliance_alerts (loan_id, kind, ref) VALUES (?, 'appt', ?)").run(a.loan_id ?? 0, String(a.id)).changes) continue;
-    notifyUser(a.user_id, { title: `📅 En 15 min: ${a.title}`, body: a.location || APPT_KINDS[a.kind] || '', url: '/agenda' }).catch(() => {});
-  }
+  // Alerts to the team (before / after each appointment) live in alerts.js.
   return n;
 }
 const icsEsc = (t) => String(t || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');

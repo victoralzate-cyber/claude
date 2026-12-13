@@ -324,6 +324,7 @@ function Assignment({ manager }: { manager: boolean }) {
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <PushCard />
+      <AlarmCard manager={manager} />
       <Card className="p-5">
         <div className="mb-1 flex items-center gap-2 font-semibold"><Users2 className="size-4 text-gold-700" /> Reparto de leads nuevos</div>
         <p className="mb-3 text-sm text-stone-500">Quién recibe cada lead que entra por la web, embudos, WhatsApp, Facebook o Instagram. A esa persona le llega la notificación al instante.</p>
@@ -355,6 +356,37 @@ function Assignment({ manager }: { manager: boolean }) {
         <p className="mt-2 text-xs text-stone-500">Solo condiciones marcadas como responsabilidad del Realtor o del title.</p>
       </Card>
     </div>
+  );
+}
+
+type AlarmS = Record<'alert_appt_minutes' | 'alert_task_lead' | 'alert_lead_minutes' | 'alert_reply_hours' | 'alert_digest_hour' | 'alert_digest_email' | 'alert_afternoon' | 'alert_deal_stale_days', string>;
+function AlarmCard({ manager }: { manager: boolean }) {
+  const { data, refetch } = useQuery({ queryKey: ['alert-settings'], queryFn: () => api.get<AlarmS>('/api/alerts/settings') });
+  const toast = useToast();
+  if (!data) return <Card className="p-5"><PageLoader /></Card>;
+  const save = async (patch: Partial<AlarmS>) => { try { await api.put('/api/alerts/settings', patch); toast('Alarmas guardadas'); refetch(); } catch (e: any) { toast(e.message, 'error'); } };
+  const txt = (k: keyof AlarmS, label: string, hint: string, type = 'text') => (
+    <Field label={label}><Input type={type} disabled={!manager} defaultValue={data[k]} key={data[k]} onBlur={(e) => e.target.value !== data[k] && save({ [k]: e.target.value })} /><span className="mt-1 block text-[11px] text-stone-500">{hint}</span></Field>
+  );
+  return (
+    <Card className="p-5 lg:row-span-2">
+      <div className="mb-1 flex items-center gap-2 font-semibold"><Bell className="size-4 text-gold-700" /> Alarmas para no dejar nada suelto</div>
+      <p className="mb-3 text-sm text-stone-500">Llegan como notificación al celular/computadora y aparecen en la 🔔 de arriba. Solo avisan a quien tiene la cita, la tarea o el cliente.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {txt('alert_appt_minutes', '📅 Citas: avisar antes (min)', 'Ej. 60,10 = una hora antes y 10 min antes')}
+        {txt('alert_task_lead', '📞 Llamadas/tareas con hora (min antes)', 'Y otro aviso si pasa 1 h sin marcarla', 'number')}
+        {txt('alert_lead_minutes', '🔥 Lead sin contactar (min)', 'Ej. 5,30,120. El último aviso también le llega al admin')}
+        {txt('alert_reply_hours', '💬 Mensaje sin responder (horas)', 'Solo en horario de oficina', 'number')}
+        {txt('alert_digest_hour', '☀️ Resumen del día (hora 0–23)', 'Citas, llamadas y pendientes de hoy', 'number')}
+        {txt('alert_deal_stale_days', '🗂 Oportunidad quieta (días)', 'Avisa si un deal no se mueve', 'number')}
+      </div>
+      <div className="mt-3 space-y-2 text-sm">
+        <label className="flex items-center gap-2"><input type="checkbox" className="size-4 accent-[#03002e]" disabled={!manager} checked={data.alert_digest_email === '1'} onChange={(e) => save({ alert_digest_email: e.target.checked ? '1' : '0' })} />Enviar también el resumen del día por email</label>
+        <label className="flex items-center gap-2"><input type="checkbox" className="size-4 accent-[#03002e]" disabled={!manager} checked={data.alert_afternoon === '1'} onChange={(e) => save({ alert_afternoon: e.target.checked ? '1' : '0' })} />Recordatorio en la tarde de tareas sin cerrar</label>
+      </div>
+      <div className="mt-3 rounded-lg bg-stone-50 p-3 text-xs text-stone-600">También avisa: citas que ya pasaron y no se marcaron, tareas vencidas, documentos por vencer, fechas TRID y cierres en 3 días o menos. El horario de oficina se ajusta en <Link className="text-gold-800 underline" to="/settings/autoreplies">Respuestas automáticas</Link>.</div>
+      {manager && <Button size="sm" className="mt-3" icon={<Play className="size-4" />} onClick={async () => { try { const r = await api.post<{ sent: number }>('/api/alerts/run', {}); toast(`Revisión hecha · ${r.sent} aviso(s) enviados`); } catch (e: any) { toast(e.message, 'error'); } }}>Revisar ahora</Button>}
+    </Card>
   );
 }
 

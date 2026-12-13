@@ -23,6 +23,14 @@ export default function NewLoanModal({ open, onClose, borrowerId }: { open: bool
   const { data: borrowers } = useQuery<Borrower[]>({ queryKey: ['borrowers', ''], queryFn: () => api.get('/api/borrowers'), enabled: open });
 
   useEffect(() => { if (open) { setB({ ...empty }); setExisting(borrowerId ?? ''); setL({ program: 'conventional', purpose: 'purchase', occupancy: 'primary', stage: 'lead', lo_id: user?.id }); setError(''); } }, [open, borrowerId, user?.id]);
+  // Duplicate check: warn if the phone or email already belongs to a client
+  const [dq, setDq] = useState({ email: '', phone: '' });
+  useEffect(() => { const h = setTimeout(() => setDq({ email: b.email.trim(), phone: b.phone.replace(/\D/g, '') }), 500); return () => clearTimeout(h); }, [b.email, b.phone]);
+  const { data: dup } = useQuery<{ matches: { id: number; first_name: string; last_name?: string; email?: string; phone?: string }[] }>({
+    queryKey: ['dup-check', dq], queryFn: () => api.get(`/api/borrowers-matches?email=${encodeURIComponent(dq.email)}&phone=${encodeURIComponent(dq.phone)}`),
+    enabled: open && !existing && (dq.email.includes('@') || dq.phone.length >= 10),
+  });
+  const matches = !existing ? dup?.matches || [] : [];
   const isInvestor = meta?.programs[l.program]?.group === 'Inversión';
   useEffect(() => { if (isInvestor) setL((x: any) => ({ ...x, occupancy: 'investment' })); }, [isInvestor]);
 
@@ -62,6 +70,11 @@ export default function NewLoanModal({ open, onClose, borrowerId }: { open: bool
               <Field label="Teléfono"><Input type="tel" value={b.phone} onChange={(e) => setB({ ...b, phone: e.target.value })} placeholder="(407) 555-0123" /></Field>
               <Field label="Email"><Input type="email" value={b.email} onChange={(e) => setB({ ...b, email: e.target.value })} /></Field>
               <Field label="Idioma preferido"><Select value={b.language} onChange={(e) => setB({ ...b, language: e.target.value })}><option value="es">Español</option><option value="en">English</option></Select></Field>
+              {matches.length > 0 && <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2">
+                <div className="font-semibold">⚠️ Este cliente ya existe en el CRM</div>
+                {matches.map((m) => <div key={m.id} className="mt-1 flex flex-wrap items-center justify-between gap-2"><span>{m.first_name} {m.last_name || ''} · {m.phone || m.email}</span><Button size="sm" onClick={() => setExisting(m.id)}>Usar este cliente</Button></div>)}
+                <div className="mt-1 text-xs">Así no se duplica la ficha. Si es otra persona, sigue normal.</div>
+              </div>}
               {isInvestor && <Field label="LLC / Entidad"><Input value={b.entity_name} onChange={(e) => setB({ ...b, entity_name: e.target.value })} placeholder="Ej. Inversiones JR LLC" /></Field>}
             </div>
           )}

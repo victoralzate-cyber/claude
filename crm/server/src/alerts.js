@@ -1,0 +1,224 @@
+// Alarms for the team, so nothing slips: calls and tasks with a time, reminders before appointments,
+// appointments nobody closed out, leads nobody contacted, client messages nobody answered,
+// and a morning summary (push + email). The same list feeds the 🔔 bell in the CRM.
+import { db, getSettings } from './db.js';
+import { config } from './config.js';
+import { notifyUser, loanCompliance, APPT_KINDS } from './pro.js';
+import { sendNotice } from './notify.js';
+import { inOfficeHours } from './flows.js';
+
+const sqlAt = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+const toMs = (utc) => new Date(String(utc).replace(' ', 'T') + 'Z').getTime();
+const tzOf = (s = getSettings()) => s.reminder_tz || 'America/New_York';
+const parts = (ms, tz) => Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+export const localToday = (tz = tzOf()) => { const p = parts(Date.now(), tz); return `${p.year}-${p.month}-${p.day}`; };
+const localHour = (tz = tzOf()) => Number(parts(Date.now(), tz).hour) % 24;
+const addDays = (date, n) => { const d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+/** "2026-12-14" + "15:30" in the office time zone → epoch ms. */
+export function localToMs(date, time, tz = tzOf()) {
+  const [y, m, d] = date.split('-').map(Number); const [hh, mm] = String(time || '09:00').split(':').map(Number);
+  let guess = Date.UTC(y, m - 1, d, hh, mm);
+  for (let i = 0; i < 2; i++) { const p = parts(guess, tz); const shown = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute); guess += Date.UTC(y, m - 1, d, hh, mm) - shown; }
+  return guess;
+}
+const hhmm = (ms, tz = tzOf()) => new Intl.DateTimeFormat('es-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date(ms));
+const fmtTime = (t) => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
+
+export const ALERT_DEFAULTS = { alert_appt_minutes: '60,10', alert_task_lead: '10', alert_lead_minutes: '5,30,120', alert_reply_hours: '2', alert_digest_hour: '8', alert_digest_email: '1', alert_afternoon: '1', alert_deal_stale_days: '14' };
+export const alertSettings = () => { const s = getSettings(); return Object.fromEntries(Object.keys(ALERT_DEFAULTS).map((k) => [k, s[k] ?? ALERT_DEFAULTS[k]])); };
+const nums = (v) => String(v || '').split(',').map(Number).filter((n) => n > 0).sort((a, b) => b - a);
+
+const staff = () => db.prepare("SELECT id, name, email, role FROM users WHERE active = 1 AND role IN ('admin','lo','processor','assistant')").all();
+const admins = () => db.prepare("SELECT id FROM users WHERE active = 1 AND role = 'admin'").all().map((u) => u.id);
+const fallbackUser = () => db.prepare("SELECT id FROM users WHERE active = 1 AND role IN ('lo','admin') ORDER BY role = 'lo' DESC, id LIMIT 1").get()?.id ?? null;
+
+/** Sends a push once per (user, kind, ref). */
+async function once(userId, kind, ref, msg) {
+  if (!userId) return false;
+  if (!db.prepare('INSERT OR IGNORE INTO alert_log (user_id, kind, ref) VALUES (?,?,?)').run(userId, kind, String(ref)).changes) return false;
+  await notifyUser(userId, msg).catch(() => 0);
+  return true;
+}
+
+// ---------------------------------------------------------------- the live list (bell + summary)
+const UNCONTACTED = `l.stage = 'lead' AND l.status = 'active' AND l.created_at > datetime('now','-7 days')
+  AND NOT EXISTS (SELECT 1 FROM activities a WHERE a.loan_id = l.id AND a.user_id IS NOT NULL AND a.type IN ('call','whatsapp','sms','email','meeting','portal','messenger','instagram'))
+  AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.loan_id = l.id AND t.done_at IS NOT NULL AND t.title LIKE 'Contactar%')`;
+// The latest message from a client that nobody on the team (or the AI assistant) has answered yet.
+// Automatic replies and sequences do not count as an answer; a logged call or WhatsApp from the app does.
+const UNANSWERED = `SELECT m.loan_id, m.id, m.channel, m.created_at, m.sender, l.lo_id, b.first_name, b.last_name FROM messages m
+  LEFT JOIN loans l ON l.id = m.loan_id LEFT JOIN borrowers b ON b.id = l.borrower_id
+  WHERE m.direction = 'in' AND m.channel NOT IN ('email') AND m.created_at > datetime('now','-3 days')
+    AND m.id = (SELECT MAX(x.id) FROM messages x WHERE x.direction = 'in' AND ((m.loan_id IS NOT NULL AND x.loan_id = m.loan_id) OR (m.loan_id IS NULL AND x.loan_id IS NULL AND x.sender = m.sender)))
+    AND NOT EXISTS (SELECT 1 FROM messages o WHERE o.direction = 'out' AND o.id > m.id AND (o.user_id IS NOT NULL OR o.sender = 'ai')
+      AND ((m.loan_id IS NOT NULL AND o.loan_id = m.loan_id) OR (m.loan_id IS NULL AND o.loan_id IS NULL AND (o.recipient = m.sender OR o.recipient = substr(m.sender, instr(m.sender, ':') + 1)))))
+    AND (m.loan_id IS NULL OR NOT EXISTS (SELECT 1 FROM activities a WHERE a.loan_id = m.loan_id AND a.user_id IS NOT NULL AND a.type IN ('call','whatsapp','meeting') AND a.created_at >= m.created_at))`;
+
+/** Everything that needs attention for one person, most urgent first. */
+export function alertsFor(userId) {
+  const s = getSettings(); const tz = tzOf(s); const today = localToday(tz); const now = Date.now();
+  const user = db.prepare('SELECT id, role FROM users WHERE id = ?').get(userId);
+  const isAdmin = user?.role === 'admin';
+  const out = [];
+  const push = (level, kind, title, body, url, at = null) => out.push({ level, kind, title, body, url, at });
+
+  // appointments: next 3 hours, and past ones nobody marked
+  for (const a of db.prepare(`SELECT a.*, b.first_name, b.last_name FROM appointments a LEFT JOIN loans l ON l.id = a.loan_id LEFT JOIN borrowers b ON b.id = l.borrower_id
+      WHERE a.status = 'scheduled' AND (a.user_id = ? OR (a.user_id IS NULL AND l.lo_id = ?)) AND a.starts_at BETWEEN ? AND ? ORDER BY a.starts_at`).all(userId, userId, sqlAt(now - 24 * 3600e3), sqlAt(now + 3 * 3600e3))) {
+    const st = toMs(a.starts_at), end = st + a.duration_min * 60e3, who = a.first_name ? ` · ${a.first_name} ${a.last_name || ''}`.trimEnd() : '';
+    if (end + 30 * 60e3 < now) push('warn', 'appt_unclosed', `¿Cómo te fue? ${a.title}${who}`, 'Márcala como hecha o “no llegó” para no perder el seguimiento', '/agenda', a.starts_at);
+    else if (st > now) push(st - now <= 60 * 60e3 ? 'danger' : 'info', 'appt_soon', `${APPT_KINDS[a.kind] || 'Cita'} a las ${hhmm(st, tz)}: ${a.title}${who}`, a.location || '', '/agenda', a.starts_at);
+    else push('danger', 'appt_now', `Ahora: ${a.title}${who}`, a.location || '', '/agenda', a.starts_at);
+  }
+  // tasks / calls
+  const tasks = db.prepare(`SELECT t.*, b.first_name, b.last_name, d.title AS deal_title, d.pipeline_id FROM tasks t LEFT JOIN loans l ON l.id = t.loan_id LEFT JOIN borrowers b ON b.id = l.borrower_id
+      LEFT JOIN deals d ON d.id = t.deal_id WHERE t.done_at IS NULL AND t.assigned_to = ? AND t.due_date IS NOT NULL AND t.due_date <= ? ORDER BY t.due_date, t.due_time`).all(userId, today);
+  for (const t of tasks) {
+    const who = t.first_name ? ` · ${t.first_name} ${t.last_name || ''}`.trimEnd() : t.deal_title ? ` · ${t.deal_title}` : '';
+    const url = t.loan_id ? `/loans/${t.loan_id}` : t.deal_id ? `/pipeline?p=${t.pipeline_id}&deal=${t.deal_id}` : '/tasks';
+    const icon = t.kind === 'call' ? '📞 ' : '';
+    if (t.due_date < today) push('danger', 'task_overdue', `${icon}Atrasada: ${t.title}${who}`, `Vencía el ${new Date(t.due_date + 'T12:00:00Z').toLocaleDateString('es', { day: 'numeric', month: 'short', timeZone: 'UTC' })}`, url, t.due_date);
+    else if (t.due_time) {
+      const at = localToMs(t.due_date, t.due_time, tz);
+      push(at < now ? 'danger' : at - now <= 60 * 60e3 ? 'warn' : 'info', at < now ? 'task_late_today' : 'task_today', `${icon}${at < now ? 'Pasó la hora' : 'Hoy ' + fmtTime(t.due_time)}: ${t.title}${who}`, at < now ? `Era a las ${fmtTime(t.due_time)}` : '', url, t.due_date + ' ' + t.due_time);
+    } else push('info', 'task_today', `${icon}Hoy: ${t.title}${who}`, '', url, t.due_date);
+  }
+  // leads nobody contacted
+  for (const l of db.prepare(`SELECT l.id, l.number, l.created_at, b.first_name, b.last_name FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE ${UNCONTACTED} AND (l.lo_id = ? OR (? AND l.lo_id IS NULL)) ORDER BY l.created_at`).all(userId, isAdmin ? 1 : 0)) {
+    const mins = Math.round((now - toMs(l.created_at)) / 60e3);
+    push(mins >= 30 ? 'danger' : 'warn', 'lead_uncontacted', `Lead sin contactar: ${l.first_name} ${l.last_name}`.trimEnd(), `Llegó hace ${mins < 60 ? mins + ' min' : mins < 1440 ? Math.round(mins / 60) + ' h' : Math.round(mins / 1440) + ' días'} · llámalo ya`, `/loans/${l.id}`, l.created_at);
+  }
+  // client messages nobody answered
+  const replyH = Number(alertSettings().alert_reply_hours) || 2;
+  for (const m of db.prepare(UNANSWERED).all()) {
+    if ((m.loan_id && m.lo_id !== userId && !(isAdmin && !m.lo_id)) || (!m.loan_id && !isAdmin && userId !== fallbackUser())) continue;
+    const h = (now - toMs(m.created_at)) / 3600e3;
+    if (h < Math.min(replyH, 0.5)) continue;
+    push(h >= replyH ? 'danger' : 'warn', 'unanswered', `Sin responder: ${m.first_name ? `${m.first_name} ${m.last_name || ''}`.trimEnd() : m.sender}`, `Escribió por ${m.channel} hace ${h < 1 ? Math.round(h * 60) + ' min' : Math.round(h) + ' h'}`, m.loan_id ? `/inbox?loan=${m.loan_id}` : '/inbox', m.created_at);
+  }
+  // compliance + key dates of their loans
+  const mine = db.prepare("SELECT id, number, closing_date, lock_expires FROM loans WHERE status IN ('active','on_hold') AND (lo_id = ? OR processor_id = ?)").all(userId, userId);
+  for (const l of mine) {
+    const name = db.prepare('SELECT b.first_name, b.last_name FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.id = ?').get(l.id);
+    const who = `${name.first_name} ${name.last_name || ''}`.trimEnd();
+    try {
+      const c = loanCompliance(l.id);
+      for (const it of c.items) {
+        if (it.state === 'late') push('danger', 'compliance', `Vencido: ${it.label} · ${who}`, it.help || '', `/loans/${l.id}`, it.due);
+        else if (it.state === 'soon' && it.left <= 2) push('warn', 'compliance', `${it.left <= 0 ? 'Hoy' : `En ${it.left} día(s)`}: ${it.label} · ${who}`, it.help || '', `/loans/${l.id}`, it.due);
+      }
+      for (const d of c.docs) if (d.state === 'late') push('warn', 'compliance', `Documento vencido: ${d.name} · ${who}`, `Pide uno actualizado (vigencia ${d.days} días)`, `/loans/${l.id}`, d.expires);
+    } catch { /* a loan without dates */ }
+    if (l.closing_date && l.closing_date >= today && l.closing_date <= addDays(today, 3)) push('info', 'closing', `Cierre ${l.closing_date === today ? 'HOY' : 'el ' + l.closing_date}: ${who}`, 'Confirma CD, hora, lugar y fondos', `/loans/${l.id}`, l.closing_date);
+  }
+  // pipelines: opportunities stuck
+  const staleDays = Number(alertSettings().alert_deal_stale_days) || 14;
+  for (const d of db.prepare(`SELECT d.id, d.title, d.pipeline_id, d.stage_changed_at, s.name AS stage FROM deals d LEFT JOIN pipeline_stages s ON s.id = d.stage_id
+      WHERE d.status = 'open' AND d.owner_id = ? AND d.stage_changed_at < datetime('now', ?) ORDER BY d.stage_changed_at LIMIT 10`).all(userId, `-${staleDays} days`)) {
+    push('info', 'deal_stale', `Sin avanzar: ${d.title}`, `${Math.round((now - toMs(d.stage_changed_at)) / 864e5)} días en “${d.stage}”`, `/pipeline?p=${d.pipeline_id}&deal=${d.id}`, d.stage_changed_at);
+  }
+  const rank = { danger: 0, warn: 1, info: 2 };
+  return out.sort((a, b) => rank[a.level] - rank[b.level] || String(a.at || '').localeCompare(String(b.at || '')));
+}
+
+// ---------------------------------------------------------------- the minute-by-minute engine
+export async function runAlerts() {
+  const s = getSettings(); const tz = tzOf(s); const a = alertSettings(); const now = Date.now(); let sent = 0;
+  const ownerOf = (row) => row.user_id || row.lo_id || fallbackUser();
+
+  // 1) before each appointment (e.g. 60 and 10 minutes)
+  const leads = nums(a.alert_appt_minutes);
+  if (leads.length) {
+    for (const ap of db.prepare(`SELECT a.*, l.lo_id, b.first_name, b.last_name, b.phone FROM appointments a LEFT JOIN loans l ON l.id = a.loan_id LEFT JOIN borrowers b ON b.id = l.borrower_id
+        WHERE a.status = 'scheduled' AND a.starts_at > ? AND a.starts_at <= ?`).all(sqlAt(now), sqlAt(now + leads[0] * 60e3 + 60e3))) {
+      const left = (toMs(ap.starts_at) - now) / 60e3;
+      const m = [...leads].reverse().find((x) => left <= x + 0.5);
+      if (m == null) continue;
+      const who = ap.first_name ? ` · ${ap.first_name} ${ap.last_name || ''}`.trimEnd() : '';
+      if (await once(ownerOf(ap), `appt${m}`, ap.id, { title: `📅 En ${Math.max(1, Math.round(left))} min: ${ap.title}${who}`, body: [APPT_KINDS[ap.kind], ap.location, ap.phone].filter(Boolean).join(' · '), url: '/agenda' })) sent++;
+    }
+  }
+  // 2) appointments that ended 30 min ago and nobody marked
+  for (const ap of db.prepare(`SELECT a.*, l.lo_id, b.first_name FROM appointments a LEFT JOIN loans l ON l.id = a.loan_id LEFT JOIN borrowers b ON b.id = l.borrower_id
+      WHERE a.status = 'scheduled' AND a.starts_at > ? AND a.starts_at < ?`).all(sqlAt(now - 24 * 3600e3), sqlAt(now))) {
+    if (toMs(ap.starts_at) + (ap.duration_min + 30) * 60e3 > now) continue;
+    if (await once(ownerOf(ap), 'appt_after', ap.id, { title: `¿Cómo te fue? ${ap.title}${ap.first_name ? ' · ' + ap.first_name : ''}`, body: 'Márcala como hecha o “no llegó” (crea la tarea de reagendar)', url: '/agenda' })) sent++;
+  }
+  // 3) calls / tasks with a time: a few minutes before, and 1 hour late
+  const lead = Number(a.alert_task_lead) || 10;
+  const today = localToday(tz);
+  for (const t of db.prepare(`SELECT t.*, b.first_name, b.last_name, b.phone, d.title AS deal_title, d.pipeline_id FROM tasks t LEFT JOIN loans l ON l.id = t.loan_id LEFT JOIN borrowers b ON b.id = l.borrower_id
+      LEFT JOIN deals d ON d.id = t.deal_id WHERE t.done_at IS NULL AND t.due_time IS NOT NULL AND t.due_date BETWEEN ? AND ?`).all(addDays(today, -1), today)) {
+    const at = localToMs(t.due_date, t.due_time, tz);
+    const who = t.first_name ? ` · ${t.first_name} ${t.last_name || ''}`.trimEnd() : t.deal_title ? ` · ${t.deal_title}` : '';
+    const url = t.loan_id ? `/loans/${t.loan_id}` : t.deal_id ? `/pipeline?p=${t.pipeline_id}&deal=${t.deal_id}` : '/tasks';
+    const user = t.assigned_to || fallbackUser();
+    if (now >= at - lead * 60e3 && now < at + 3 * 3600e3 && await once(user, 'task_soon', `${t.id}@${t.due_date}${t.due_time}`, { title: `${t.kind === 'call' ? '📞' : '⏰'} ${fmtTime(t.due_time)}: ${t.title}${who}`, body: t.phone && t.kind === 'call' ? `Tel. ${t.phone}` : t.notes || '', url })) sent++;
+    if (now >= at + 60 * 60e3 && now < at + 12 * 3600e3 && await once(user, 'task_late', `${t.id}@${t.due_date}${t.due_time}`, { title: `⚠️ Pendiente desde las ${fmtTime(t.due_time)}: ${t.title}${who}`, body: 'Márcala hecha o cámbiale la hora', url })) sent++;
+  }
+  const office = inOfficeHours(s);
+  // 4) leads nobody contacted (5 / 30 / 120 min): only in office hours, and the last step also goes to the admins
+  const steps = nums(a.alert_lead_minutes).reverse();
+  if (steps.length && office) {
+    for (const l of db.prepare(`SELECT l.id, l.lo_id, l.created_at, b.first_name, b.last_name, b.phone FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE ${UNCONTACTED}`).all()) {
+      const mins = (now - toMs(l.created_at)) / 60e3;
+      const step = [...steps].reverse().find((x) => mins >= x);
+      if (step == null || mins > 3 * 1440) continue;
+      const msg = { title: `🔥 Lead sin contactar (${Math.round(mins) < 60 ? Math.round(mins) + ' min' : Math.round(mins / 60) + ' h'}): ${l.first_name} ${l.last_name || ''}`.trimEnd(), body: l.phone ? `Llámalo ya: ${l.phone}` : 'Contáctalo ya', url: `/loans/${l.id}` };
+      if (await once(l.lo_id || fallbackUser(), `lead${step}`, l.id, msg)) sent++;
+      if (step === steps[steps.length - 1]) for (const ad of admins()) if (ad !== l.lo_id && await once(ad, `lead${step}`, l.id, msg)) sent++;
+    }
+  }
+  // 5) client messages nobody answered (office hours)
+  const replyH = Number(a.alert_reply_hours) || 0;
+  if (replyH && office) {
+    for (const m of db.prepare(UNANSWERED).all()) {
+      if ((now - toMs(m.created_at)) / 3600e3 < replyH) continue;
+      const msg = { title: `💬 Sin responder hace ${Math.round((now - toMs(m.created_at)) / 3600e3)} h: ${m.first_name ? `${m.first_name} ${m.last_name || ''}`.trimEnd() : m.sender}`, body: `Mensaje por ${m.channel}`, url: m.loan_id ? `/inbox?loan=${m.loan_id}` : '/inbox' };
+      const to = m.loan_id ? [m.lo_id || fallbackUser()] : admins().length ? admins() : [fallbackUser()];
+      for (const u of to) if (await once(u, 'unanswered', m.id, msg)) sent++;
+    }
+  }
+  // 6) morning summary (push + email) and 7) afternoon check
+  const hour = localHour(tz);
+  if (hour >= (Number(a.alert_digest_hour) || 8) && hour < 12) for (const u of staff()) sent += await morningSummary(u, today, a);
+  if (a.alert_afternoon !== '0' && hour >= 14 && hour < 18) {
+    for (const u of staff()) {
+      const n = db.prepare('SELECT COUNT(*) n FROM tasks WHERE done_at IS NULL AND assigned_to = ? AND due_date IS NOT NULL AND due_date <= ?').get(u.id, today).n;
+      if (n && await once(u.id, 'afternoon', today, { title: `⏰ Te quedan ${n} tarea(s) para hoy o atrasadas`, body: 'Ciérralas o muévelas antes de terminar el día', url: '/tasks' })) sent++;
+    }
+  }
+  return sent;
+}
+
+async function morningSummary(u, today, a) {
+  if (db.prepare("SELECT 1 FROM alert_log WHERE user_id = ? AND kind = 'digest' AND ref = ?").get(u.id, today)) return 0;
+  const items = alertsFor(u.id);
+  db.prepare("INSERT OR IGNORE INTO alert_log (user_id, kind, ref) VALUES (?, 'digest', ?)").run(u.id, today);
+  const appts = db.prepare(`SELECT a.*, b.first_name, b.last_name FROM appointments a LEFT JOIN loans l ON l.id = a.loan_id LEFT JOIN borrowers b ON b.id = l.borrower_id
+    WHERE a.status = 'scheduled' AND (a.user_id = ? OR (a.user_id IS NULL AND l.lo_id = ?)) AND a.starts_at BETWEEN ? AND ? ORDER BY a.starts_at`).all(u.id, u.id, sqlAt(localToMs(today, '00:00')), sqlAt(localToMs(today, '23:59')));
+  const count = (k) => items.filter((i) => k.includes(i.kind)).length;
+  const overdue = count(['task_overdue']), todayTasks = count(['task_today', 'task_late_today']), leads = count(['lead_uncontacted']), unans = count(['unanswered']), comp = count(['compliance']);
+  if (!items.length && !appts.length) return 0;
+  const line = [appts.length && `${appts.length} cita(s)`, todayTasks && `${todayTasks} tarea(s)/llamada(s) hoy`, overdue && `${overdue} atrasada(s)`, leads && `${leads} lead(s) sin contactar`, unans && `${unans} mensaje(s) sin responder`, comp && `${comp} fecha(s) de cumplimiento`].filter(Boolean).join(' · ');
+  await notifyUser(u.id, { title: '☀️ Tu día', body: line || 'Revisa tus pendientes', url: '/' }).catch(() => 0);
+  if (a.alert_digest_email !== '0' && u.email) {
+    const tz = tzOf();
+    const sec = (title, rows) => (rows.length ? `\n${title}\n${rows.map((r) => '• ' + r).join('\n')}\n` : '');
+    const body = `Buenos días ${u.name.split(' ')[0]}, esto es lo que tienes hoy:\n`
+      + sec('📅 CITAS', appts.map((x) => `${hhmm(toMs(x.starts_at), tz)} — ${x.title}${x.first_name ? ` (${x.first_name} ${x.last_name || ''})` : ''}${x.location ? ' · ' + x.location : ''}`))
+      + sec('🔥 URGENTE', items.filter((i) => i.level === 'danger' && !i.kind.startsWith('appt')).map((i) => `${i.title}${i.body ? ' — ' + i.body : ''}`))
+      + sec('📋 PARA HOY', items.filter((i) => i.level !== 'danger' && !i.kind.startsWith('appt')).map((i) => `${i.title}${i.body ? ' — ' + i.body : ''}`))
+      + `\nAbrir el CRM: ${config.publicUrl}/`;
+    await sendNotice('email', u.email, `☀️ Tu día: ${line || 'pendientes'}`, body);
+  }
+  return 1;
+}
+
+export function startAlertScheduler() {
+  const tick = () => runAlerts().catch((e) => console.error('alerts', e));
+  setTimeout(tick, 25e3).unref();
+  setInterval(tick, 60e3).unref();
+  // keep the log small
+  setInterval(() => db.prepare("DELETE FROM alert_log WHERE at < datetime('now','-30 days')").run(), 24 * 3600e3).unref();
+}

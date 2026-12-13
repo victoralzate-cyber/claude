@@ -6,7 +6,7 @@ import clsx from 'clsx';
 import { Plus, Search, Phone, Mail, Trophy, XCircle, RotateCcw, Trash2, CheckSquare, Zap, Clock, ExternalLink, MessageCircle } from 'lucide-react';
 import { api, qs } from '../lib/api';
 import { useMeta, useSession } from '../lib/session';
-import { money, formatPhone, waLink } from '../lib/format';
+import { money, formatPhone, waLink, fmtTime } from '../lib/format';
 import { Badge, Button, Card, Empty, Field, Input, Modal, MoneyInput, PageLoader, Select, Textarea, useConfirm, useToast } from '../components/ui';
 
 export type Stage = { id: number; name: string; color: string; position: number; open_count?: number; auto_count?: number };
@@ -192,7 +192,7 @@ function DealModal({ id, pipe, onClose }: { id: number; pipe: Pipe; onClose: () 
   const { data, refetch } = useQuery<any>({ queryKey: ['deal', id], queryFn: () => api.get(`/api/deals/${id}`) });
   const [f, setF] = useState<any>(null);
   const [note, setNote] = useState('');
-  const [task, setTask] = useState({ title: '', due_date: '' });
+  const [task, setTask] = useState({ title: '', due_date: '', due_time: '', kind: 'todo' });
   useEffect(() => { if (data) setF({ title: data.deal.title, value: data.deal.value, owner_id: data.deal.owner_id, notes: data.deal.notes || '' }); }, [data?.deal.id]); // eslint-disable-line
   const refresh = () => { refetch(); qc.invalidateQueries({ queryKey: ['deals', pipe.id] }); qc.invalidateQueries({ queryKey: ['pipelines'] }); };
   const patch = async (body: any, msg?: string) => { try { await api.patch(`/api/deals/${id}`, body); refresh(); if (msg) toast(msg); } catch (e: any) { toast(e.message, 'error'); } };
@@ -232,9 +232,9 @@ function DealModal({ id, pipe, onClose }: { id: number; pipe: Pipe; onClose: () 
         <div>
           <div className="mb-1 text-xs font-semibold tracking-wide text-stone-400 uppercase">Tareas</div>
           <ul className="space-y-1">{data.tasks.map((t: any) => (
-            <li key={t.id} className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#03002e]" checked={!!t.done_at} onChange={async (e) => { await api.patch(`/api/tasks/${t.id}`, { done: e.target.checked }); refresh(); }} /><span className={clsx('flex-1', t.done_at && 'text-stone-400 line-through')}>{t.title}</span><span className="text-xs text-stone-400">{t.due_date}</span></li>))}</ul>
-          <div className="mt-2 flex gap-2"><Input placeholder="Nueva tarea…" value={task.title} onChange={(e) => setTask({ ...task, title: e.target.value })} /><Input type="date" className="w-40" value={task.due_date} onChange={(e) => setTask({ ...task, due_date: e.target.value })} />
-            <Button onClick={async () => { if (!task.title.trim()) return; await api.post(`/api/deals/${id}/tasks`, task); setTask({ title: '', due_date: '' }); refresh(); }}>Agregar</Button></div>
+            <li key={t.id} className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#03002e]" checked={!!t.done_at} onChange={async (e) => { await api.patch(`/api/tasks/${t.id}`, { done: e.target.checked }); refresh(); }} /><span className={clsx('flex-1', t.done_at && 'text-stone-400 line-through')}>{t.kind === 'call' && '📞 '}{t.title}</span><span className="text-xs text-stone-400">{t.due_date}{t.due_time ? ` · ${fmtTime(t.due_time)}` : ''}</span></li>))}</ul>
+          <div className="mt-2 flex flex-wrap gap-2"><Input className="min-w-[180px] flex-1" placeholder="Nueva tarea…" value={task.title} onChange={(e) => setTask({ ...task, title: e.target.value })} /><Select className="w-36" value={task.kind} onChange={(e) => setTask({ ...task, kind: e.target.value })} aria-label="Tipo"><option value="todo">✅ Tarea</option><option value="call">📞 Llamada</option></Select><Input type="date" className="w-40" value={task.due_date} onChange={(e) => setTask({ ...task, due_date: e.target.value })} /><Input type="time" className="w-32" value={task.due_time} onChange={(e) => setTask({ ...task, due_time: e.target.value })} aria-label="Hora (alarma)" />
+            <Button onClick={async () => { if (!task.title.trim()) return; await api.post(`/api/deals/${id}/tasks`, task); setTask({ title: '', due_date: '', due_time: '', kind: 'todo' }); refresh(); }}>Agregar</Button></div>
         </div>
         <div>
           <div className="mb-1 text-xs font-semibold tracking-wide text-stone-400 uppercase">Historial</div>

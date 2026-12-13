@@ -14,6 +14,7 @@ import { storeFile, readFile, deleteFile, token, encryptText, decryptText, newTo
 import { config } from '../config.js';
 import bcrypt from 'bcryptjs';
 import { sendChat } from '../flows.js';
+import { localToday } from '../alerts.js';
 
 const STAFF = requireUser();
 const ADMIN = requireUser(['admin']);
@@ -318,12 +319,16 @@ export default async function api(app) {
   });
   app.post('/api/tasks', { preHandler: STAFF }, async (req) => {
     const { loan_id, title, notes, due_date, priority = 'normal', assigned_to } = req.body || {};
-    const id = db.prepare('INSERT INTO tasks (loan_id, title, notes, due_date, priority, assigned_to, created_by) VALUES (?,?,?,?,?,?,?)')
-      .run(loan_id || null, String(title || 'Tarea'), notes || null, due_date || null, priority, assigned_to || req.user.id, req.user.id).lastInsertRowid;
+    const due_time = /^([01]\d|2[0-3]):[0-5]\d$/.test(req.body?.due_time || '') ? req.body.due_time : null;
+    const kind = req.body?.kind === 'call' ? 'call' : 'todo';
+    const id = db.prepare('INSERT INTO tasks (loan_id, title, notes, due_date, due_time, kind, priority, assigned_to, created_by) VALUES (?,?,?,?,?,?,?,?,?)')
+      .run(loan_id || null, String(title || 'Tarea'), notes || null, due_date || (due_time ? localToday() : null), due_time, kind, priority, assigned_to || req.user.id, req.user.id).lastInsertRowid;
     return { id };
   });
   app.patch('/api/tasks/:id', { preHandler: STAFF }, async (req) => {
     const f = pick(req.body || {}, ['title', 'notes', 'due_date', 'priority', 'assigned_to']);
+    if ('due_time' in (req.body || {})) f.due_time = /^([01]\d|2[0-3]):[0-5]\d$/.test(req.body.due_time || '') ? req.body.due_time : null;
+    if ('kind' in (req.body || {})) f.kind = req.body.kind === 'call' ? 'call' : 'todo';
     if ('done' in (req.body || {})) {
       f.done_at = req.body.done ? new Date().toISOString() : null;
       const t = db.prepare('SELECT loan_id, title FROM tasks WHERE id = ?').get(req.params.id);

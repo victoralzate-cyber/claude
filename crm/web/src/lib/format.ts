@@ -51,3 +51,8 @@ export const formatPhone = (p?: string | null) => {
   if (d.length === 11 && d[0] === '1') return `+1 (${d.slice(1, 4)}) ${d.slice(4, 7)}-${d.slice(7)}`;
   return p || '';
 };
+export const fmtTime = (hm?: string | null) => {
+  if (!hm) return '';
+  const [h, m] = hm.split(':').map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+};

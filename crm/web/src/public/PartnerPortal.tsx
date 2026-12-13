@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, CalendarDays, Home, Phone, QrCode } from 'lucide-react';
 import clsx from 'clsx';
 import { api } from '../lib/api';
-import { fdate, relTime, formatPhone, daysUntil } from '../lib/format';
+import { fdate, relTime, formatPhone, daysUntil, money } from '../lib/format';
 import { Logo } from '../components/Brand';
 import { PageLoader } from '../components/ui';
 
@@ -12,7 +12,7 @@ export default function PartnerPortal() {
   const { data, isLoading, error } = useQuery({ queryKey: ['partner-portal', token], queryFn: () => api.get(`/api/partner/${token}`), retry: false, refetchInterval: 60e3 });
   if (isLoading) return <PageLoader />;
   if (error || !data) return <div className="flex min-h-full items-center justify-center p-6 text-center text-stone-600"><div><AlertCircle className="mx-auto mb-3 size-8 text-stone-400" />Enlace inválido. / Invalid link.</div></div>;
-  const { partner, loans, milestones, company } = data;
+  const { partner, loans, milestones, company, stats, history = [], pending = [] } = data;
   const active = loans.filter((l: any) => l.status !== 'closed');
   const closed = loans.filter((l: any) => l.status === 'closed');
   const total = milestones.length - 1;
@@ -32,6 +32,15 @@ export default function PartnerPortal() {
           <span className="flex-1"><span className="block font-bold text-ink-950">Crea un flyer de tu propiedad</span><span className="block text-sm text-stone-500">Con foto, precio, pago estimado y un QR: los compradores que lo escaneen quedan registrados como tus clientes.</span></span>
           <span className="text-sm font-semibold text-gold-700">Crear →</span>
         </Link>
+        {stats && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {([['En proceso', stats.active], ['Cerrados este año', stats.closed_ytd], ['Volumen este año', money(stats.volume_ytd, true)], ['Referidos este año', stats.referred_ytd]] as const).map(([k, v]) => (
+            <div key={k} className="rounded-2xl bg-white p-4 text-center shadow-sm ring-1 ring-stone-200"><div className="font-display text-2xl font-extrabold text-ink-950 tabular">{v}</div><div className="text-xs text-stone-500">{k}</div></div>))}
+        </div>}
+        {pending.length > 0 && <section className="rounded-2xl bg-amber-50 p-5 ring-1 ring-amber-200">
+          <h2 className="font-bold text-amber-900">📋 Pendientes de tu parte ({pending.length})</h2>
+          <p className="text-sm text-amber-800">Con esto evitamos atrasos en el cierre.</p>
+          <ul className="mt-2 space-y-1 text-sm">{pending.map((x: any, i: number) => <li key={i} className="flex flex-wrap justify-between gap-2 rounded-lg bg-white/70 px-3 py-2"><span><b>{x.client}</b> · {x.name}</span>{x.due_date && <span className="text-amber-800">para el {fdate(x.due_date, { day: 'numeric', month: 'short' })}</span>}</li>)}</ul>
+        </section>}
         {!loans.length && <p className="rounded-xl bg-white p-8 text-center text-stone-500 ring-1 ring-stone-200">Todavía no hay clientes activos. ¡Gracias por tus referidos!</p>}
         {[...active, ...closed].map((l: any) => {
           const d = daysUntil(l.closing_date);
@@ -52,10 +61,18 @@ export default function PartnerPortal() {
                 <div className="flex gap-1">{milestones.map((_: any, i: number) => <span key={i} className={clsx('h-2 flex-1 rounded-full', i <= l.milestone || l.status === 'closed' ? 'bg-gold-400' : 'bg-stone-200')} />)}</div>
                 <div className="mt-2 flex justify-between text-xs text-stone-500"><span>{pct}% del proceso</span><span>Actualizado {relTime(l.updated_at)}</span></div>
               </div>
+              {l.status !== 'closed' && (l.appraisal_due || l.contingency_date) && <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                {l.appraisal_due && <span className="rounded-full bg-stone-100 px-2.5 py-1 text-stone-700">🏠 Avalúo: {fdate(l.appraisal_due, { day: 'numeric', month: 'short' })}</span>}
+                {l.contingency_date && <span className={clsx('rounded-full px-2.5 py-1', (daysUntil(l.contingency_date) ?? 99) <= 3 ? 'bg-amber-100 text-amber-800' : 'bg-stone-100 text-stone-700')}>⏳ Contingencia de financiamiento: {fdate(l.contingency_date, { day: 'numeric', month: 'short' })}</span>}
+              </div>}
               {l.lo_name && <p className="mt-3 flex items-center gap-2 border-t border-stone-100 pt-3 text-sm text-stone-600">Loan Officer: <b>{l.lo_name}</b>{l.lo_phone && <a href={`tel:${l.lo_phone}`} className="flex items-center gap-1 text-gold-700"><Phone className="size-3.5" />{formatPhone(l.lo_phone)}</a>}</p>}
             </article>
           );
         })}
+        {history.length > 0 && <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
+          <h2 className="font-bold text-ink-950">🏆 Cierres juntos ({stats?.closed_all ?? history.length})</h2>
+          <ul className="mt-2 divide-y divide-stone-100 text-sm">{history.slice(0, 25).map((h: any, i: number) => <li key={i} className="flex flex-wrap justify-between gap-2 py-2"><span><b>{h.client}</b>{h.program ? ` · ${h.program}` : ''}</span><span className="text-stone-500">{h.price ? money(h.price, true) + ' · ' : ''}{fdate(h.funded_date)}</span></li>)}</ul>
+        </section>}
         <footer className="pt-6 text-center text-xs text-stone-400">{company.name}{company.nmls ? ` · NMLS #${company.nmls}` : ''}<br />Información confidencial para uso exclusivo del aliado.</footer>
       </main>
     </div>

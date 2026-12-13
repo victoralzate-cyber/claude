@@ -7,10 +7,11 @@ import {
   Check, FileText, StickyNote, PhoneCall, Users, ExternalLink, PauseCircle, XCircle, PlayCircle, Sparkles, RefreshCw, Lock, Paperclip, BookOpen } from 'lucide-react';
 import { api } from '../lib/api';
 import { useMeta, programName, stageName, useSession } from '../lib/session';
-import { money, pct, fdate, fdatetime, relTime, daysUntil, fullName, fileSize, waLink, formatPhone, todayStr } from '../lib/format';
+import { fmtTime, money, pct, fdate, fdatetime, relTime, daysUntil, fullName, fileSize, waLink, formatPhone, todayStr } from '../lib/format';
 import { ConversationPanel, DocRequest } from '../components/Conversation';
 import { Button, Card, CardHeader, Field, Input, MoneyInput, Modal, PageLoader, Select, Tabs, Textarea, Badge, Avatar, Empty, Progress, useToast, useConfirm, copyText } from '../components/ui';
 import { StageBadge, LockBadge, KV } from '../components/bits';
+import { ComplianceCard, ApptButton } from '../components/LoanPro';
 import { AiFileButton, MismoButton, AiReviewButton } from '../components/ai';
 import type { Loan, Item, FileRec, Task, Activity, Partner, Template, Borrower } from '../lib/types';
 
@@ -216,8 +217,10 @@ function Summary({ data, refresh, goDocs, goMsg }: { data: Detail; refresh: () =
             <div className="flex items-center gap-2 text-stone-600"><span className="text-stone-400">Idioma:</span>{b.language === 'en' ? 'English' : 'Español'}</div>
             {data.coBorrower && <div className="text-stone-600"><span className="text-stone-400">Co-borrower:</span> {fullName(data.coBorrower)}</div>}
             <Button size="sm" variant="subtle" className="mt-1 w-full" icon={<ShieldCheck className="size-4" />} onClick={() => setPii(true)}>Datos sensibles (SSN, ID)</Button>
+            <div className="flex justify-center pt-1"><ApptButton loanId={l.id} name={fullName(b)} onDone={refresh} /></div>
           </div>
         </Card>
+        <ComplianceCard loanId={l.id} onChange={refresh} />
         <Card>
           <CardHeader title="Documentos" action={<button onClick={goDocs} className="text-sm font-medium text-gold-700 hover:underline">Gestionar</button>} />
           <div className="px-5 pb-5">
@@ -405,6 +408,8 @@ function Details({ loan, refresh }: { loan: Loan; refresh: () => void }) {
 }
 
 // ============ DOCUMENTS ============
+const ITEM_OWNERS: Record<string, string> = { borrower: 'Cliente', realtor: 'Realtor', title: 'Title / escrow', lender: 'Lender / UW', lo: 'Loan Officer', processor: 'Processor', other: 'Otro' };
+
 function Docs({ data, refresh, goMsg }: { data: Detail; refresh: () => void; goMsg: () => void }) {
   const toast = useToast();
   const confirm = useConfirm();
@@ -466,6 +471,10 @@ function Docs({ data, refresh, goMsg }: { data: Detail; refresh: () => void; goM
                         {!it.borrower_visible && <Badge tone="gray"><EyeOff className="size-3" />Interno</Badge>}
                       </div>
                     </div>
+                    <Select value={it.owner || 'borrower'} onChange={async (e) => { await api.patch(`/api/items/${it.id}`, { owner: e.target.value }); refresh(); }} className="h-9 w-36 text-sm" title="¿Quién lo debe?" aria-label="Responsable">
+                      {Object.entries(ITEM_OWNERS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                    </Select>
+                    {it.kind === 'doc' && <Input type="date" className="h-9 w-36 px-2 text-xs" title="Fecha del documento (para calcular su vigencia)" aria-label="Fecha del documento" defaultValue={it.doc_date || ''} key={it.doc_date || ''} onBlur={async (e) => { if (e.target.value !== (it.doc_date || '')) { await api.patch(`/api/items/${it.id}`, { doc_date: e.target.value }); refresh(); } }} />}
                     <Select value={it.status} onChange={(e) => setStatus(it, e.target.value)} className="h-9 w-40 text-sm">
                       {Object.entries(ITEM_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
                     </Select>
@@ -511,15 +520,17 @@ function Docs({ data, refresh, goMsg }: { data: Detail; refresh: () => void; goM
 export function LoanTasks({ loanId, tasks, refresh }: { loanId: number; tasks: Task[]; refresh: () => void }) {
   const meta = useMeta();
   const { user } = useSession();
-  const [t, setT] = useState({ title: '', due_date: todayStr(), assigned_to: user!.id, priority: 'normal' });
-  async function add() { if (!t.title.trim()) return; await api.post('/api/tasks', { ...t, loan_id: loanId }); setT({ ...t, title: '' }); refresh(); }
+  const [t, setT] = useState({ title: '', due_date: todayStr(), due_time: '', kind: 'todo', assigned_to: user!.id, priority: 'normal' });
+  async function add() { if (!t.title.trim()) return; await api.post('/api/tasks', { ...t, loan_id: loanId }); setT({ ...t, title: '', due_time: '' }); refresh(); }
   async function toggle(x: Task) { await api.patch(`/api/tasks/${x.id}`, { done: !x.done_at }); refresh(); }
   return (
     <div className="space-y-6">
       <Card className="p-4">
         <div className="flex flex-wrap gap-2">
           <Input className="min-w-[220px] flex-1" placeholder="Nueva tarea…" value={t.title} onChange={(e) => setT({ ...t, title: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && add()} />
+          <Select className="w-36" value={t.kind} onChange={(e) => setT({ ...t, kind: e.target.value })} aria-label="Tipo"><option value="todo">✅ Tarea</option><option value="call">📞 Llamada</option></Select>
           <Input type="date" className="w-40" value={t.due_date} onChange={(e) => setT({ ...t, due_date: e.target.value })} />
+          <Input type="time" className="w-32" value={t.due_time} onChange={(e) => setT({ ...t, due_time: e.target.value })} aria-label="Hora (alarma)" title="Hora: te llega una alarma antes" />
           <Select className="w-44" value={t.assigned_to} onChange={(e) => setT({ ...t, assigned_to: Number(e.target.value) })}>{meta?.users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>
           <Button variant="primary" onClick={add} icon={<Plus className="size-4" />}>Agregar</Button>
         </div>
@@ -533,7 +544,7 @@ export function LoanTasks({ loanId, tasks, refresh }: { loanId: number; tasks: T
                 <li key={x.id} className="flex items-center gap-3 px-5 py-3">
                   <input type="checkbox" checked={!!x.done_at} onChange={() => toggle(x)} className="size-4 accent-gold-500" aria-label="Completar" />
                   <div className="min-w-0 flex-1">
-                    <div className={clsx('text-sm font-medium', x.done_at && 'text-stone-400 line-through')}>{x.title}</div>
+                    <div className={clsx('text-sm font-medium', x.done_at && 'text-stone-400 line-through')}>{x.kind === 'call' && '📞 '}{x.title}{x.due_time && <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-semibold text-sky-800 tabular">⏰ {fmtTime(x.due_time)}</span>}</div>
                     <div className="flex gap-2 text-xs text-stone-500">{x.assignee && <span>{x.assignee}</span>}{x.automated ? <span className="text-gold-700">⚡ Automática</span> : null}</div>
                   </div>
                   <span className={clsx('text-xs tabular', !x.done_at && d !== null && d < 0 ? 'font-semibold text-red-600' : 'text-stone-500')}>{x.done_at ? `Hecha ${relTime(x.done_at)}` : x.due_date ? (d === 0 ? 'Hoy' : fdate(x.due_date)) : 'Sin fecha'}</span>

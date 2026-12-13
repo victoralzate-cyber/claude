@@ -9,6 +9,7 @@ import { money } from '../lib/format';
 import { Avatar, Button } from './ui';
 import { Logo, Mark } from './Brand';
 import NewLoanModal from './NewLoanModal';
+import AlertBell from './AlertBell';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -102,6 +103,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             <kbd className="hidden rounded border border-stone-200 bg-stone-50 px-1.5 text-[11px] text-stone-500 sm:block">Ctrl K</kbd>
           </button>}
           <div className="hidden flex-1 sm:block" />
+          {!webOnly && <AlertBell />}
           {!webOnly && <Button variant="primary" className="shrink-0 lg:hidden" size="sm" icon={<Plus className="size-4" />} onClick={() => setNewLoan(true)}>Nuevo</Button>}
         </header>
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>

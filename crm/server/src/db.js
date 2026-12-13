@@ -325,6 +325,12 @@ const MIGRATIONS = [
   );
   CREATE INDEX scheduled_due ON scheduled_messages(status, send_at);
   `,
+  // 15: alarms (calls with a time, reminders before appointments, uncontacted leads, unanswered messages, daily summary)
+  `
+  ALTER TABLE tasks ADD COLUMN due_time TEXT;
+  ALTER TABLE tasks ADD COLUMN kind TEXT NOT NULL DEFAULT 'todo';
+  CREATE TABLE alert_log (user_id INTEGER NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (user_id, kind, ref));
+  `,
 ];
 
 function migrate() {

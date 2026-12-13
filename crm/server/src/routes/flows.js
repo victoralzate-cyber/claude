@@ -3,6 +3,7 @@ import { db, audit, getSettings } from '../db.js';
 import { requireUser } from '../auth.js';
 import { token } from '../crypto.js';
 import { findMatches } from '../pro.js';
+import { alertsFor, alertSettings, ALERT_DEFAULTS, runAlerts } from '../alerts.js';
 import { DEAL_ACTIONS, AUTO_KINDS, dealEvent, dealContact, enterDealStage, moveDeal, inOfficeHours } from '../flows.js';
 
 const STAFF = requireUser();
@@ -217,7 +218,8 @@ export default async function flowRoutes(app) {
   app.post('/api/deals/:id/tasks', { preHandler: STAFF }, async (req, reply) => {
     const d = db.prepare('SELECT * FROM deals WHERE id = ?').get(req.params.id);
     if (!d || !str(req.body?.title)) return reply.code(400).send({ error: 'Escribe la tarea' });
-    db.prepare('INSERT INTO tasks (deal_id, title, due_date, assigned_to, created_by) VALUES (?,?,?,?,?)').run(d.id, str(req.body.title), req.body.due_date || null, Number(req.body.assigned_to) || d.owner_id || req.user.id, req.user.id);
+    const due_time = /^([01]\d|2[0-3]):[0-5]\d$/.test(req.body?.due_time || '') ? req.body.due_time : null;
+    db.prepare('INSERT INTO tasks (deal_id, title, due_date, due_time, kind, assigned_to, created_by) VALUES (?,?,?,?,?,?,?)').run(d.id, str(req.body.title), req.body.due_date || null, due_time, req.body?.kind === 'call' ? 'call' : 'todo', Number(req.body.assigned_to) || d.owner_id || req.user.id, req.user.id);
     return { ok: true };
   });
   app.delete('/api/deals/:id', { preHandler: STAFF }, async (req) => {
@@ -275,4 +277,24 @@ export default async function flowRoutes(app) {
     setSetting('auto_days', [...new Set(days)].sort().join(',')); setSetting('auto_hours_start', start); setSetting('auto_hours_end', end);
     return { ok: true };
   });
+
+  // ---------- alarms ----------
+  app.get('/api/alerts', { preHandler: STAFF }, async (req) => {
+    const items = alertsFor(req.user.id);
+    return { items, urgent: items.filter((i) => i.level === 'danger').length, total: items.length };
+  });
+  app.get('/api/alerts/settings', { preHandler: STAFF }, async () => alertSettings());
+  app.put('/api/alerts/settings', { preHandler: MANAGERS }, async (req) => {
+    const b = req.body || {};
+    for (const k of Object.keys(ALERT_DEFAULTS)) {
+      if (!(k in b)) continue;
+      let v = String(b[k] ?? '').trim();
+      if (['alert_appt_minutes', 'alert_lead_minutes'].includes(k)) v = v.split(',').map((x) => Math.round(Number(x))).filter((x) => x > 0 && x <= 1440).join(',');
+      else if (['alert_digest_email', 'alert_afternoon'].includes(k)) v = b[k] === true || v === '1' ? '1' : '0';
+      else v = String(Math.max(0, Math.min(k === 'alert_digest_hour' ? 23 : 720, Math.round(Number(v) || 0))));
+      setSetting(k, v);
+    }
+    return alertSettings();
+  });
+  app.post('/api/alerts/run', { preHandler: MANAGERS }, async () => ({ sent: await runAlerts() }));
 }
