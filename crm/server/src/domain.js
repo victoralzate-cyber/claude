@@ -14,6 +14,36 @@ export const STAGES = [
   { key: 'ctc', name: 'Clear to Close', en: 'Clear to close', portal: 6 },
   { key: 'closed', name: 'Cerrado / Fondeado', en: 'Closed / Funded', portal: 7 },
 ];
+
+// The mortgage pipeline can be customized (rename, hide, reorder, add own stages) from
+// Pipelines → Crear y configurar. The 11 base stages are never deleted: other parts of the
+// app (portal, TRID, reports, messages) rely on their keys. STAGES is rebuilt IN PLACE so every
+// module that imported it sees the change without restarting.
+export const BASE_STAGES = STAGES.map((s) => ({ ...s, base: true }));
+export function applyStageConfig(raw) {
+  let cfg = [];
+  try { cfg = Array.isArray(raw) ? raw : JSON.parse(raw || '[]'); } catch { cfg = []; }
+  const byKey = Object.fromEntries(BASE_STAGES.map((b) => [b.key, b]));
+  const out = []; const seen = new Set();
+  for (const c of cfg) {
+    if (!c || typeof c.key !== 'string' || seen.has(c.key)) continue;
+    const base = byKey[c.key];
+    if (!base && !/^c_[a-z0-9]{4,16}$/.test(c.key)) continue;
+    const name = String(c.name || '').trim().slice(0, 40) || base?.name;
+    if (!name) continue;
+    seen.add(c.key);
+    out.push(base ? { ...base, name, hidden: !!c.hidden && !['lead', 'closed'].includes(c.key) } : { key: c.key, name, en: name, portal: 0, base: false, hidden: !!c.hidden });
+  }
+  for (const b of BASE_STAGES) if (!seen.has(b.key)) out.splice(b.key === 'lead' ? 0 : out.length, 0, { ...b });
+  // "Nuevo lead" always first, "Cerrado" always last
+  const lead = out.splice(out.findIndex((x) => x.key === 'lead'), 1)[0];
+  const closed = out.splice(out.findIndex((x) => x.key === 'closed'), 1)[0];
+  const final = [lead, ...out, closed];
+  // own stages show the borrower the same portal step as the stage before them
+  for (let i = 1; i < final.length; i++) if (!final[i].base) final[i].portal = final[i - 1].portal;
+  STAGES.splice(0, STAGES.length, ...final);
+  return STAGES;
+}
 // Milestones the borrower sees in their portal
 export const MILESTONES = [
   { es: 'Inicio', en: 'Started' },

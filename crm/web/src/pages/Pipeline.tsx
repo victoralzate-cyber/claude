@@ -73,7 +73,7 @@ function LoanPipeline({ tabs }: { tabs: React.ReactNode }) {
   }
   const setV = (v: 'board' | 'list') => { setView(v); localStorage.setItem('tvl.pipeView', v); };
   const total = filtered.reduce((a, l) => a + (l.amount || 0), 0);
-  const stages = meta?.stages.filter((s) => status === 'closed' ? s.key === 'closed' : status === 'active' ? s.key !== 'closed' : true) ?? [];
+  const stages = meta?.stages.filter((s) => (!s.hidden || filtered.some((l) => l.stage === s.key)) && (status === 'closed' ? s.key === 'closed' : status === 'active' ? s.key !== 'closed' : true)) ?? [];
 
   return (
     <div className="mx-auto max-w-[1800px]">

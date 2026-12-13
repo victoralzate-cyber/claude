@@ -6,6 +6,9 @@ import { findMatches } from '../pro.js';
 import { alertsFor, alertSettings, ALERT_DEFAULTS, runAlerts } from '../alerts.js';
 import { DEAL_ACTIONS, AUTO_KINDS, dealEvent, dealContact, enterDealStage, moveDeal, inOfficeHours } from '../flows.js';
 
+import { randomBytes } from 'node:crypto';
+import { STAGES, BASE_STAGES, applyStageConfig } from '../domain.js';
+
 const STAFF = requireUser();
 const MANAGERS = requireUser(['admin', 'lo']);
 const COLOR = /^#[0-9a-f]{6}$/i;
@@ -297,4 +300,57 @@ export default async function flowRoutes(app) {
     return alertSettings();
   });
   app.post('/api/alerts/run', { preHandler: MANAGERS }, async () => ({ sent: await runAlerts() }));
+
+  // ---------- mortgage (Hipotecas) pipeline stages ----------
+  const stageInfo = () => {
+    const counts = Object.fromEntries(db.prepare("SELECT stage, COUNT(*) n FROM loans WHERE status IN ('active','on_hold') GROUP BY stage").all().map((r) => [r.stage, r.n]));
+    const autos = Object.fromEntries(db.prepare('SELECT stage, COUNT(*) n FROM automations GROUP BY stage').all().map((r) => [r.stage, r.n]));
+    return { stages: STAGES.map((s) => ({ ...s, loans: counts[s.key] || 0, automations: autos[s.key] || 0, original: BASE_STAGES.find((b) => b.key === s.key)?.name || null })) };
+  };
+  const saveStages = (list) => {
+    const cfg = list.map((s) => ({ key: s.key, name: s.name, hidden: !!s.hidden }));
+    db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run('loan_stages', JSON.stringify(cfg));
+    applyStageConfig(cfg);
+  };
+  app.get('/api/loan-stages', { preHandler: STAFF }, async () => stageInfo());
+  // Full list in the new order: [{ key, name, hidden }]. A new own stage comes with key "new".
+  app.put('/api/loan-stages', { preHandler: MANAGERS }, async (req, reply) => {
+    const list = Array.isArray(req.body?.stages) ? req.body.stages : null;
+    if (!list) return reply.code(400).send({ error: 'Lista inválida' });
+    const out = [];
+    for (const x of list) {
+      const name = String(x?.name || '').trim().slice(0, 40);
+      let key = String(x?.key || '');
+      if (key === 'new') { if (!name) continue; key = 'c_' + randomBytes(4).toString('hex'); }
+      if (!BASE_STAGES.some((b) => b.key === key) && !STAGES.some((s) => s.key === key) && !key.startsWith('c_')) continue;
+      if (!name) return reply.code(400).send({ error: 'Cada etapa necesita un nombre' });
+      if (x.hidden && (db.prepare("SELECT COUNT(*) n FROM loans WHERE stage = ? AND status IN ('active','on_hold')").get(key).n)) return reply.code(400).send({ error: `Antes de ocultar “${name}”, mueve sus préstamos activos a otra etapa.` });
+      out.push({ key, name, hidden: !!x.hidden });
+    }
+    // base stages can't be removed: if missing from the list, keep them
+    for (const b of BASE_STAGES) if (!out.some((o) => o.key === b.key)) out.push({ key: b.key, name: STAGES.find((s) => s.key === b.key)?.name || b.name, hidden: !!STAGES.find((s) => s.key === b.key)?.hidden });
+    saveStages(out);
+    audit(req, 'update', 'loan_stages', 0, { stages: out.length });
+    return stageInfo();
+  });
+  // Delete an own stage (base stages can only be hidden). Its active loans move to move_to.
+  app.post('/api/loan-stages/:key/delete', { preHandler: MANAGERS }, async (req, reply) => {
+    const key = req.params.key;
+    if (!key.startsWith('c_') || !STAGES.some((s) => s.key === key)) return reply.code(400).send({ error: 'Las etapas base no se borran: se pueden ocultar.' });
+    const to = String(req.body?.move_to || '');
+    const n = db.prepare('SELECT COUNT(*) n FROM loans WHERE stage = ?').get(key).n;
+    if (n && (!STAGES.some((s) => s.key === to) || to === key)) return reply.code(400).send({ error: 'Elige a qué etapa pasan sus préstamos.' });
+    db.transaction(() => {
+      if (n) {
+        for (const l of db.prepare('SELECT id FROM loans WHERE stage = ?').all(key)) {
+          db.prepare("UPDATE loans SET stage = ?, stage_changed_at = datetime('now'), updated_at = datetime('now') WHERE id = ?").run(to, l.id);
+          db.prepare('INSERT INTO stage_history (loan_id, from_stage, to_stage, user_id) VALUES (?,?,?,?)').run(l.id, key, to, req.user.id);
+        }
+      }
+      db.prepare('DELETE FROM automations WHERE stage = ?').run(key);
+      saveStages(STAGES.filter((s) => s.key !== key));
+    })();
+    audit(req, 'delete', 'loan_stage', 0, { key, moved: n, to });
+    return stageInfo();
+  });
 }

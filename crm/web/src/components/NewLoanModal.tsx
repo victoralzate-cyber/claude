@@ -94,7 +94,7 @@ export default function NewLoanModal({ open, onClose, borrowerId }: { open: bool
             <Field label="Ocupación"><Select value={l.occupancy} onChange={set('occupancy')}><option value="primary">Residencia principal</option><option value="second">Segunda casa</option><option value="investment">Inversión</option></Select></Field>
             <Field label="Origen del lead"><Select value={l.source || ''} onChange={set('source')}><option value="">—</option>{meta?.sources.map((s) => <option key={s}>{s}</option>)}</Select></Field>
             <Field label="Realtor"><Select value={l.realtor_id || ''} onChange={set('realtor_id')}><option value="">—</option>{(partners || []).filter((p) => p.type === 'realtor').map((p) => <option key={p.id} value={p.id}>{p.name}{p.company ? ` · ${p.company}` : ''}</option>)}</Select></Field>
-            <Field label="Etapa inicial"><Select value={l.stage} onChange={set('stage')}>{meta?.stages.filter((s) => s.key !== 'closed').map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}</Select></Field>
+            <Field label="Etapa inicial"><Select value={l.stage} onChange={set('stage')}>{meta?.stages.filter((s) => s.key !== 'closed' && !s.hidden).map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}</Select></Field>
             <Field label="Loan Officer"><Select value={l.lo_id || ''} onChange={set('lo_id')}>{meta?.users.filter((u) => ['lo', 'admin'].includes(u.role)).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select></Field>
           </div>
         </section>

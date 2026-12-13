@@ -42,7 +42,7 @@ export default function LoanDetail() {
   const name = l.entity_name || fullName(b);
   const pending = data.items.filter((i) => ['needed', 'rejected'].includes(i.status) && i.status !== 'waived');
   const openTasks = data.tasks.filter((t) => !t.done_at);
-  const stages = meta?.stages ?? [];
+  const stages = (meta?.stages ?? []).filter((s) => !s.hidden || s.key === l.stage);
   const curIdx = stages.findIndex((s) => s.key === l.stage);
   const isInvest = l.occupancy === 'investment' || meta?.programs[l.program]?.group === 'Inversión';
 

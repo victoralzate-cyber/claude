@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import { config } from './config.js';
-import { DEFAULT_AUTOMATIONS, DEFAULT_TEMPLATES, QUICK_REPLIES } from './domain.js';
+import { DEFAULT_AUTOMATIONS, DEFAULT_TEMPLATES, QUICK_REPLIES, applyStageConfig } from './domain.js';
 
 export const db = new Database(config.dbFile);
 db.pragma('journal_mode = WAL');
@@ -383,3 +383,6 @@ export function nextLoanNumber() {
   const n = row ? Number(row.number.split('-')[2]) + 1 : 1;
   return `TVL-${y}-${String(n).padStart(4, '0')}`;
 }
+
+// Custom mortgage stages (names, order, hidden, own stages)
+try { applyStageConfig(db.prepare("SELECT value FROM settings WHERE key = 'loan_stages'").get()?.value); } catch (e) { console.error('loan_stages', e); }

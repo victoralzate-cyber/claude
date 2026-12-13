@@ -8,6 +8,7 @@ import { useSession } from '../lib/session';
 import { Button, Card, Empty, Field, Input, Modal, PageLoader, Select, Textarea, useConfirm, useToast } from '../components/ui';
 import { PageHeader } from '../components/bits';
 import type { Pipe } from './Deals';
+import LoanStagesEditor from '../components/LoanStagesEditor';
 
 type Auto = { id: number; stage_id: number; action: 'task' | 'message' | 'notify' | 'move'; days: number; title?: string; channel?: string; subject?: string; body?: string; target_stage_id?: number; active: number };
 type Detail = { id: number; name: string; color: string; stages: { id: number; name: string; color: string; automations: Auto[] }[]; actions: Record<string, string> };
@@ -23,10 +24,10 @@ export default function PipelineSettings() {
   const { user } = useSession();
   const qc = useQueryClient(); const toast = useToast(); const confirm = useConfirm();
   const { data: pipes, refetch: refetchList } = useQuery<Pipe[]>({ queryKey: ['pipelines'], queryFn: () => api.get('/api/pipelines') });
-  const [sel, setSel] = useState<number | null>(null);
+  const [sel, setSel] = useState<number | 'loans' | null>(new URLSearchParams(location.search).get('p') === 'loans' ? 'loans' : null);
   const [creating, setCreating] = useState<{ name: string; color: string; stages: string } | null>(null);
-  useEffect(() => { if (!sel && pipes?.length) setSel(pipes[0].id); }, [pipes, sel]);
-  const { data: p, refetch } = useQuery<Detail>({ queryKey: ['pipeline', sel], enabled: !!sel, queryFn: () => api.get(`/api/pipelines/${sel}`) });
+  useEffect(() => { if (!sel) setSel('loans'); }, [sel]);
+  const { data: p, refetch } = useQuery<Detail>({ queryKey: ['pipeline', sel], enabled: typeof sel === 'number', queryFn: () => api.get(`/api/pipelines/${sel}`) });
   const [edit, setEdit] = useState<(Partial<Auto> & { stage_id: number }) | null>(null);
   const [newStage, setNewStage] = useState('');
   const canEdit = ['admin', 'lo'].includes(user?.role || '');
@@ -56,10 +57,10 @@ export default function PipelineSettings() {
         actions={<><Link to="/pipeline"><Button icon={<ArrowLeft className="size-4" />}>Volver</Button></Link><Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setCreating({ name: '', color: COLORS[1], stages: 'Nuevo\nEn proceso\nGanado' })}>Nuevo pipeline</Button></>} />
       <div className="grid gap-5 lg:grid-cols-[240px_1fr]">
         <nav className="flex gap-1 overflow-x-auto lg:flex-col">
+          <button onClick={() => setSel('loans')} className={clsx('flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium', sel === 'loans' ? 'bg-white shadow-sm ring-1 ring-stone-200' : 'text-stone-600 hover:bg-stone-100')}>🏠 Hipotecas</button>
           {pipes.map((x) => <button key={x.id} onClick={() => setSel(x.id)} className={clsx('flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium', sel === x.id ? 'bg-white shadow-sm ring-1 ring-stone-200' : 'text-stone-600 hover:bg-stone-100')}><span className="size-2.5 rounded-full" style={{ background: x.color }} />{x.name}</button>)}
-          <p className="hidden px-3 pt-3 text-xs text-stone-500 lg:block">El pipeline de <strong>Hipotecas</strong> se configura en Ajustes → Automatizaciones, porque sus etapas están ligadas al portal del cliente y a los reportes.</p>
         </nav>
-        {!p ? <PageLoader /> : (
+        {sel === 'loans' ? <LoanStagesEditor /> : !p ? <PageLoader /> : (
           <div className="min-w-0 space-y-4">
             <Card className="p-4">
               <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">

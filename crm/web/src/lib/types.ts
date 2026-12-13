@@ -1,6 +1,6 @@
 export type Role = 'admin' | 'lo' | 'processor' | 'assistant' | 'web';
 export interface User { id: number; email: string; name: string; role: Role; phone?: string; nmls?: string; title?: string; totp_enabled: boolean; active: boolean; last_login_at?: string; created_at?: string }
-export interface Stage { key: string; name: string; en: string; portal: number }
+export interface Stage { key: string; name: string; en: string; portal: number; hidden?: boolean; base?: boolean }
 export interface Program { name: string; group: string; docs: string[] }
 export interface Meta {
   stages: Stage[]; milestones: { es: string; en: string }[]; programs: Record<string, Program>; sources: string[];

@@ -493,7 +493,7 @@ function AutoReplies({ canEdit }: { canEdit: boolean }) {
   );
 }
 
-function Automations({ canEdit }: { canEdit: boolean }) {
+export function Automations({ canEdit }: { canEdit: boolean }) {
   const meta = useMeta();
   const { data, refetch } = useQuery<Automation[]>({ queryKey: ['automations'], queryFn: () => api.get('/api/automations') });
   const { data: templates } = useQuery<Template[]>({ queryKey: ['templates'], queryFn: () => api.get('/api/templates') });
@@ -528,7 +528,7 @@ function Automations({ canEdit }: { canEdit: boolean }) {
       <p className="border-t border-stone-100 px-5 py-3 text-xs text-stone-500">Los emails automáticos solo salen si el servidor tiene SMTP configurado y el contacto tiene email. Si no, quedan en el historial como “no enviado”.</p>
       <Modal open={!!f} onClose={() => setF(null)} title="Nueva automatización" footer={<><Button onClick={() => setF(null)}>Cancelar</Button><Button variant="primary" onClick={save}>Crear</Button></>}>
         {f && <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Cuando entre a la etapa"><Select value={f.stage} onChange={(e) => setF({ ...f, stage: e.target.value })}>{meta.stages.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}</Select></Field>
+          <Field label="Cuando entre a la etapa"><Select value={f.stage} onChange={(e) => setF({ ...f, stage: e.target.value })}>{meta.stages.filter((s) => !s.hidden).map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}</Select></Field>
           <Field label="Acción"><Select value={f.action} onChange={(e) => setF({ ...f, action: e.target.value })}><option value="task">Crear tarea</option><option value="message">Enviar email con plantilla</option></Select></Field>
           {f.action === 'task' ? <>
             <Field label="Tarea" className="sm:col-span-2"><Input value={f.title ?? ''} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
