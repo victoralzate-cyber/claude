@@ -255,6 +255,39 @@ const MIGRATIONS = [
   CREATE TABLE mail_clicks (id INTEGER PRIMARY KEY, src TEXT NOT NULL, send_id INTEGER NOT NULL, url TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now')));
   CREATE INDEX mail_clicks_send ON mail_clicks(src, send_id);
   `,
+  `
+  ALTER TABLE loans ADD COLUMN app_date TEXT;
+  ALTER TABLE loans ADD COLUMN le_sent_date TEXT;
+  ALTER TABLE loans ADD COLUMN cd_sent_date TEXT;
+  ALTER TABLE loans ADD COLUMN comp_actual REAL;
+  ALTER TABLE loans ADD COLUMN comp_paid_date TEXT;
+  ALTER TABLE items ADD COLUMN owner TEXT NOT NULL DEFAULT 'borrower';
+  ALTER TABLE items ADD COLUMN doc_date TEXT;
+  ALTER TABLE items ADD COLUMN partner_reminded_at TEXT;
+  ALTER TABLE users ADD COLUMN takes_leads INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE users ADD COLUMN calendar_token TEXT;
+  CREATE TABLE compliance_alerts (loan_id INTEGER NOT NULL REFERENCES loans(id) ON DELETE CASCADE, kind TEXT NOT NULL, ref TEXT NOT NULL DEFAULT '', at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (loan_id, kind, ref));
+  CREATE TABLE push_subs (
+    id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, endpoint TEXT UNIQUE NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL,
+    ua TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), last_ok_at TEXT
+  );
+  CREATE TABLE appointments (
+    id INTEGER PRIMARY KEY, loan_id INTEGER REFERENCES loans(id) ON DELETE CASCADE, partner_id INTEGER REFERENCES partners(id) ON DELETE SET NULL,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL, title TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'call', starts_at TEXT NOT NULL, duration_min INTEGER NOT NULL DEFAULT 30,
+    location TEXT, notes TEXT, status TEXT NOT NULL DEFAULT 'scheduled', remind_client INTEGER NOT NULL DEFAULT 1, reminded_at TEXT,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX appointments_start ON appointments(starts_at);
+  CREATE TABLE commission_splits (
+    id INTEGER PRIMARY KEY, loan_id INTEGER NOT NULL REFERENCES loans(id) ON DELETE CASCADE, payee TEXT NOT NULL, user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    amount REAL NOT NULL, paid_date TEXT, notes TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE nps (
+    id INTEGER PRIMARY KEY, loan_id INTEGER NOT NULL REFERENCES loans(id) ON DELETE CASCADE, sent_at TEXT, score INTEGER, comment TEXT, answered_at TEXT,
+    UNIQUE (loan_id)
+  );
+  CREATE TABLE marketing_costs (id INTEGER PRIMARY KEY, month TEXT NOT NULL, source TEXT NOT NULL, amount REAL NOT NULL, notes TEXT, UNIQUE (month, source));
+  `,
 ];
 
 function migrate() {

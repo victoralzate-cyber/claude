@@ -9,6 +9,7 @@ import { channelsAvailable, sendBulkEmail } from './notify.js';
 import { logActivity } from './loans.js';
 import { aiStatus, draftNewsletter } from './ai.js';
 import { localNow } from './growth.js';
+import { notifyUser } from './pro.js';
 
 // ---------- segments ----------
 export const SEGMENTS = {
@@ -81,6 +82,7 @@ export function recordClick(tok, url) {
     const name = [b?.first_name, b?.last_name].filter(Boolean).join(' ') || row.email;
     db.prepare("INSERT INTO tasks (loan_id, title, notes, due_date, priority, assigned_to, automated) VALUES (?,?,?,date('now'),'high',?,1)")
       .run(loan?.id ?? null, `🔥 Interesado: ${name} hizo clic en el correo “${subject}”. Llamar hoy`, `Abrió el enlace ${where}. Es un buen momento para llamar o escribir por WhatsApp.`, loan?.lo_id ?? firstLo());
+    notifyUser(loan?.lo_id ?? firstLo(), { title: `🔥 ${name} hizo clic en tu correo`, body: 'Buen momento para llamarlo', url: loan ? `/loans/${loan.id}` : '/tasks' }).catch(() => {});
     if (loan) logActivity(loan.id, 'note', `🔥 Interesado: hizo clic en el correo “${subject}” (${where})`, { actor: 'Campañas de email' });
   } else {
     const p = db.prepare('SELECT name FROM partners WHERE id = ?').get(row.ref_id);

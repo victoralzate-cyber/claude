@@ -2,6 +2,7 @@ import { onReply } from './funnels.js';
 import crypto from 'node:crypto';
 import { db, getSettings } from './db.js';
 import { config } from './config.js';
+import { notifyLoanOwner } from './pro.js';
 
 const digits = (p) => String(p || '').replace(/\D/g, '').slice(-10);
 
@@ -32,6 +33,8 @@ export function recordInbound({ channel, sender, body, subject = null, extId = n
       db.prepare('INSERT INTO activities (loan_id, type, body, meta, actor) VALUES (?,?,?,?,?)')
         .run(loanId, 'inbound', `Mensaje del cliente (${label}):\n${body}`, JSON.stringify({ channel, sender }), 'Cliente');
       onReply(loanId, body);
+      const who = db.prepare('SELECT b.first_name FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.id = ?').get(loanId)?.first_name || 'un cliente';
+      notifyLoanOwner(loanId, { title: `💬 ${who} te escribió`, body: `Nuevo mensaje por ${label}`, url: `/inbox?loan=${loanId}` });
     }
     return r.lastInsertRowid;
   } catch (e) {

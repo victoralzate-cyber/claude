@@ -8,6 +8,7 @@ import { createLoan, logActivity } from './loans.js';
 import { recordInbound } from './inbox.js';
 import { sendNotice } from './notify.js';
 import { queueAiReply } from './aiagent.js';
+import { assignLead, announceLead } from './pro.js';
 
 const M = config.meta;
 export const metaStatus = () => ({
@@ -37,14 +38,16 @@ async function graph(path, { method = 'GET', body, token = M.pageToken } = {}) {
 const defaultLo = () => db.prepare("SELECT id FROM users WHERE active = 1 AND role IN ('lo','admin') ORDER BY role = 'lo' DESC, id LIMIT 1").get();
 
 export function newLead({ first, last = '', email = null, phone = null, source, note, program = 'conventional', purpose = 'purchase', actor }) {
-  const lo = defaultLo();
-  return db.transaction(() => {
+  const lo = { id: assignLead({ program }) ?? defaultLo()?.id };
+  const out = db.transaction(() => {
     const bid = db.prepare('INSERT INTO borrowers (first_name, last_name, email, phone, source, owner_id) VALUES (?,?,?,?,?,?)')
       .run(first || 'Sin nombre', last, email, phone, source, lo?.id ?? null).lastInsertRowid;
     const loanId = createLoan({ borrower_id: bid, program, purpose, source, lo_id: lo?.id ?? null }, null);
     if (note) logActivity(loanId, 'portal', note, { actor });
     return { borrowerId: Number(bid), loanId };
   })();
+  announceLead(out.loanId);
+  return out;
 }
 
 /** Finds or creates the CRM contact for a Messenger/Instagram user. */

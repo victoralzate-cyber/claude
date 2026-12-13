@@ -8,6 +8,7 @@ import { config } from '../config.js';
 import { recordInbound, validTwilioSignature, matchSender } from '../inbox.js';
 import { queueAiReply, autoAnalyze } from '../aiagent.js';
 import { newLead } from '../meta.js';
+import { assignLead, announceLead } from '../pro.js';
 import { funnelBySlug, publicFunnel, trackVisit, scoreLead, scoreLabel, enroll, stopEnrollments } from '../funnels.js';
 import { token, checkRef } from '../crypto.js';
 import { referrerByCode, creditReferral, ensureRefCode, referralUrl } from '../growth.js';
@@ -145,16 +146,28 @@ export default async function publicRoutes(app) {
     const p = /^[\w-]{20,40}$/.test(t) ? db.prepare('SELECT id, name, company, type FROM partners WHERE portal_token = ?').get(t) : null;
     if (!p) return reply.code(404).send({ error: 'Enlace inválido' });
     const loans = db.prepare(`SELECT l.id, l.number, l.stage, l.status, l.program, l.property_address, l.closing_date, l.contract_date, l.updated_at,
+        l.appraisal_due, l.contingency_date, l.amount, l.purchase_price,
         b.first_name, substr(b.last_name,1,1) AS last_initial, u.name AS lo_name, u.phone AS lo_phone
       FROM loans l JOIN borrowers b ON b.id = l.borrower_id LEFT JOIN users u ON u.id = l.lo_id
       WHERE (l.realtor_id = ? OR l.title_partner_id = ?) AND (l.status IN ('active','on_hold') OR (l.status = 'closed' AND l.funded_date >= date('now','-120 days')))
       ORDER BY l.status, l.closing_date`).all(p.id, p.id);
+    // Totals and the full history of deals closed together (first name and initial only, no financial details of the client).
+    const hist = db.prepare(`SELECT l.funded_date, l.purchase_price, l.amount, l.program, b.first_name, substr(b.last_name,1,1) AS li FROM loans l JOIN borrowers b ON b.id = l.borrower_id
+      WHERE (l.realtor_id = ? OR l.title_partner_id = ?) AND l.status = 'closed' ORDER BY l.funded_date DESC LIMIT 100`).all(p.id, p.id);
+    const y = new Date().getFullYear().toString();
+    const ytd = hist.filter((h) => h.funded_date?.startsWith(y));
+    const referred = db.prepare("SELECT COUNT(*) n FROM loans WHERE realtor_id = ? AND created_at >= date('now','start of year')").get(p.id).n;
+    const pending = db.prepare(`SELECT i.name, i.due_date, b.first_name, substr(b.last_name,1,1) AS li FROM items i JOIN loans l ON l.id = i.loan_id JOIN borrowers b ON b.id = l.borrower_id
+      WHERE i.status IN ('needed','rejected') AND ((i.owner = 'realtor' AND l.realtor_id = ?) OR (i.owner = 'title' AND l.title_partner_id = ?)) AND l.status IN ('active','on_hold')`).all(p.id, p.id);
     return {
+      stats: { active: loans.filter((l) => l.status !== 'closed').length, closed_ytd: ytd.length, volume_ytd: ytd.reduce((a, h) => a + (h.purchase_price || h.amount || 0), 0), referred_ytd: referred, closed_all: hist.length },
+      history: hist.map((h) => ({ client: `${h.first_name} ${h.li ? h.li + '.' : ''}`.trim(), funded_date: h.funded_date, price: h.purchase_price || null, program: PROGRAMS[h.program]?.name })),
+      pending: pending.map((x) => ({ client: `${x.first_name} ${x.li ? x.li + '.' : ''}`.trim(), name: x.name, due_date: x.due_date })),
       company: companyInfo(), partner: p, milestones: MILESTONES,
       loans: loans.map((l) => {
         const s = STAGES.find((x) => x.key === l.stage);
         return { number: l.number, client: `${l.first_name} ${l.last_initial ? l.last_initial + '.' : ''}`.trim(), stage: s?.name, milestone: s?.portal ?? 0,
-          status: l.status, program: PROGRAMS[l.program]?.name, property_address: l.property_address, closing_date: l.closing_date, updated_at: l.updated_at, lo_name: l.lo_name, lo_phone: l.lo_phone };
+          status: l.status, program: PROGRAMS[l.program]?.name, property_address: l.property_address, closing_date: l.closing_date, appraisal_due: l.appraisal_due, contingency_date: l.contingency_date, updated_at: l.updated_at, lo_name: l.lo_name, lo_phone: l.lo_phone };
       }),
     };
   });
@@ -336,7 +349,7 @@ export function createPublicLead(d, ip) {
   const realtorId = d.rp ? checkRef('rp', d.rp) : null;
   const realtor = realtorId ? db.prepare('SELECT id, name FROM partners WHERE id = ?').get(realtorId) : null;
   const source = referrer ? 'Referido de cliente' : realtor ? 'Realtor' : LEAD_SOURCES.includes(d.source) ? d.source : 'Web / Formulario';
-  const lo = db.prepare("SELECT id FROM users WHERE active = 1 AND role IN ('lo','admin') ORDER BY role = 'lo' DESC, id LIMIT 1").get();
+  const lo = { id: assignLead({ program, language: d.language === 'en' ? 'en' : 'es' }) };
   const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
   const id = db.transaction(() => {
     const bid = db.prepare('INSERT INTO borrowers (first_name, last_name, email, phone, language, source, entity_name, state, owner_id) VALUES (?,?,?,?,?,?,?,?,?)')
@@ -363,6 +376,7 @@ export function createPublicLead(d, ip) {
     return loanId;
   })();
   audit({ ip, actor: 'lead-form' }, 'lead_created', 'loan', id);
+  announceLead(id);
   // Tell the Realtor a lead came from their flyer/link: first name and initial only (the same they see in their portal).
   if (realtor && getSettings().notify_realtor_leads !== '0') {
     const p = db.prepare('SELECT name, email, portal_token FROM partners WHERE id = ?').get(realtor.id);

@@ -31,7 +31,7 @@ const LOAN_FIELDS = ['co_borrower_id', 'realtor_id', 'title_partner_id', 'lo_id'
   'amount', 'purchase_price', 'appraised_value', 'down_payment', 'rate', 'term_months', 'lender', 'lender_loan_number', 'credit_score',
   'monthly_income', 'monthly_debts', 'monthly_rent', 'arv', 'rehab_budget', 'comp_bps', 'property_address', 'property_city',
   'property_state', 'property_zip', 'property_type', 'units', 'lock_date', 'lock_expires', 'contract_date', 'appraisal_due',
-  'contingency_date', 'closing_date', 'funded_date', 'source'];
+  'contingency_date', 'closing_date', 'funded_date', 'source', 'app_date', 'le_sent_date', 'cd_sent_date', 'comp_actual', 'comp_paid_date'];
 const BORROWER_FIELDS = ['first_name', 'last_name', 'email', 'phone', 'language', 'entity_name', 'address', 'city', 'state', 'zip',
   'birthday', 'source', 'referred_by_partner_id', 'notes', 'tags', 'owner_id'];
 const PARTNER_FIELDS = ['type', 'name', 'company', 'email', 'phone', 'license', 'notes'];
@@ -202,7 +202,7 @@ export default async function api(app) {
     const f = pick(req.body || {}, LOAN_FIELDS);
     if (f.program && !PROGRAMS[f.program]) return reply.code(400).send({ error: 'Programa inválido' });
     update('loans', loan.id, f);
-    const labels = { lock_expires: 'Rate lock vence', closing_date: 'Fecha de cierre', rate: 'Tasa', amount: 'Monto', program: 'Programa', lender: 'Lender' };
+    const labels = { app_date: 'Fecha de aplicación', le_sent_date: 'LE enviado', cd_sent_date: 'CD enviado', lock_expires: 'Rate lock vence', closing_date: 'Fecha de cierre', rate: 'Tasa', amount: 'Monto', program: 'Programa', lender: 'Lender' };
     const changed = Object.keys(f).filter((k) => String(loan[k] ?? '') !== String(f[k] ?? '') && labels[k]);
     if (changed.length) logActivity(loan.id, 'system', changed.map((k) => `${labels[k]}: ${loan[k] ?? '—'} → ${f[k] ?? '—'}`).join(' · '), { userId: req.user.id });
     if (f.program && f.program !== loan.program && req.body.reseed_checklist) seedChecklist(loan.id, f.program);
@@ -245,17 +245,21 @@ export default async function api(app) {
 
   // ---------- items (documents & conditions) ----------
   app.post('/api/loans/:id/items', { preHandler: STAFF }, async (req) => {
-    const { name, kind = 'doc', description, due_date, borrower_visible = 1 } = req.body || {};
+    const { name, kind = 'doc', description, due_date, borrower_visible = 1, owner = 'borrower' } = req.body || {};
     const sort = db.prepare('SELECT COALESCE(MAX(sort),0)+1 s FROM items WHERE loan_id = ?').get(req.params.id).s;
-    const id = db.prepare('INSERT INTO items (loan_id, kind, name, description, due_date, borrower_visible, sort) VALUES (?,?,?,?,?,?,?)')
-      .run(req.params.id, kind === 'condition' ? 'condition' : 'doc', String(name || 'Documento'), description || null, due_date || null, borrower_visible ? 1 : 0, sort).lastInsertRowid;
+    const own = ['borrower', 'realtor', 'title', 'lender', 'lo', 'processor', 'other'].includes(owner) ? owner : 'borrower';
+    const id = db.prepare('INSERT INTO items (loan_id, kind, name, description, due_date, borrower_visible, sort, owner) VALUES (?,?,?,?,?,?,?,?)')
+      .run(req.params.id, kind === 'condition' ? 'condition' : 'doc', String(name || 'Documento'), description || null, due_date || null, own === 'borrower' && borrower_visible ? 1 : 0, sort, own).lastInsertRowid;
     logActivity(Number(req.params.id), 'system', `${kind === 'condition' ? 'Condición' : 'Documento'} agregado: ${name}`, { userId: req.user.id });
     return { id };
   });
   app.patch('/api/items/:id', { preHandler: STAFF }, async (req, reply) => {
     const it = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
     if (!it) return notFound(reply);
-    const f = pick(req.body || {}, ['name', 'description', 'status', 'due_date', 'borrower_visible', 'kind']);
+    const f = pick(req.body || {}, ['name', 'description', 'status', 'due_date', 'borrower_visible', 'kind', 'owner', 'doc_date']);
+    if (f.owner && !['borrower', 'realtor', 'title', 'lender', 'lo', 'processor', 'other'].includes(f.owner)) return reply.code(400).send({ error: 'Responsable inválido' });
+    if (f.doc_date !== undefined && f.doc_date !== null && f.doc_date !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(f.doc_date)) return reply.code(400).send({ error: 'Fecha inválida' });
+    if (f.doc_date === '') f.doc_date = null;
     if (f.status && !['needed', 'received', 'review', 'approved', 'rejected', 'waived'].includes(f.status)) return reply.code(400).send({ error: 'Estado inválido' });
     update('items', it.id, { ...f, updated_at: new Date().toISOString() });
     if (f.status && f.status !== it.status) {
