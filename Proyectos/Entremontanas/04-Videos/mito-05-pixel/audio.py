@@ -53,19 +53,42 @@ def barrido(f0, f1, d, duty=0.5):
     n = int(d * SR); f = np.linspace(f0, f1, n); ph = np.cumsum(f) / SR; return np.where(ph % 1 < duty, 1.0, -1.0)
 def nota(m): return 440 * 2 ** ((m - 69) / 12)
 
-# ---------- Música: 100 bpm, progresión cálida (Am - F - C - G), bajo triangular + arpegio cuadrado ----------
-bpm = 100; neg = 60 / bpm; corch = neg / 2
-prog = [(57, [69, 72, 76]), (53, [65, 69, 72]), (48, [64, 67, 72]), (55, [67, 71, 74])]
-t = 0.0; compas = 0
+# ---------- Música campesina colombiana: aire de bambuco en 6/8 (tiple, guitarra, requinto, guacharaca) ----------
+def ks(f, d, decay=0.995, brillo=0.5):
+    n = int(d * SR); p = max(2, int(SR / f)); buf = rng.uniform(-1, 1, p); out = np.zeros(n)
+    for i in range(n):
+        out[i] = buf[i % p]; buf[i % p] = decay * ((1 - brillo) * buf[i % p] + brillo * 0.5 * (buf[i % p] + buf[(i + 1) % p]))
+    return out
+_cache = {}
+def cuerda(m, d, decay=0.995, brillo=0.5):
+    k = (m, round(d, 3), decay, brillo)
+    if k not in _cache: _cache[k] = ks(nota(m), d, decay, brillo)
+    return _cache[k]
+def rasgueo(t, notas, d, g, abajo=True, sep=0.012, brillo=0.6):
+    ns = notas if abajo else notas[::-1]
+    for j, m in enumerate(ns):
+        add(mus, t + j * sep, cuerda(m, d, 0.993, brillo), g)
+        add(mus, t + j * sep + 0.003, cuerda(m + 12, d, 0.990, brillo), g * 0.45)   # cuerdas en octava del tiple
+def guacharaca(t, d, g):
+    n = int(d * SR); r = ruido(d); tt = np.arange(n) / SR
+    add(mus, t, r * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 70 * tt))) * np.linspace(1, 0.2, n), g)
+negra_p = 60 / 70; corch = negra_p / 3            # compás de 6/8 a 70 negras con puntillo
+# D  G  A7  D  /  D  Bm  G  A7
+prog = [(50, [62, 66, 69]), (43, [62, 67, 71]), (45, [61, 64, 67, 69]), (50, [62, 66, 69]),
+        (50, [62, 66, 69]), (47, [62, 66, 71]), (43, [62, 67, 71]), (45, [61, 64, 67, 69])]
+mel = [[74, 0, 78, 76, 0, 74], [74, 0, 71, 74, 0, 79], [76, 0, 73, 76, 0, 79], [78, 0, 0, 74, 0, 0],
+       [74, 0, 78, 81, 0, 78], [78, 0, 74, 71, 0, 74], [74, 0, 71, 79, 0, 76], [73, 0, 76, 0, 0, 0]]
+t = 0.0; c = 0
 while t < TOTAL:
-    raiz, acorde = prog[compas % 4]
-    for k in range(8):
-        tt = t + k * corch
-        if k % 2 == 0: add(mus, tt, tri(nota(raiz - 12 + (7 if k == 4 else 0)), corch * 1.8) * env(int(corch * 1.8 * SR), 0.005, 0.05), 0.22)
-        add(mus, tt, sq(nota(acorde[k % 3] + (12 if k >= 4 else 0)), corch * 0.9, 0.25) * env(int(corch * 0.9 * SR), 0.002, 0.08), 0.045)
-        if k in (0, 4): add(mus, tt, ruido(0.05) * np.linspace(1, 0, int(0.05 * SR)) ** 3, 0.10)   # bombo-ruido
-        if k in (2, 6): add(mus, tt, ruido(0.08) * np.linspace(1, 0, int(0.08 * SR)) ** 2, 0.06)   # caja
-    t += 8 * corch; compas += 1
+    raiz, ac = prog[c % 8]
+    add(mus, t, cuerda(raiz, negra_p * 1.4, 0.996, 0.35), 0.55)                       # bajo de guitarra
+    add(mus, t + 3 * corch, cuerda(raiz + 7, negra_p * 1.2, 0.996, 0.35), 0.45)
+    for k, (ab, g) in enumerate([(None, 0), (True, 0.16), (False, 0.12), (None, 0), (True, 0.16), (False, 0.10)]):
+        if ab is not None: rasgueo(t + k * corch, ac, corch * 2.2, g, ab)
+        guacharaca(t + k * corch, corch * 0.7, 0.05 if k in (0, 3) else 0.028)
+    for k, m in enumerate(mel[c % 8]):
+        if m: add(mus, t + k * corch, cuerda(m, corch * 3, 0.9965, 0.75), 0.22)        # requinto
+    t += 6 * corch; c += 1
 # fade de la música al final
 fo = int(1.0 * SR); fin = int(TOTAL * SR); mus[fin - fo:fin] *= np.linspace(1, 0, fo); mus[fin:] = 0
 
@@ -112,11 +135,11 @@ if len(sys.argv) > 1:
     tmp = tempfile.mktemp(suffix='.wav')
     subprocess.run([os.environ.get('FFMPEG', 'ffmpeg'), '-y', '-loglevel', 'error', '-i', sys.argv[1], '-ac', '1', '-ar', str(SR), tmp], check=True)
     w = wave.open(tmp); voz = np.frombuffer(w.readframes(w.getnframes()), np.int16) / 32768.0; w.close()
-mix = mus * (0.55 if voz is not None else 1.0) + fx
+mix = mus * (0.42 if voz is not None else 1.0) + fx * 0.7
 if voz is not None: mix[:len(voz)] += voz[:N] * 1.0
 mix = mix[:int(TOTAL * SR)]
 mix /= max(1e-9, np.max(np.abs(mix))) / 0.89
 pcm = (mix * 32767).astype(np.int16)
-with wave.open(os.path.join(DIR, 'audio.wav'), 'w') as w:
+with wave.open(os.path.join(DIR, os.environ.get('OUT', 'audio.wav')), 'w') as w:
     w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())
 print('audio.wav', round(TOTAL, 2), 's')
