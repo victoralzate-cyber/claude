@@ -56,12 +56,12 @@ export default function Shell({ children }: { children: ReactNode }) {
   const sidebar = (
     <div className="relative flex h-full flex-col overflow-hidden bg-brand-navy px-3 py-5 text-stone-300">
       <img src="/brand/mark.png" alt="" aria-hidden className="pointer-events-none absolute -bottom-10 -left-16 w-[300px] opacity-[0.05]" />
-      <div className="relative flex justify-center pt-1 pb-1"><Logo size="md" /></div>
-      {!webOnly && <Button variant="gold" className="mx-1 mt-6" icon={<Plus className="size-4" />} onClick={() => setNewLoan(true)}>Nuevo préstamo</Button>}
-      <nav className="mt-6 flex flex-1 flex-col gap-0.5">
+      <div className="relative flex shrink-0 justify-center pt-1 pb-1 [@media(max-height:820px)]:origin-top [@media(max-height:820px)]:scale-[0.8] [@media(max-height:820px)]:-mb-6"><Logo size="md" /></div>
+      {!webOnly && <Button variant="gold" className="mx-1 mt-6 shrink-0 [@media(max-height:900px)]:mt-4" icon={<Plus className="size-4" />} onClick={() => setNewLoan(true)}>Nuevo préstamo</Button>}
+      <nav className="nav-scroll relative -mx-1 mt-6 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1 [@media(max-height:900px)]:mt-4">
         {navItems.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end}
-            className={({ isActive }) => clsx('group flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-medium transition-colors',
+            className={({ isActive }) => clsx('group flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-medium transition-colors [@media(max-height:900px)]:py-[7px]',
               isActive ? 'bg-white/[0.08] text-white shadow-[inset_3px_0_0_#dfbd45]' : 'text-indigo-100/60 hover:bg-white/[0.05] hover:text-white')}>
             {({ isActive }) => (<>
               <n.icon className={clsx('size-[18px]', isActive ? 'text-gold-300' : 'text-indigo-200/40 group-hover:text-indigo-100')} />
@@ -72,7 +72,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           </NavLink>
         ))}
       </nav>
-      <div className="relative mt-4 rounded-xl border border-white/10 bg-white/[0.04] p-3">
+      <div className="relative mt-3 shrink-0 rounded-xl border border-white/10 bg-white/[0.04] p-3">
         <div className="flex items-center gap-3">
           <Avatar name={user!.name} size="sm" />
           <div className="min-w-0 flex-1 leading-tight">
