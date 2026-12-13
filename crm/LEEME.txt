@@ -1,0 +1,37 @@
+TONY VALDES LOANS · CRM + PÁGINA WEB + PANEL DE LA WEB
+=====================================================
+
+QUÉ HAY EN ESTE ZIP
+-------------------
+crm/docs/Manual-CRM-Tony-Valdes-Loans.docx  -> Manual completo para el equipo (Word).
+crm/server/   -> El "cerebro": base de datos, automatizaciones, alarmas, mensajes,
+                 portales del cliente y del Realtor, y la página web.
+crm/web/      -> Las pantallas del CRM y del panel de la página web.
+crm/site/     -> La página web pública (inicio, primeros compradores,
+                 inversionistas, realtors, privacidad, términos y herramientas).
+crm/Dockerfile, docker-compose.yml, Caddyfile -> Instalación con Docker.
+crm/DEPLOY.md -> Guía para instalarlo en un servidor propio (VPS).
+crm/scripts/  -> install.sh, update.sh y backup.sh para el VPS.
+crm/.env.example -> Lista de variables (SIN valores reales).
+
+LAS 3 PARTES Y SUS DIRECCIONES
+------------------------------
+1. CRM ...................... https://TU-DOMINIO/          (equipo)
+2. Página web ............... https://TU-DOMINIO/web       (público)
+3. Panel de la página web ... https://TU-DOMINIO/web/panel (usuarios propios)
+Además: portal del cliente (/p/...), portal del Realtor (/r/...),
+embudos (/f/...), pre-calificación (/apply) y agendar (/agendar).
+Hoy funciona en el dominio temporal de Easypanel.
+
+CÓMO SE ACTUALIZA HOY (EASYPANEL)
+---------------------------------
+Proyecto "hechizo" -> servicio "tvl-crm" -> Implementar.
+El código se toma de GitHub (ruta /crm). Los datos viven en el volumen "data" (/data).
+
+IMPORTANTE
+----------
+- Este ZIP NO contiene contraseñas, claves ni datos de clientes.
+  Las claves van solo en Easypanel -> Entorno.
+- No cambies nunca la ENCRYPTION_KEY que ya está en uso: los documentos
+  cifrados dejarían de abrirse.
+- Para usarlo en otro servidor, sigue DEPLOY.md.
