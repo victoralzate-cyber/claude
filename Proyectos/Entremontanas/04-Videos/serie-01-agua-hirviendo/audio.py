@@ -136,7 +136,10 @@ if len(sys.argv) > 1:
     tmp = tempfile.mktemp(suffix='.wav')
     subprocess.run([os.environ.get('FFMPEG', 'ffmpeg'), '-y', '-loglevel', 'error', '-i', sys.argv[1], '-ac', '1', '-ar', str(SR), tmp], check=True)
     w = wave.open(tmp); voz = np.frombuffer(w.readframes(w.getnframes()), np.int16) / 32768.0; w.close()
-mix = mus * float(os.environ.get('MUSICA', '0.42' if voz is not None else '1')) + fx * 0.7
+# Efectos suaves: se les quita el brillo agudo (filtro pasabajos) y van muy por debajo de la voz
+fx = np.convolve(fx, np.ones(12) / 12, 'same')
+if voz is not None: fx *= float(os.environ.get('FX', '0.2')) * np.max(np.abs(voz)) / max(1e-9, np.max(np.abs(fx)))
+mix = mus * float(os.environ.get('MUSICA', '0.42' if voz is not None else '1')) + fx
 if voz is not None: mix[:len(voz)] += voz[:N] * 1.0
 mix = mix[:int(TOTAL * SR)]
 mix /= max(1e-9, np.max(np.abs(mix))) / 0.89
