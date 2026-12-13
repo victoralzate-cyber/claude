@@ -32,11 +32,11 @@ export default function Inbox() {
   return (
     <div className="mx-auto flex h-[calc(100dvh-7.5rem)] max-w-[1400px] flex-col">
       <div className={clsx('mb-4 flex items-center justify-between gap-3', open && 'hidden lg:flex')}>
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="font-display text-2xl font-extrabold text-ink-950">Conversaciones</h1>
           <p className="text-sm text-stone-500">Portal, WhatsApp, SMS, email, Messenger e Instagram de cada cliente en un solo hilo.</p>
         </div>
-        <Button size="sm" icon={<HelpCircle className="size-4" />} onClick={() => setHelp(true)}>Cómo recibir respuestas</Button>
+        <Button size="sm" icon={<HelpCircle className="size-4" />} onClick={() => setHelp(true)} className="shrink-0"><span className="sm:hidden">Ayuda</span><span className="hidden sm:inline">Cómo recibir respuestas</span></Button>
       </div>
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[360px_1fr]">
         {/* list */}

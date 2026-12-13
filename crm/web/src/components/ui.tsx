@@ -56,7 +56,7 @@ export function MoneyInput({ value, onChange, ...p }: { value: any; onChange: (v
 
 // ---------- Surfaces ----------
 export function Card({ className, children, ...p }: { className?: string; children: ReactNode } & React.HTMLAttributes<HTMLDivElement>) {
-  return <div {...p} className={clsx('rounded-xl border border-stone-200/80 bg-white shadow-[0_1px_2px_rgba(3,0,46,.04),0_6px_24px_-12px_rgba(3,0,46,.08)]', className)}>{children}</div>;
+  return <div {...p} className={clsx('min-w-0 rounded-xl border border-stone-200/80 bg-white shadow-[0_1px_2px_rgba(3,0,46,.04),0_6px_24px_-12px_rgba(3,0,46,.08)]', className)}>{children}</div>;
 }
 export function CardHeader({ title, subtitle, action, className }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode; className?: string }) {
   return (

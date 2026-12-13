@@ -61,3 +61,8 @@ input, select, textarea { font-size: 16px; }
   .flyer-page { page: flyer; aspect-ratio: auto !important; }
   @page flyer { margin: 8mm; }
 }
+
+/* Grid columns never grow wider than the screen because of a wide table or long text inside (phones). */
+@layer base {
+  .grid > * { min-width: 0; }
+}
