@@ -346,12 +346,12 @@ function Assignment({ manager }: { manager: boolean }) {
       </Card>
       <Card className="p-5">
         <div className="mb-3 flex items-center gap-2 font-semibold"><Star className="size-4 text-gold-700" /> Encuesta después del cierre</div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#03002e]" disabled={!manager} checked={s.nps_enabled !== '0'} onChange={(e) => save({ nps_enabled: e.target.checked ? '1' : '0' })} />Enviar la encuesta automáticamente</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#03002e]" disabled={!manager} checked={s.nps_enabled === '1'} onChange={(e) => save({ nps_enabled: e.target.checked ? '1' : '0' })} />Enviar la encuesta automáticamente</label>
         <Field className="mt-3" label="Días después del cierre"><Input type="number" min={1} max={60} disabled={!manager} defaultValue={s.nps_delay_days || '7'} onBlur={(e) => save({ nps_delay_days: e.target.value })} /></Field>
       </Card>
       <Card className="p-5">
         <div className="mb-3 flex items-center gap-2 font-semibold"><Megaphone className="size-4 text-gold-700" /> Recordatorios a Realtors y title</div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#03002e]" disabled={!manager} checked={s.partner_condition_reminders !== '0'} onChange={(e) => save({ partner_condition_reminders: e.target.checked ? '1' : '0' })} />Enviarles por email lo que deben, cada 2 días</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#03002e]" disabled={!manager} checked={s.partner_condition_reminders === '1'} onChange={(e) => save({ partner_condition_reminders: e.target.checked ? '1' : '0' })} />Enviarles por email lo que deben, cada 2 días</label>
         <p className="mt-2 text-xs text-stone-500">Solo condiciones marcadas como responsabilidad del Realtor o del title.</p>
       </Card>
     </div>

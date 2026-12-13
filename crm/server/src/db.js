@@ -288,6 +288,43 @@ const MIGRATIONS = [
   );
   CREATE TABLE marketing_costs (id INTEGER PRIMARY KEY, month TEXT NOT NULL, source TEXT NOT NULL, amount REAL NOT NULL, notes TEXT, UNIQUE (month, source));
   `,
+  // 14: custom pipelines with their own automations, auto-replies, personal templates and scheduled messages
+  `
+  CREATE TABLE pipelines (id INTEGER PRIMARY KEY, name TEXT NOT NULL, color TEXT NOT NULL DEFAULT '#03002e', position INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+  CREATE TABLE pipeline_stages (id INTEGER PRIMARY KEY, pipeline_id INTEGER NOT NULL REFERENCES pipelines(id) ON DELETE CASCADE, name TEXT NOT NULL, color TEXT NOT NULL DEFAULT '#64748b', position INTEGER NOT NULL DEFAULT 0);
+  CREATE TABLE deals (
+    id INTEGER PRIMARY KEY, pipeline_id INTEGER NOT NULL REFERENCES pipelines(id) ON DELETE CASCADE, stage_id INTEGER REFERENCES pipeline_stages(id) ON DELETE SET NULL,
+    title TEXT NOT NULL, borrower_id INTEGER REFERENCES borrowers(id) ON DELETE SET NULL, partner_id INTEGER REFERENCES partners(id) ON DELETE SET NULL,
+    value REAL, owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL, status TEXT NOT NULL DEFAULT 'open', lost_reason TEXT, notes TEXT,
+    stage_changed_at TEXT NOT NULL DEFAULT (datetime('now')), created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX deals_board ON deals(pipeline_id, status, stage_id);
+  CREATE TABLE deal_events (id INTEGER PRIMARY KEY, deal_id INTEGER NOT NULL REFERENCES deals(id) ON DELETE CASCADE, type TEXT NOT NULL, body TEXT NOT NULL, user_id INTEGER, at TEXT NOT NULL DEFAULT (datetime('now')));
+  CREATE TABLE deal_automations (
+    id INTEGER PRIMARY KEY, stage_id INTEGER NOT NULL REFERENCES pipeline_stages(id) ON DELETE CASCADE, action TEXT NOT NULL,
+    days INTEGER NOT NULL DEFAULT 0, title TEXT, channel TEXT, subject TEXT, body TEXT, target_stage_id INTEGER, active INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE TABLE deal_jobs (id INTEGER PRIMARY KEY, deal_id INTEGER NOT NULL REFERENCES deals(id) ON DELETE CASCADE, automation_id INTEGER NOT NULL REFERENCES deal_automations(id) ON DELETE CASCADE, stage_id INTEGER NOT NULL, run_at TEXT NOT NULL, done_at TEXT, result TEXT);
+  CREATE INDEX deal_jobs_due ON deal_jobs(done_at, run_at);
+  ALTER TABLE tasks ADD COLUMN deal_id INTEGER REFERENCES deals(id) ON DELETE CASCADE;
+  CREATE TABLE auto_replies (
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, keywords TEXT, channels TEXT NOT NULL DEFAULT 'sms,whatsapp,messenger,instagram',
+    body TEXT NOT NULL, body_en TEXT, cooldown_h INTEGER NOT NULL DEFAULT 12, active INTEGER NOT NULL DEFAULT 0, position INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE auto_reply_log (sender TEXT NOT NULL, rule_id INTEGER NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now')));
+  CREATE INDEX auto_reply_log_s ON auto_reply_log(sender, rule_id, at);
+  ALTER TABLE templates ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE CASCADE;
+  ALTER TABLE templates ADD COLUMN shortcut TEXT;
+  UPDATE templates SET shortcut = substr(key, 4) WHERE substr(key, 1, 3) = 'qr_';
+  UPDATE templates SET shortcut = 'docs' WHERE key = 'docs';
+  UPDATE templates SET shortcut = 'seguimiento' WHERE key = 'followup';
+  UPDATE templates SET shortcut = 'bienvenida' WHERE key = 'welcome';
+  CREATE TABLE scheduled_messages (
+    id INTEGER PRIMARY KEY, loan_id INTEGER NOT NULL REFERENCES loans(id) ON DELETE CASCADE, channel TEXT NOT NULL, subject TEXT, body TEXT NOT NULL,
+    send_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', error TEXT, user_id INTEGER REFERENCES users(id) ON DELETE SET NULL, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX scheduled_due ON scheduled_messages(status, send_at);
+  `,
 ];
 
 function migrate() {
@@ -305,6 +342,9 @@ function migrate() {
     const ins = db.prepare('INSERT OR IGNORE INTO templates (key, name, channel, subject, body) VALUES (?,?,?,?,?)');
     for (const t of QUICK_REPLIES) ins.run(t.key, t.name, 'any', t.subject || null, t.body);
   }
+  // Default "/" shortcuts for the built-in templates (only where none was set).
+  db.exec(`UPDATE templates SET shortcut = CASE key WHEN 'docs' THEN 'docs' WHEN 'followup' THEN 'seguimiento' WHEN 'welcome' THEN 'bienvenida' ELSE substr(key, 4) END
+    WHERE shortcut IS NULL AND (substr(key, 1, 3) = 'qr_' OR key IN ('docs','followup','welcome'))`);
   if (!db.prepare('SELECT 1 FROM automations LIMIT 1').get()) {
     const ins = db.prepare('INSERT INTO automations (stage, action, title, days, template, recipient) VALUES (?,?,?,?,?,?)');
     for (const a of DEFAULT_AUTOMATIONS) ins.run(a.stage, a.action, a.title || null, a.days || 0, a.template || null, a.to || null);

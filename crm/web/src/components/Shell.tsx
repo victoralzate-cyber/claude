@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { MessagesSquare, LayoutDashboard, KanbanSquare, Users, Handshake, CheckSquare, BarChart3, Calculator, Settings, Search, Plus, LogOut, Menu, X, FileText, Building2, Funnel, Sprout } from 'lucide-react';
+import { MessagesSquare, LayoutDashboard, KanbanSquare, Users, Handshake, CheckSquare, BarChart3, Calculator, Settings, Search, Plus, LogOut, Menu, X, FileText, Building2, Funnel, Sprout, CalendarDays, ShieldCheck } from 'lucide-react';
 import { useSession, useMeta, stageName } from '../lib/session';
 import { api, qs } from '../lib/api';
 import { money } from '../lib/format';
@@ -15,10 +15,12 @@ const NAV = [
   { to: '/pipeline', label: 'Pipeline', icon: KanbanSquare },
   { to: '/inbox', label: 'Conversaciones', icon: MessagesSquare, badge: 'inbox' },
   { to: '/tasks', label: 'Tareas', icon: CheckSquare, badge: 'tasks' },
+  { to: '/agenda', label: 'Agenda', icon: CalendarDays },
   { to: '/contacts', label: 'Clientes', icon: Users },
   { to: '/funnels', label: 'Embudos', icon: Funnel },
   { to: '/crecimiento', label: 'Crecimiento', icon: Sprout },
   { to: '/partners', label: 'Aliados', icon: Handshake },
+  { to: '/control', label: 'Control', icon: ShieldCheck },
   { to: '/reports', label: 'Reportes', icon: BarChart3 },
   { to: '/calculators', label: 'Calculadoras', icon: Calculator },
   { to: '/settings', label: 'Ajustes', icon: Settings },

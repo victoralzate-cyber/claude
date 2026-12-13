@@ -21,6 +21,8 @@ import siteRoutes from './routes/site.js';
 import growthRoutes from './routes/growth.js';
 import campaignRoutes from './routes/campaigns.js';
 import proRoutes from './routes/pro.js';
+import flowRoutes from './routes/flows.js';
+import { startFlowScheduler } from './flows.js';
 import { startProScheduler } from './pro.js';
 import aiRoutes from './routes/ai.js';
 import opsRoutes from './routes/ops.js';
@@ -82,6 +84,7 @@ export async function build() {
   await app.register(growthRoutes);
   await app.register(campaignRoutes);
   await app.register(proRoutes);
+  await app.register(flowRoutes);
   await app.register(aiRoutes);
   await app.register(opsRoutes);
   // Meta webhooks need the raw body to verify the signature, so they live in their own scope.
@@ -175,6 +178,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   startSequenceScheduler();
   startGrowthScheduler();
   startProScheduler();
+  startFlowScheduler();
   startBackupScheduler();
   const users = db.prepare('SELECT COUNT(*) n FROM users').get().n;
   console.log(`TVL CRM escuchando en ${config.publicUrl} (puerto ${config.port})`);

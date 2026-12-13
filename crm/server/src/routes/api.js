@@ -13,6 +13,7 @@ import { DOC_LIBRARY, DOC_CATEGORIES, DOC_PACKAGES, docText } from '../doclib.js
 import { storeFile, readFile, deleteFile, token, encryptText, decryptText, newTotpSecret, verifyTotp, sha256 } from '../crypto.js';
 import { config } from '../config.js';
 import bcrypt from 'bcryptjs';
+import { sendChat } from '../flows.js';
 
 const STAFF = requireUser();
 const ADMIN = requireUser(['admin']);
@@ -311,8 +312,8 @@ export default async function api(app) {
     const where = [status === 'done' ? 't.done_at IS NOT NULL' : 't.done_at IS NULL'];
     const args = [];
     if (scope === 'mine') { where.push('t.assigned_to = ?'); args.push(req.user.id); }
-    return db.prepare(`SELECT t.*, u.name AS assignee, l.number, l.stage, b.first_name || ' ' || b.last_name AS borrower FROM tasks t
-      LEFT JOIN users u ON u.id = t.assigned_to LEFT JOIN loans l ON l.id = t.loan_id LEFT JOIN borrowers b ON b.id = l.borrower_id
+    return db.prepare(`SELECT t.*, u.name AS assignee, l.number, l.stage, b.first_name || ' ' || b.last_name AS borrower, d.title AS deal_title, d.pipeline_id FROM tasks t
+      LEFT JOIN users u ON u.id = t.assigned_to LEFT JOIN loans l ON l.id = t.loan_id LEFT JOIN borrowers b ON b.id = l.borrower_id LEFT JOIN deals d ON d.id = t.deal_id
       WHERE ${where.join(' AND ')} ORDER BY ${status === 'done' ? 't.done_at DESC' : "COALESCE(t.due_date,'9999')"} LIMIT 500`).all(...args);
   });
   app.post('/api/tasks', { preHandler: STAFF }, async (req) => {
@@ -507,30 +508,34 @@ export default async function api(app) {
 
   app.post('/api/loans/:id/chat', { preHandler: STAFF }, async (req, reply) => {
     const loanId = Number(req.params.id);
-    const ctx = loanContext(loanId);
-    if (!ctx) return notFound(reply);
-    const { channel, subject, body, notify = true } = req.body || {};
-    if (!['portal', 'whatsapp', 'sms', 'email', 'messenger', 'instagram'].includes(channel)) return reply.code(400).send({ error: 'Canal inválido' });
-    if (!String(body || '').trim()) return reply.code(400).send({ error: 'Escribe un mensaje' });
-    if (String(body).length > 5000) return reply.code(400).send({ error: 'El mensaje es demasiado largo' });
-    const b = ctx.borrower;
-    const social = ['messenger', 'instagram'].includes(channel) ? db.prepare('SELECT psid FROM social_contacts WHERE loan_id = ? AND platform = ? ORDER BY id DESC').get(loanId, channel) : null;
-    const to = channel === 'email' ? b.email : channel === 'portal' ? 'portal' : social ? social.psid : ['messenger', 'instagram'].includes(channel) ? null : b.phone;
-    if (!to) return reply.code(400).send({ error: channel === 'email' ? 'El cliente no tiene email' : social === null && ['messenger', 'instagram'].includes(channel) ? 'Este cliente no ha escrito por ese canal' : 'El cliente no tiene teléfono' });
-    const text = renderTemplate(String(body), ctx);
-    const subj = channel === 'email' ? renderTemplate(subject || `Tu préstamo ${ctx.loan.number}`, ctx) : null;
-    const r = await sendMessage({ loanId, channel, to, subject: subj, body: text, userId: req.user.id });
-    let notified = null;
-    if (channel === 'portal' && notify) {
-      const link = `${config.publicUrl}/p/${ctx.loan.portal_token}`;
-      const notice = `Hola ${b.first_name}, tienes un mensaje nuevo de ${ctx.lo?.name || getSettings().company_name} en tu portal seguro: ${link}`;
-      const av = channelsAvailable();
-      notified = (b.email && av.email && await sendNotice('email', b.email, 'Tienes un mensaje nuevo', notice)) ? 'email'
-        : (b.phone && av.sms && await sendNotice('sms', b.phone, null, notice)) ? 'sms' : null;
+    if (!loanContext(loanId)) return notFound(reply);
+    const { channel, subject, body, notify = true, send_at } = req.body || {};
+    if (send_at) {
+      const at = new Date(send_at);
+      if (isNaN(at)) return reply.code(400).send({ error: 'Fecha inválida' });
+      if (at.getTime() < Date.now() + 60e3) return reply.code(400).send({ error: 'Elige una hora al menos 1 minuto en el futuro' });
+      if (at.getTime() > Date.now() + 365 * 864e5) return reply.code(400).send({ error: 'Máximo un año adelante' });
+      if (!['portal', 'whatsapp', 'sms', 'email', 'messenger', 'instagram'].includes(channel)) return reply.code(400).send({ error: 'Ese canal no se puede programar' });
+      if (!String(body || '').trim()) return reply.code(400).send({ error: 'Escribe un mensaje' });
+      const id = db.prepare('INSERT INTO scheduled_messages (loan_id, channel, subject, body, send_at, user_id) VALUES (?,?,?,?,?,?)')
+        .run(loanId, channel, subject || null, String(body).slice(0, 5000), at.toISOString().slice(0, 19).replace('T', ' '), req.user.id).lastInsertRowid;
+      logActivity(loanId, 'note', `Mensaje programado (${channel}) para ${at.toISOString()}`, { userId: req.user.id });
+      return { scheduled: id };
     }
-    db.prepare("UPDATE loans SET last_activity_at = datetime('now') WHERE id = ?").run(loanId);
-    return { ...r, notified };
+    try { return await sendChat(loanId, { channel, subject, body, notify }, req.user.id); }
+    catch (e) { return reply.code(400).send({ error: e.message }); }
   });
+  app.get('/api/loans/:id/scheduled', { preHandler: STAFF }, async (req) =>
+    db.prepare(`SELECT s.*, u.name AS author FROM scheduled_messages s LEFT JOIN users u ON u.id = s.user_id
+      WHERE s.loan_id = ? AND (s.status IN ('pending','sending') OR (s.status = 'failed' AND s.send_at > datetime('now','-3 days'))) ORDER BY s.send_at`).all(req.params.id));
+  app.delete('/api/scheduled/:id', { preHandler: STAFF }, async (req) => {
+    db.prepare("UPDATE scheduled_messages SET status = 'cancelled' WHERE id = ? AND status IN ('pending','failed')").run(req.params.id);
+    return { ok: true };
+  });
+  app.get('/api/scheduled', { preHandler: STAFF }, async (req) =>
+    db.prepare(`SELECT s.id, s.loan_id, s.channel, s.body, s.send_at, s.status, s.error, b.first_name, b.last_name, l.number FROM scheduled_messages s
+      JOIN loans l ON l.id = s.loan_id JOIN borrowers b ON b.id = l.borrower_id
+      WHERE s.status IN ('pending','failed') ${req.query.mine ? 'AND s.user_id = ' + Number(req.user.id) : ''} ORDER BY s.send_at LIMIT 200`).all());
 
   app.post('/api/loans/:id/request-docs', { preHandler: STAFF }, async (req, reply) => {
     const loanId = Number(req.params.id);
@@ -754,13 +759,32 @@ export default async function api(app) {
   });
 
   // ---------- templates & automations ----------
-  app.get('/api/templates', { preHandler: STAFF }, async () => db.prepare('SELECT * FROM templates ORDER BY id').all());
-  app.post('/api/templates', { preHandler: MANAGERS }, async (req) => {
-    const { name, subject, body, channel = 'any' } = req.body || {};
-    return { id: db.prepare('INSERT INTO templates (name, subject, body, channel) VALUES (?,?,?,?)').run(name || 'Plantilla', subject || null, body || '', channel).lastInsertRowid };
+  const tplOwn = (req, t) => (t.user_id ? t.user_id === req.user.id : ['admin', 'lo'].includes(req.user.role));
+  const tplFields = (b) => {
+    const f = pick(b || {}, ['name', 'subject', 'body', 'channel', 'shortcut']);
+    if ('shortcut' in f) f.shortcut = String(f.shortcut || '').toLowerCase().replace(/^\//, '').replace(/[^a-z0-9ñ_-]/g, '').slice(0, 30) || null;
+    return f;
+  };
+  app.get('/api/templates', { preHandler: STAFF }, async (req) =>
+    db.prepare('SELECT * FROM templates WHERE user_id IS NULL OR user_id = ? ORDER BY user_id IS NULL, id').all(req.user.id)
+      .map((t) => ({ ...t, mine: t.user_id === req.user.id, can_edit: tplOwn(req, t) })));
+  app.post('/api/templates', { preHandler: STAFF }, async (req, reply) => {
+    const personal = req.body?.personal || !['admin', 'lo'].includes(req.user.role);
+    const f = tplFields(req.body);
+    if (!String(f.body || '').trim()) return reply.code(400).send({ error: 'Escribe el mensaje' });
+    return { id: db.prepare('INSERT INTO templates (name, subject, body, channel, shortcut, user_id) VALUES (?,?,?,?,?,?)')
+      .run(f.name || 'Plantilla', f.subject || null, f.body, f.channel || 'any', f.shortcut ?? null, personal ? req.user.id : null).lastInsertRowid };
   });
-  app.patch('/api/templates/:id', { preHandler: MANAGERS }, async (req) => { update('templates', Number(req.params.id), pick(req.body || {}, ['name', 'subject', 'body', 'channel'])); return { ok: true }; });
-  app.delete('/api/templates/:id', { preHandler: MANAGERS }, async (req) => { db.prepare('DELETE FROM templates WHERE id = ?').run(req.params.id); return { ok: true }; });
+  app.patch('/api/templates/:id', { preHandler: STAFF }, async (req, reply) => {
+    const t = db.prepare('SELECT * FROM templates WHERE id = ?').get(req.params.id);
+    if (!t || !tplOwn(req, t)) return reply.code(403).send({ error: 'No puedes editar esta plantilla' });
+    update('templates', t.id, tplFields(req.body)); return { ok: true };
+  });
+  app.delete('/api/templates/:id', { preHandler: STAFF }, async (req, reply) => {
+    const t = db.prepare('SELECT * FROM templates WHERE id = ?').get(req.params.id);
+    if (!t || !tplOwn(req, t) || t.key) return reply.code(403).send({ error: 'No puedes borrar esta plantilla' });
+    db.prepare('DELETE FROM templates WHERE id = ?').run(t.id); return { ok: true };
+  });
 
   app.get('/api/automations', { preHandler: STAFF }, async () => db.prepare('SELECT * FROM automations ORDER BY id').all());
   app.post('/api/automations', { preHandler: MANAGERS }, async (req) => {

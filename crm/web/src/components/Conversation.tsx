@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { AlertTriangle, Check, CheckCheck, Copy, ExternalLink, FileUp, Globe, Mail, MessageCircle, MessageSquare, Phone, Plus, Send, Smartphone, Sparkles, X, Zap } from 'lucide-react';
+import { AlertTriangle, AlarmClock, Check, CheckCheck, Copy, ExternalLink, FileUp, Globe, Mail, MessageCircle, MessageSquare, Phone, Plus, Send, Smartphone, Sparkles, X, Zap } from 'lucide-react';
 import { api } from '../lib/api';
 import { useMeta, stageName } from '../lib/session';
 import { fdate, formatPhone, waLink } from '../lib/format';
-import { Avatar, Badge, Button, Input, Modal, Spinner, copyText, useToast } from './ui';
+import { Avatar, Badge, Button, Field, Input, Modal, Spinner, copyText, useToast } from './ui';
 import type { Template } from '../lib/types';
 import { useAi, AiInboxToggle } from './ai';
 
@@ -46,6 +46,14 @@ const dayLabel = (s: string) => {
   return k === today ? 'Hoy' : k === y ? 'Ayer' : fdate(k, { weekday: 'long', day: 'numeric', month: 'long' });
 };
 
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const toLocalInput = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+function quickTimes(): [string, Date][] {
+  const at = (days: number, h: number) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(h, 0, 0, 0); return d; };
+  const monday = at(((8 - new Date().getDay()) % 7) || 7, 9);
+  return [['En 1 hora', new Date(Date.now() + 3600e3)], ['Hoy 6 pm', at(0, 18)], ['Mañana 9 am', at(1, 9)], ['Lunes 9 am', monday]].filter(([, d]) => (d as Date).getTime() > Date.now() + 60e3) as [string, Date][];
+}
+
 const DOCS_ES = 'Hola {nombre} 👋 Para avanzar con tu préstamo necesitamos estos documentos:\n\n{lista}\n\nPuedes subirlos de forma segura (cifrados) desde tu celular aquí: {portal}\n\nCualquier duda me escribes por aquí. — {lo_nombre}';
 const DOCS_EN = 'Hi {nombre} 👋 To move your loan forward we need these documents:\n\n{lista}\n\nYou can upload them securely (encrypted) from your phone here: {portal}\n\nAny questions, just reply here. — {lo_nombre}';
 
@@ -61,6 +69,9 @@ export function ConversationPanel({ loanId, showLoanLink = false, className }: {
   const [busy, setBusy] = useState(false);
   const [quick, setQuick] = useState(false);
   const [docs, setDocs] = useState(false);
+  const [slash, setSlash] = useState<{ q: string; start: number; i: number } | null>(null);
+  const [sched, setSched] = useState<string | null>(null);
+  const { data: scheduled, refetch: refetchSched } = useQuery<{ id: number; channel: Channel; body: string; send_at: string; status: string; error?: string; author?: string }[]>({ queryKey: ['scheduled', loanId], queryFn: () => api.get(`/api/loans/${loanId}/scheduled`), refetchInterval: 30_000 });
   const ai = useAi();
   const [suggesting, setSuggesting] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
@@ -100,6 +111,36 @@ export function ConversationPanel({ loanId, showLoanLink = false, className }: {
     setBody((x) => (x.trim() ? x.trimEnd() + '\n\n' : '') + r.body);
     if (r.subject && !subject) setSubject(r.subject);
     taRef.current?.focus();
+  }
+  const slashList = slash ? (templates || []).filter((t) => t.shortcut).map((t) => {
+    const q = slash.q.toLowerCase();
+    const rank = t.shortcut!.startsWith(q) ? 0 : q.length >= 3 && t.name.toLowerCase().includes(q) ? 1 : 9;
+    return { t, rank };
+  }).filter((x) => x.rank < 9).sort((a, z) => a.rank - z.rank || Number(!!z.t.mine) - Number(!!a.t.mine)).map((x) => x.t).slice(0, 8) : [];
+  function onBodyChange(v: string, caret: number) {
+    setBody(v);
+    const m = /(?:^|\s)\/([a-z0-9ñ_-]*)$/i.exec(v.slice(0, caret));
+    setSlash(m ? { q: m[1], start: caret - m[1].length - 1, i: 0 } : null);
+  }
+  async function pickSlash(t: Template) {
+    if (!slash) return;
+    const r = await api.post(`/api/loans/${loanId}/render`, { subject: t.subject || '', body: t.body });
+    const end = slash.start + 1 + slash.q.length;
+    setBody((x) => x.slice(0, slash.start) + r.body + x.slice(end));
+    if (r.subject && !subject) setSubject(r.subject);
+    setSlash(null);
+    setTimeout(() => { const el = taRef.current; if (el) { el.focus(); const pos = slash.start + r.body.length; el.setSelectionRange(pos, pos); } }, 30);
+  }
+  async function schedule(at: string) {
+    const text = body.trim();
+    if (!text) return toast('Escribe el mensaje primero', 'error');
+    if (ch === 'whatsapp_link') return toast('WhatsApp (app) no se puede programar: elige Portal, SMS, WhatsApp automático o Email', 'error');
+    if (avail[ch]) return toast(avail[ch]!, 'error');
+    try {
+      await api.post(`/api/loans/${loanId}/chat`, { channel: ch, body: text, subject, send_at: new Date(at).toISOString() });
+      setBody(''); setSubject(''); setSched(null); refetchSched();
+      toast(`Programado para ${new Date(at).toLocaleString('es-US', { dateStyle: 'medium', timeStyle: 'short' })}`);
+    } catch (e: any) { toast(e.message, 'error'); }
   }
   async function send() {
     const text = body.trim();
@@ -167,7 +208,7 @@ export function ConversationPanel({ loanId, showLoanLink = false, className }: {
                   <div className="break-words whitespace-pre-wrap"><Linkify text={m.body} /></div>
                   <div className={clsx('mt-1.5 flex items-center justify-end gap-1.5 text-[11px]', out && m.status !== 'not_sent' ? 'text-indigo-100/60' : 'text-stone-400')}>
                     <C.icon className="size-3" /><span>{C.label}</span><span>·</span>
-                    {out && m.sender === 'ai' ? <><span>🤖 IA</span><span>·</span></> : out && m.author && <><span>{m.author.split(' ')[0]}</span><span>·</span></>}
+                    {out && m.sender === 'ai' ? <><span>🤖 IA</span><span>·</span></> : out && m.sender === 'auto' ? <><span>⚡ Automática</span><span>·</span></> : out && m.author && <><span>{m.author.split(' ')[0]}</span><span>·</span></>}
                     <span>{hhmm(m.created_at)}</span>
                     {out && (m.status === 'not_sent' ? <span className="flex items-center gap-0.5 font-semibold text-red-600" title={m.error}><AlertTriangle className="size-3" />No enviado</span>
                       : m.status === 'opened' ? <Check className="size-3.5" /> : <CheckCheck className="size-3.5 text-gold-300" />)}
@@ -225,18 +266,51 @@ export function ConversationPanel({ loanId, showLoanLink = false, className }: {
         {ch === 'whatsapp' && meta.social?.whatsappCloud && <p className="mb-2 text-xs text-stone-500">WhatsApp Business: texto libre solo dentro de 24 h desde su último mensaje.</p>}
         {ch === 'whatsapp_link' && <p className="mb-2 text-xs text-stone-500">Se abre WhatsApp con el texto listo para enviar desde tu número. Las respuestas llegan a tu WhatsApp, no aquí.</p>}
         {ch === 'email' && <Input className="mb-2" placeholder={`Asunto (por defecto: Tu préstamo ${data.loan.number})`} value={subject} onChange={(e) => setSubject(e.target.value)} />}
-        <div className="flex items-end gap-2">
-          <textarea ref={taRef} rows={Math.min(6, Math.max(2, body.split('\n').length))} value={body} onChange={(e) => setBody(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); } }}
-            placeholder={`Escribe a ${b!.first_name}… (Ctrl + Enter para enviar)`}
+        {!!scheduled?.length && <div className="mb-2 space-y-1">{scheduled.map((x) => (
+          <div key={x.id} className={clsx('flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs', x.status === 'failed' ? 'bg-red-50 text-red-800' : 'bg-indigo-50 text-indigo-900')}>
+            <AlarmClock className="size-3.5 shrink-0" />
+            <span className="shrink-0 font-semibold">{x.status === 'failed' ? 'No se envió' : new Date(x.send_at.replace(' ', 'T') + 'Z').toLocaleString('es-US', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {CH[x.channel]?.label}</span>
+            <span className="min-w-0 flex-1 truncate">{x.status === 'failed' ? x.error : x.body}</span>
+            <button className="shrink-0 font-semibold underline" onClick={async () => { await api.del(`/api/scheduled/${x.id}`); refetchSched(); }}>{x.status === 'failed' ? 'Quitar' : 'Cancelar'}</button>
+          </div>))}</div>}
+        <div className="relative flex items-end gap-2">
+          {slash && slashList.length > 0 && (
+            <div className="absolute bottom-full left-0 z-40 mb-2 w-80 max-w-full overflow-hidden rounded-xl bg-white p-1.5 shadow-xl ring-1 ring-stone-200">
+              <div className="px-2.5 pt-1 pb-1 text-[11px] font-semibold tracking-wide text-stone-400 uppercase">Plantillas · Enter para insertar</div>
+              {slashList.map((t, i) => (
+                <button key={t.id} type="button" onMouseDown={(e) => { e.preventDefault(); pickSlash(t); }} className={clsx('block w-full rounded-lg px-2.5 py-1.5 text-left', i === slash.i ? 'bg-gold-50' : 'hover:bg-stone-50')}>
+                  <div className="flex items-center gap-2 text-sm"><code className="text-gold-800">/{t.shortcut}</code><span className="truncate font-medium">{t.name.replace(/^⚡\s*/, '')}</span>{t.mine && <span className="text-[10px] text-stone-400">mía</span>}</div>
+                  <div className="line-clamp-1 text-xs text-stone-500">{t.body}</div>
+                </button>))}
+            </div>)}
+          <textarea ref={taRef} rows={Math.min(6, Math.max(2, body.split('\n').length))} value={body} onChange={(e) => onBodyChange(e.target.value, e.target.selectionStart)}
+            onBlur={() => setTimeout(() => setSlash(null), 150)}
+            onKeyDown={(e) => {
+              if (slash && slashList.length) {
+                if (e.key === 'ArrowDown') { e.preventDefault(); setSlash({ ...slash, i: (slash.i + 1) % slashList.length }); return; }
+                if (e.key === 'ArrowUp') { e.preventDefault(); setSlash({ ...slash, i: (slash.i - 1 + slashList.length) % slashList.length }); return; }
+                if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pickSlash(slashList[slash.i]); return; }
+                if (e.key === 'Escape') { setSlash(null); return; }
+              }
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); }
+            }}
+            placeholder={`Escribe a ${b!.first_name}… ( / para plantillas · Ctrl + Enter para enviar)`}
             className="min-h-[52px] flex-1 resize-none rounded-xl border border-stone-300 px-3.5 py-2.5 text-[14px] outline-none focus:border-gold-500 focus:ring-3 focus:ring-gold-200/60" />
           <div className="flex flex-col gap-1.5">
             <button type="button" onClick={() => copyText(body, toast)} className="rounded-lg p-2 text-stone-400 hover:bg-stone-100 hover:text-ink-950" title="Copiar"><Copy className="size-4" /></button>
             <Button variant="primary" loading={busy} onClick={send} disabled={!body.trim() || !!avail[ch]} icon={<Send className="size-4" />}><span className="hidden sm:inline">{ch === 'whatsapp_link' ? 'Abrir' : 'Enviar'}</span></Button>
+            {ch !== 'whatsapp_link' && <button type="button" disabled={!body.trim() || !!avail[ch]} onClick={() => { const d = new Date(Date.now() + 3600e3); d.setMinutes(0, 0, 0); setSched(toLocalInput(d)); }} className="flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-stone-500 hover:bg-stone-100 hover:text-ink-950 disabled:opacity-40" title="Programar envío"><AlarmClock className="size-4" /><span className="hidden sm:inline">Programar</span></button>}
           </div>
         </div>
       </div>
 
+      <Modal open={!!sched} onClose={() => setSched(null)} title="Programar mensaje" size="sm" footer={<><Button onClick={() => setSched(null)}>Cancelar</Button><Button variant="primary" icon={<AlarmClock className="size-4" />} onClick={() => sched && schedule(sched)}>Programar</Button></>}>
+        {sched && <div className="space-y-3">
+          <div className="flex flex-wrap gap-1.5">{quickTimes().map(([l, d]) => <button key={l} type="button" onClick={() => setSched(toLocalInput(d))} className="rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-stone-300 hover:bg-stone-50">{l}</button>)}</div>
+          <Field label="Fecha y hora (tu hora local)"><Input type="datetime-local" value={sched} onChange={(e) => setSched(e.target.value)} /></Field>
+          <p className="text-xs text-stone-500">Se envía por <strong>{CH[ch].label}</strong>. Las variables como {'{nombre}'} o {'{documentos_pendientes}'} se llenan al momento de enviar.{ch === 'whatsapp' ? ' Ojo: WhatsApp Business solo permite texto libre dentro de 24 h desde el último mensaje del cliente.' : ''}</p>
+        </div>}
+      </Modal>
       <DocRequest open={docs} onClose={() => setDocs(false)} loanId={loanId} items={data.pendingItems} english={b!.language === 'en'}
         onInsert={async (text) => { const r = await render(text); setBody((x) => (x.trim() ? x.trimEnd() + '\n\n' : '') + r); setDocs(false); refetch(); setTimeout(() => taRef.current?.focus(), 50); }} />
     </div>

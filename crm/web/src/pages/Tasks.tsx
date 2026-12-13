@@ -56,6 +56,7 @@ export default function Tasks() {
                         <div className={clsx('text-sm font-medium', x.done_at && 'text-stone-400 line-through')}>{x.title}</div>
                         <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-stone-500">
                           {x.loan_id && <Link to={`/loans/${x.loan_id}`} className="font-medium text-gold-700 hover:underline">{x.borrower} · {x.number}</Link>}
+                          {x.deal_id && <Link to={`/pipeline?p=${x.pipeline_id}&deal=${x.deal_id}`} className="font-medium text-gold-700 hover:underline">🗂 {x.deal_title}</Link>}
                           {scope === 'all' && x.assignee && <span>{x.assignee}</span>}
                           {x.automated ? <span>⚡ Automática</span> : null}
                         </div>

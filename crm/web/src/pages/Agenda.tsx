@@ -60,7 +60,7 @@ export default function Agenda() {
         <Card className="p-4">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <button aria-label="Mes anterior" className="rounded-lg p-1.5 hover:bg-stone-100" onClick={() => { const d = new Date(month); d.setMonth(d.getMonth() - 1); setMonth(d); }}><ChevronLeft className="size-5" /></button>
-            <div className="min-w-[150px] text-center font-bold capitalize">{month.toLocaleDateString('es-US', { month: 'long', year: 'numeric' })}</div>
+            <div className="min-w-[150px] text-center font-bold first-letter:uppercase">{month.toLocaleDateString('es-US', { month: 'long', year: 'numeric' }).replace(' de ', ' ')}</div>
             <button aria-label="Mes siguiente" className="rounded-lg p-1.5 hover:bg-stone-100" onClick={() => { const d = new Date(month); d.setMonth(d.getMonth() + 1); setMonth(d); }}><ChevronRight className="size-5" /></button>
             <Button size="sm" onClick={() => { const d = new Date(); d.setDate(1); setMonth(d); setDay(today); }}>Hoy</Button>
             <div className="flex-1" />

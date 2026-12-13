@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DndContext, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, DragOverlay, type DragEndEvent } from '@dnd-kit/core';
 import clsx from 'clsx';
-import { LayoutGrid, List, Download, Search, FileCheck2, CalendarDays } from 'lucide-react';
+import { LayoutGrid, List, Download, Search, FileCheck2, CalendarDays, Settings2 } from 'lucide-react';
+import { DealBoard, type Pipe } from './Deals';
+import { useSession } from '../lib/session';
 import { api, qs } from '../lib/api';
 import { useMeta, programName, stageName } from '../lib/session';
 import { money, fdate, daysUntil } from '../lib/format';
@@ -12,6 +14,32 @@ import { PageHeader, StageBadge, LockBadge, StaleBadge } from '../components/bit
 import type { Loan } from '../lib/types';
 
 export default function Pipeline() {
+  const [params, setParams] = useSearchParams();
+  const { user } = useSession();
+  const { data: pipes } = useQuery<Pipe[]>({ queryKey: ['pipelines'], queryFn: () => api.get('/api/pipelines') });
+  const pid = Number(params.get('p')) || null;
+  const pipe = pipes?.find((x) => x.id === pid);
+  const tabs = (
+    <div className="-mx-4 mb-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 scrollbar-thin sm:mx-0 sm:px-0">
+      <button onClick={() => setParams({})} className={clsx('shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1', !pid ? 'bg-ink-950 text-white ring-ink-950' : 'bg-white text-stone-600 ring-stone-300 hover:bg-stone-50')}>🏠 Hipotecas</button>
+      {pipes?.map((x) => (
+        <button key={x.id} onClick={() => setParams({ p: String(x.id) })} className={clsx('flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1', pid === x.id ? 'bg-ink-950 text-white ring-ink-950' : 'bg-white text-stone-600 ring-stone-300 hover:bg-stone-50')}>
+          <span className="size-2 rounded-full" style={{ background: x.color }} />{x.name}{x.open.n > 0 && <span className={clsx('text-xs', pid === x.id ? 'text-white/70' : 'text-stone-400')}>{x.open.n}</span>}
+        </button>))}
+      {['admin', 'lo'].includes(user?.role || '') && <Link to="/pipelines/ajustes" className="flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-sm font-medium text-stone-500 hover:bg-stone-100 hover:text-ink-950"><Settings2 className="size-4" />Crear y configurar</Link>}
+    </div>
+  );
+  if (pid && pipe) return (
+    <div className="mx-auto max-w-[1800px]">
+      <PageHeader title={pipe.name} subtitle={`${pipe.open.n} abiertas · ${money(pipe.open.v)}`} />
+      {tabs}
+      <DealBoard key={pipe.id} pipe={pipe} />
+    </div>
+  );
+  return <LoanPipeline tabs={tabs} />;
+}
+
+function LoanPipeline({ tabs }: { tabs: React.ReactNode }) {
   const meta = useMeta();
   const qc = useQueryClient();
   const toast = useToast();
@@ -57,6 +85,7 @@ export default function Pipeline() {
           </div>
           <a href="/api/export/loans.csv"><Button icon={<Download className="size-4" />}>Exportar</Button></a>
         </>} />
+      {tabs}
 
       <div className="mb-4 flex flex-wrap gap-2">
         <div className="relative w-full sm:w-72"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-stone-400" /><Input placeholder="Filtrar…" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" /></div>

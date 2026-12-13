@@ -1,4 +1,5 @@
 import { onReply } from './funnels.js';
+import { handleAutoReply } from './flows.js';
 import crypto from 'node:crypto';
 import { db, getSettings } from './db.js';
 import { config } from './config.js';
@@ -36,6 +37,7 @@ export function recordInbound({ channel, sender, body, subject = null, extId = n
       const who = db.prepare('SELECT b.first_name FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.id = ?').get(loanId)?.first_name || 'un cliente';
       notifyLoanOwner(loanId, { title: `💬 ${who} te escribió`, body: `Nuevo mensaje por ${label}`, url: `/inbox?loan=${loanId}` });
     }
+    try { handleAutoReply({ channel, sender, body, loanId, messageId: r.lastInsertRowid }); } catch (e) { console.error('auto-reply', e.message); }
     return r.lastInsertRowid;
   } catch (e) {
     if (String(e.message).includes('UNIQUE')) return null;

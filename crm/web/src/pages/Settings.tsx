@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Route, Routes, Navigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { User, Shield, Building2, Users, MessageSquareText, Zap, Globe, ScrollText, Plus, Trash2, Copy, KeyRound, CheckCircle2, Sparkles, DatabaseBackup, Download, Bot } from 'lucide-react';
+import { User, Shield, Building2, Users, MessageSquareText, Zap, Globe, ScrollText, Plus, Trash2, Copy, KeyRound, CheckCircle2, Sparkles, DatabaseBackup, Download, Bot, Reply } from 'lucide-react';
 import { api } from '../lib/api';
 import { useMeta, useSession, stageName } from '../lib/session';
 import { fdatetime, relTime } from '../lib/format';
@@ -23,6 +23,7 @@ export default function Settings() {
     { to: 'users', label: 'Usuarios', icon: Users, show: admin },
     { to: 'templates', label: 'Plantillas', icon: MessageSquareText, show: staff },
     { to: 'automations', label: 'Automatizaciones', icon: Zap, show: staff },
+    { to: 'autoreplies', label: 'Respuestas automáticas', icon: Reply, show: staff },
     { to: 'leadform', label: 'Formulario web', icon: Globe, show: staff },
     { to: 'system', label: 'IA y respaldos', icon: DatabaseBackup, show: admin },
     { to: 'audit', label: 'Auditoría', icon: ScrollText, show: admin },
@@ -47,6 +48,7 @@ export default function Settings() {
             {admin && <Route path="users" element={<UsersAdmin />} />}
             {staff && <Route path="templates" element={<Templates canEdit={manager} />} />}
             {staff && <Route path="automations" element={<Automations canEdit={manager} />} />}
+            {staff && <Route path="autoreplies" element={<AutoReplies canEdit={manager} />} />}
             {staff && <Route path="leadform" element={<LeadForm />} />}
             {admin && <Route path="system" element={<SystemTab />} />}
             {admin && <Route path="audit" element={<Audit />} />}
@@ -379,31 +381,115 @@ function Templates({ canEdit }: { canEdit: boolean }) {
   const toast = useToast();
   const confirm = useConfirm();
   const { data, refetch } = useQuery<Template[]>({ queryKey: ['templates'], queryFn: () => api.get('/api/templates') });
-  const [edit, setEdit] = useState<Partial<Template> | null>(null);
+  const [edit, setEdit] = useState<(Partial<Template> & { personal?: boolean }) | null>(null);
   async function save() {
     if (!edit) return;
-    if (edit.id) await api.patch(`/api/templates/${edit.id}`, edit); else await api.post('/api/templates', edit);
-    setEdit(null); refetch(); toast('Plantilla guardada');
+    try {
+      if (edit.id) await api.patch(`/api/templates/${edit.id}`, edit); else await api.post('/api/templates', edit);
+      setEdit(null); refetch(); toast('Plantilla guardada');
+    } catch (e: any) { toast(e.message, 'error'); }
   }
+  const mine = (data || []).filter((t) => t.mine);
+  const team = (data || []).filter((t) => !t.mine);
+  const row = (t: Template) => (
+    <li key={t.id} className="flex items-start gap-4 px-5 py-4">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2 font-semibold">{t.name}{t.shortcut && <code className="rounded bg-gold-50 px-1.5 py-0.5 text-xs text-gold-800 ring-1 ring-gold-200">/{t.shortcut}</code>}{t.key && !t.key.startsWith('qr_') && <Badge tone="gold">automatización</Badge>}</div>
+        <p className="mt-1 line-clamp-2 text-sm whitespace-pre-line text-stone-500">{t.body}</p>
+      </div>
+      {t.can_edit && <div className="flex gap-1"><Button size="sm" variant="ghost" onClick={() => setEdit(t)}>Editar</Button>{!t.key && <Button size="sm" variant="ghost" aria-label="Eliminar" onClick={async () => { if (await confirm({ title: 'Eliminar plantilla', text: t.name, danger: true, confirm: 'Eliminar' })) { await api.del(`/api/templates/${t.id}`); refetch(); } }}><Trash2 className="size-4" /></Button>}</div>}
+    </li>
+  );
   return (
-    <Card><CardHeader title="Plantillas de mensajes" subtitle="Para WhatsApp, email y SMS. Las automatizaciones usan las que tienen clave." action={canEdit && <Button size="sm" variant="primary" icon={<Plus className="size-4" />} onClick={() => setEdit({ name: '', subject: '', body: '' })}>Nueva</Button>} />
-      <ul className="divide-y divide-stone-100 border-t border-stone-100">
-        {data?.map((t) => (
-          <li key={t.id} className="flex items-start gap-4 px-5 py-4">
-            <div className="min-w-0 flex-1"><div className="flex items-center gap-2 font-semibold">{t.name}{t.key && <Badge tone="gold">{t.key}</Badge>}</div><p className="mt-1 line-clamp-2 text-sm whitespace-pre-line text-stone-500">{t.body}</p></div>
-            {canEdit && <div className="flex gap-1"><Button size="sm" variant="ghost" onClick={() => setEdit(t)}>Editar</Button>{!t.key && <Button size="sm" variant="ghost" onClick={async () => { if (await confirm({ title: 'Eliminar plantilla', text: t.name, danger: true, confirm: 'Eliminar' })) { await api.del(`/api/templates/${t.id}`); refetch(); } }}><Trash2 className="size-4" /></Button>}</div>}
-          </li>
-        ))}
-      </ul>
-      <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Editar plantilla' : 'Nueva plantilla'} size="lg" footer={<><Button onClick={() => setEdit(null)}>Cancelar</Button><Button variant="primary" onClick={save}>Guardar</Button></>}>
+    <div className="space-y-5">
+      <Card><CardHeader title="Mis plantillas" subtitle="Solo tú las ves. Escribe / en cualquier conversación y el atajo para insertarla (ej. /saludo)." action={<Button size="sm" variant="primary" icon={<Plus className="size-4" />} onClick={() => setEdit({ name: '', subject: '', body: '', shortcut: '', personal: true })}>Nueva</Button>} />
+        {mine.length ? <ul className="divide-y divide-stone-100 border-t border-stone-100">{mine.map(row)}</ul> : <p className="border-t border-stone-100 px-5 py-4 text-sm text-stone-500">Aún no tienes plantillas propias. Crea las que más usas: saludo, seguimiento, pedir documentos, felicitación de cierre…</p>}
+      </Card>
+      <Card><CardHeader title="Plantillas del equipo" subtitle="Las ve todo el equipo. Las que dicen “automatización” las usan los mensajes automáticos de Hipotecas." action={canEdit && <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setEdit({ name: '', subject: '', body: '', shortcut: '', personal: false })}>Nueva del equipo</Button>} />
+        <ul className="divide-y divide-stone-100 border-t border-stone-100">{team.map(row)}</ul>
+      </Card>
+      <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Editar plantilla' : edit?.personal ? 'Nueva plantilla personal' : 'Nueva plantilla del equipo'} size="lg" footer={<><Button onClick={() => setEdit(null)}>Cancelar</Button><Button variant="primary" onClick={save}>Guardar</Button></>}>
         {edit && <div className="space-y-3">
-          <Field label="Nombre"><Input value={edit.name ?? ''} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
-          <Field label="Asunto (email)"><Input value={edit.subject ?? ''} onChange={(e) => setEdit({ ...edit, subject: e.target.value })} /></Field>
-          <Field label="Mensaje"><Textarea rows={9} value={edit.body ?? ''} onChange={(e) => setEdit({ ...edit, body: e.target.value })} /></Field>
+          <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
+            <Field label="Nombre"><Input value={edit.name ?? ''} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="Saludo inicial" /></Field>
+            <Field label="Atajo" hint="Escribe /atajo al chatear"><div className="flex items-center"><span className="mr-1 text-stone-400">/</span><Input value={edit.shortcut ?? ''} onChange={(e) => setEdit({ ...edit, shortcut: e.target.value.toLowerCase().replace(/[^a-z0-9ñ_-]/g, '') })} placeholder="saludo" /></div></Field>
+          </div>
+          <Field label="Asunto (solo email)"><Input value={edit.subject ?? ''} onChange={(e) => setEdit({ ...edit, subject: e.target.value })} /></Field>
+          <Field label="Mensaje"><Textarea rows={8} value={edit.body ?? ''} onChange={(e) => setEdit({ ...edit, body: e.target.value })} /></Field>
           <div className="flex flex-wrap gap-1.5">{VARS.map((v) => <button key={v} type="button" onClick={() => setEdit({ ...edit, body: (edit.body ?? '') + v })} className="rounded-md bg-stone-100 px-2 py-1 font-mono text-xs hover:bg-gold-100">{v}</button>)}</div>
         </div>}
       </Modal>
-    </Card>
+    </div>
+  );
+}
+
+const DAYS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [7, 'Dom']] as const;
+const AR_CH = [['sms', 'SMS'], ['whatsapp', 'WhatsApp'], ['messenger', 'Messenger'], ['instagram', 'Instagram']] as const;
+type AutoReply = { id: number; name: string; kind: 'keyword' | 'welcome' | 'away'; keywords?: string; channels: string; body: string; body_en?: string; cooldown_h: number; active: number };
+function AutoReplies({ canEdit }: { canEdit: boolean }) {
+  const toast = useToast(); const confirm = useConfirm();
+  const { data, refetch } = useQuery<{ rules: AutoReply[]; kinds: Record<string, string>; hours: { days: string; start: number; end: number; tz: string }; open_now: boolean; sent_7d: number }>({ queryKey: ['auto-replies'], queryFn: () => api.get('/api/auto-replies') });
+  const [edit, setEdit] = useState<Partial<AutoReply> | null>(null);
+  const [hours, setHours] = useState<{ days: number[]; start: number; end: number } | null>(null);
+  useEffect(() => { if (data && !hours) setHours({ days: data.hours.days.split(',').map(Number), start: data.hours.start, end: data.hours.end }); }, [data, hours]);
+  if (!data || !hours) return <PageLoader />;
+  const run = async (fn: () => Promise<any>, msg: string) => { try { await fn(); refetch(); toast(msg); } catch (e: any) { toast(e.message, 'error'); } };
+  const KIND_HELP: Record<string, string> = { keyword: 'Responde cuando el mensaje contiene alguna de estas palabras.', welcome: 'Responde al primer mensaje que te escribe un número o perfil nuevo.', away: 'Responde cuando escriben fuera de tu horario de atención.' };
+  return (
+    <div className="space-y-5">
+      <Card><CardHeader title="Respuestas automáticas" subtitle="Contestan solas cuando un cliente escribe por SMS, WhatsApp, Messenger o Instagram. Primero revisa palabras clave, luego bienvenida y luego fuera de horario: solo se envía una." />
+        <div className="space-y-2 border-t border-stone-100 px-5 py-4 text-sm text-stone-600">
+          <p>Ahora mismo estás <strong>{data.open_now ? 'en horario de atención' : 'fuera de horario'}</strong> · {data.sent_7d} respuesta(s) automática(s) en los últimos 7 días.</p>
+          <p className="text-xs text-stone-500">Nunca responden a quien escribió STOP / BAJA, a emails ni al portal. Si tienes el asistente de IA activo en un canal, la IA contesta y estas reglas se apagan en ese canal. A la misma persona no se le repite la misma respuesta antes de las horas de espera.</p>
+        </div>
+        <ul className="divide-y divide-stone-100 border-t border-stone-100">
+          {data.rules.map((r) => (
+            <li key={r.id} className={clsx('flex items-start gap-3 px-5 py-4', !r.active && 'opacity-60')}>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-semibold">{r.name}<Badge tone={r.kind === 'keyword' ? 'gold' : r.kind === 'away' ? 'dark' : 'green'}>{data.kinds[r.kind]}</Badge></div>
+                {r.kind === 'keyword' && <div className="mt-0.5 text-xs text-stone-500">Palabras: {r.keywords}</div>}
+                <p className="mt-1 line-clamp-2 text-sm whitespace-pre-line text-stone-500">{r.body}</p>
+                <div className="mt-1 text-xs text-stone-400">{r.channels.split(',').map((c) => AR_CH.find((x) => x[0] === c)?.[1]).join(' · ')}</div>
+              </div>
+              {canEdit && <div className="flex shrink-0 items-center gap-1">
+                <label className="flex items-center gap-1.5 text-xs text-stone-500"><input type="checkbox" className="size-4 accent-[#03002e]" checked={!!r.active} onChange={(e) => run(() => api.patch(`/api/auto-replies/${r.id}`, { active: e.target.checked }), e.target.checked ? 'Activada' : 'Apagada')} />Activa</label>
+                <Button size="sm" variant="ghost" onClick={() => setEdit(r)}>Editar</Button>
+              </div>}
+            </li>))}
+        </ul>
+        {canEdit && <div className="border-t border-stone-100 px-5 py-3"><Button size="sm" variant="primary" icon={<Plus className="size-4" />} onClick={() => setEdit({ kind: 'keyword', channels: 'sms,whatsapp,messenger,instagram', cooldown_h: 12, active: 1, body: '' })}>Nueva respuesta</Button></div>}
+      </Card>
+      <Card><CardHeader title="Horario de atención" subtitle={`Zona horaria: ${data.hours.tz} (se cambia en Ajustes → Empresa)`} />
+        <div className="space-y-3 border-t border-stone-100 px-5 py-4">
+          <div className="flex flex-wrap gap-1.5">{DAYS.map(([n, l]) => <button key={n} type="button" disabled={!canEdit} onClick={() => setHours({ ...hours, days: hours.days.includes(n) ? hours.days.filter((d) => d !== n) : [...hours.days, n] })} className={clsx('rounded-full px-3 py-1.5 text-xs font-semibold ring-1', hours.days.includes(n) ? 'bg-ink-950 text-white ring-ink-950' : 'text-stone-500 ring-stone-300')}>{l}</button>)}</div>
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label="Desde"><Select value={hours.start} disabled={!canEdit} onChange={(e) => setHours({ ...hours, start: Number(e.target.value) })}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{`${h}:00`}</option>)}</Select></Field>
+            <Field label="Hasta"><Select value={hours.end} disabled={!canEdit} onChange={(e) => setHours({ ...hours, end: Number(e.target.value) })}>{Array.from({ length: 24 }, (_, h) => h + 1).map((h) => <option key={h} value={h}>{`${h}:00`}</option>)}</Select></Field>
+            {canEdit && <Button variant="primary" onClick={() => run(() => api.put('/api/auto-replies/hours', { days: hours.days.join(','), start: hours.start, end: hours.end }), 'Horario guardado')}>Guardar horario</Button>}
+          </div>
+        </div>
+      </Card>
+      <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Editar respuesta automática' : 'Nueva respuesta automática'} size="lg" footer={<>
+        {edit?.id && <Button variant="ghost" className="mr-auto text-red-600" icon={<Trash2 className="size-4" />} onClick={async () => { if (await confirm({ title: '¿Borrar esta respuesta?', danger: true, confirm: 'Borrar' })) { await run(() => api.del(`/api/auto-replies/${edit.id}`), 'Borrada'); setEdit(null); } }}>Borrar</Button>}
+        <Button onClick={() => setEdit(null)}>Cancelar</Button><Button variant="primary" onClick={async () => { await run(() => (edit!.id ? api.patch(`/api/auto-replies/${edit!.id}`, edit) : api.post('/api/auto-replies', edit)), 'Guardada'); setEdit(null); }}>Guardar</Button></>}>
+        {edit && <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Nombre"><Input value={edit.name || ''} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
+            <Field label="Cuándo responde" hint={KIND_HELP[edit.kind || 'keyword']}><Select value={edit.kind} onChange={(e) => setEdit({ ...edit, kind: e.target.value as AutoReply['kind'] })}>{Object.entries(data.kinds).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+          </div>
+          {edit.kind === 'keyword' && <Field label="Palabras clave (separadas por coma)" hint="No importan mayúsculas ni acentos"><Input value={edit.keywords || ''} onChange={(e) => setEdit({ ...edit, keywords: e.target.value })} placeholder="tasa, tasas, rate" /></Field>}
+          <div><div className="mb-1.5 text-sm font-medium text-stone-700">Canales</div><div className="flex flex-wrap gap-3">{AR_CH.map(([k, l]) => { const on = (edit.channels || '').split(',').includes(k); return <label key={k} className="flex items-center gap-1.5 text-sm"><input type="checkbox" className="size-4 accent-[#03002e]" checked={on} onChange={() => setEdit({ ...edit, channels: (on ? (edit.channels || '').split(',').filter((c) => c !== k) : [...(edit.channels || '').split(',').filter(Boolean), k]).join(',') })} />{l}</label>; })}</div></div>
+          <Field label="Respuesta (español)"><Textarea rows={5} value={edit.body || ''} onChange={(e) => setEdit({ ...edit, body: e.target.value })} /></Field>
+          <Field label="Respuesta en inglés (opcional)" hint="Se usa con clientes marcados en inglés"><Textarea rows={3} value={edit.body_en || ''} onChange={(e) => setEdit({ ...edit, body_en: e.target.value })} /></Field>
+          <div className="flex flex-wrap gap-1.5">{['{nombre}', '{empresa}', '{aplicar}', '{calculadora}', '{agendar}', '{lo_nombre}', '{portal}'].map((v) => <button key={v} type="button" onClick={() => setEdit({ ...edit, body: (edit.body || '') + v })} className="rounded-md bg-stone-100 px-2 py-1 font-mono text-xs hover:bg-gold-100">{v}</button>)}</div>
+          <p className="text-xs text-stone-500">Si quien escribe todavía no es cliente, {'{lo_nombre}'} usa el nombre de la empresa y {'{portal}'} manda el enlace para aplicar.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="No repetir a la misma persona antes de (horas)"><Input type="number" min={1} value={edit.cooldown_h ?? 12} onChange={(e) => setEdit({ ...edit, cooldown_h: Number(e.target.value) })} /></Field>
+            <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" className="size-4 accent-[#03002e]" checked={!!edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked ? 1 : 0 })} />Activa</label>
+          </div>
+        </div>}
+      </Modal>
+    </div>
   );
 }
 
@@ -415,7 +501,7 @@ function Automations({ canEdit }: { canEdit: boolean }) {
   async function save() { await api.post('/api/automations', f); setF(null); refetch(); }
   if (!meta || !data) return <PageLoader />;
   return (
-    <Card><CardHeader title="Automatizaciones" subtitle="Lo que pasa automáticamente cuando un préstamo entra a cada etapa" action={canEdit && <Button size="sm" variant="primary" icon={<Plus className="size-4" />} onClick={() => setF({ stage: 'lead', action: 'task', days: 0, recipient: 'borrower' })}>Nueva regla</Button>} />
+    <Card><CardHeader title="Automatizaciones" subtitle={<>Lo que pasa automáticamente cuando un préstamo entra a cada etapa del pipeline de Hipotecas. Los demás pipelines se configuran en <a href="/pipelines/ajustes" className="font-semibold text-gold-700 underline">Pipelines → Crear y configurar</a>.</>} action={canEdit && <Button size="sm" variant="primary" icon={<Plus className="size-4" />} onClick={() => setF({ stage: 'lead', action: 'task', days: 0, recipient: 'borrower' })}>Nueva regla</Button>} />
       <div className="divide-y divide-stone-100 border-t border-stone-100">
         {meta.stages.map((s) => {
           const rules = data.filter((a) => a.stage === s.key);

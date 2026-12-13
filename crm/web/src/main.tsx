@@ -7,6 +7,7 @@ import { ToastProvider, ConfirmProvider, PageLoader } from './components/ui';
 import { SessionProvider, useSession } from './lib/session';
 import Shell from './components/Shell';
 import Login from './pages/Login';
+import { registerSw } from './lib/push';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Pipeline = lazy(() => import('./pages/Pipeline'));
@@ -38,6 +39,10 @@ const Flyer = lazy(() => import('./pages/Flyer'));
 const Guide = lazy(() => import('./public/Guide'));
 const RateAlert = lazy(() => import('./public/RateAlert'));
 const Referral = lazy(() => import('./public/Referral'));
+const Control = lazy(() => import('./pages/Control'));
+const Agenda = lazy(() => import('./pages/Agenda'));
+const PipelineSettings = lazy(() => import('./pages/PipelineSettings'));
+const Nps = lazy(() => import('./public/Nps'));
 
 function NoCrmAccess() {
   const { logout } = useSession();
@@ -66,6 +71,9 @@ function Staff() {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/pipeline" element={<Pipeline />} />
+          <Route path="/pipelines/ajustes" element={<PipelineSettings />} />
+          <Route path="/agenda" element={<Agenda />} />
+          <Route path="/control" element={<Control />} />
           <Route path="/loans/:id" element={<LoanDetail />} />
           <Route path="/loans/:id/letter" element={<PreapprovalLetter />} />
           <Route path="/signatures/:id" element={<SignatureCertificate />} />
@@ -89,6 +97,8 @@ function Staff() {
   );
 }
 
+registerSw();
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={qc}>
@@ -108,6 +118,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/guia/:slug" element={<Guide />} />
                 <Route path="/alerta-tasa" element={<RateAlert />} />
                 <Route path="/ref/:code" element={<Referral />} />
+                <Route path="/encuesta/:ref" element={<Nps />} />
                 <Route path="/restablecer" element={<ResetPassword kind="crm" />} />
                 <Route path="/web/panel/restablecer" element={<ResetPassword kind="panel" />} />
                 <Route path="/web/panel/*" element={<PanelApp />} />
