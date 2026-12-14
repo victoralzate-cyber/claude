@@ -15,10 +15,10 @@ def r(n): return ('reel', f'Real{n:02d}', 'real-01-arbol-a-taza', C['reales'][n 
 def p(t): return ('pendiente', t, None, None)
 DIAS = ['1-Lun', '2-Mar', '3-Mie', '4-Jue', '5-Vie', '6-Sab', '7-Dom']
 SEM = {
- 'Semana-1': [m(5), p('NUEVO Cold brew casero en 3 pasos'), k(2), e(7), r(1), p('NUEVO Cafe de cafeteria en casa por menos (V60)'), m(10)],
- 'Semana-2': [e(8), p('NUEVO Cubos de cafe congelado'), k(1), m(2), p('REAL Finca verificada C.A.F.E. Practices - que revisan'), p('NUEVO Cafe con proteina - lo probamos'), e(5)],
- 'Semana-3': [e(9), p('NUEVO Cafe vietnamita con cafe colombiano'), p('NUEVO Carrusel 10 - 4 cosas que revisa la verificacion'), m(7), p('REAL Cosecha'), p('NUEVO Prueba a ciegas Honey vs Natural'), e(1)],
- 'Semana-4': [m(4), p('NUEVO Tonico de cafe'), k(7), e(4), p('REAL Empaque de un pedido'), p('NUEVO Resumen del mes'), m(1)],
+ 'Semana-1': [m(5), p('NUEVO Cold brew casero en 3 pasos'), k(2), e(7), r(1), p('NUEVO Café de cafetería en casa por menos (V60)'), m(10)],
+ 'Semana-2': [e(8), p('NUEVO Cubos de café congelado'), k(1), m(2), p('REAL Finca verificada C.A.F.E. Practices: qué revisan'), p('NUEVO Café con proteína: lo probamos'), e(5)],
+ 'Semana-3': [e(9), p('NUEVO Café vietnamita con café colombiano'), p('NUEVO Carrusel 10: 4 cosas que revisa la verificación'), m(7), p('REAL Cosecha'), p('NUEVO Prueba a ciegas Honey vs Natural'), e(1)],
+ 'Semana-4': [m(4), p('NUEVO Tónico de café'), k(7), e(4), p('REAL Empaque de un pedido'), p('NUEVO Resumen del mes'), m(1)],
  # mes 2: el material de reserva, en el mismo ritmo (lunes, miércoles, jueves, domingo); martes, viernes y sábado quedan para piezas nuevas
  'Semana-5': [m(9), None, k(3), e(2), p('REAL Tueste (con videos originales)'), None, m(8)],
  'Semana-6': [e(3), None, k(5), m(6), None, None, e(6)],
@@ -38,7 +38,8 @@ for sem, dias in SEM.items():
         tipo, nom, carp, cp = it; dn = dia.split('-')[1]
         if tipo == 'pendiente':
             idx.append(f'| {dn} | {nom} | Pendiente por producir |'); pend += 1; orden.append({'semana': sem, 'dia': dn, 'tipo': 'Pendiente', 'titulo': nom, 'archivo': '', 'texto': [], 'hashtags': ''}); continue
-        base = f'{dia}-{tipo.upper()}-{nom}'; dst = os.path.join(OUT, sem, base)
+        slug = 'cafe-oscuro' if carp == 'mito-05-flat' else carp.split('-', 2)[2]
+        base = f'{dia}-{tipo.upper()}-{nom}-{slug}'; dst = os.path.join(OUT, sem, base)
         if tipo == 'reel':
             src = [f for f in glob.glob(os.path.join(V, carp, 'Entremontanas-*.mp4'))][0]; shutil.copy(src, dst + '.mp4')
         else:
