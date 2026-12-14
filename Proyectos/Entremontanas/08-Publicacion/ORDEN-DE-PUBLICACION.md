@@ -20,11 +20,11 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Día | Pieza | Estado |
 |---|---|---|
 | Lun | Reel · De Etiopía al mundo (y por qué existe el “moca”) (`1-Lun-REEL-Escuela08-viaje`) | Listo |
-| Mar | NUEVO Cubos de café congelado | Pendiente por producir |
+| Mar | Reel · Cubos de café congelado (`2-Mar-REEL-Tendencia03-cubos-cafe`) | Listo |
 | Mie | Carrusel · Guía de molienda (`3-Mie-CARRUSEL-Carrusel01-guia-molienda`) | Listo |
 | Jue | Reel · El azúcar esconde el sabor (`4-Jue-REEL-Mito02-azucar`) | Listo |
 | Vie | Reel · Así se tuesta nuestro café (`5-Vie-REEL-Real02-tueste`) | Listo |
-| Sab | NUEVO Café con proteína: lo probamos | Pendiente por producir |
+| Sab | Reel · Café con proteína: lo probamos (`6-Sab-REEL-Tendencia04-cafe-proteina`) | Listo |
 | Dom | Reel · La regla de oro de la molienda (`7-Dom-REEL-Escuela05-regla-molienda`) | Listo |
 
 ## Semana 3
@@ -84,6 +84,6 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Mie | Carrusel · Arábica vs. Robusta (`3-Mie-CARRUSEL-Carrusel04-arabica-robusta`) | Listo |
 | Dom | Carrusel · La historia del café en 6 paradas (`7-Dom-CARRUSEL-Carrusel08-historia`) | Listo |
 
-**Listas: 31 piezas · Pendientes por producir: 10.**
+**Listas: 33 piezas · Pendientes por producir: 8.**
 
 Todas cierran con "Comenta ORIGEN": activa la respuesta automática por DM antes de publicar.
