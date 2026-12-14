@@ -8,7 +8,7 @@ html = open(os.path.join(D, 'video.html')).read()
 g = re.findall(r"\{ id:'(\w+)', t:.*?clave:\[(.*?)\] \}", html)
 ids = [i for i, _ in g]; claves = {i: re.findall(r"'([^']+)'", c) for i, c in g}
 s = s[:s.index('FR = [')] + 'FR = [\n' + ''.join(f'    ({i!r}, {t!r}),\n' for i, t in zip(ids, fr)) + ']\n' + s[s.index('def norm'):]
-m = [k for k in ("def viento", "def agua", "def hojas", "def lluvia", "def hervor", "e = E['gancho']") if k in s]
+m = [k for k in ("CLAVES = ", "def viento", "def agua", "def hojas", "def lluvia", "def hervor", "e = E['gancho']") if k in s]
 a = min(s.index(k) for k in m); b = s.index('voz = None')
 ev = f"CLAVES = {json.dumps(claves, ensure_ascii=False)}\n" + '''for i, e in enumerate(ESC):
     ws = CLAVES.get(e['id'], [])
