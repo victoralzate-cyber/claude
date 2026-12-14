@@ -1,0 +1,49 @@
+# Plan de contenido 30 días · Reconocimiento y seguidores
+Reemplaza el calendario de PLAN-CRECIMIENTO-SEGUIDORES.md. Se basa en 01-Investigacion/TENDENCIAS-CAFE-DIC-2026.md.
+
+## Metas (cortas, alcanzables y medibles)
+Día 0: anotar la línea base: seguidores por red, alcance medio por publicación, perfil visitado.
+
+| Plazo | Meta | Cómo se mide |
+|---|---|---|
+| Semana 1 | 7 de 7 publicaciones a tiempo + perfil listo (bio, 3 fijadas, 4 destacadas) | Cumplido / no cumplido |
+| Semana 2 | Promedio de 1 compartido por cada 100 cuentas alcanzadas | Compartidos ÷ alcance |
+| Semana 3 | 1 reel con 3 veces el alcance medio de la línea base | Estadísticas del reel |
+| Semana 4 | +10% de seguidores sobre la línea base (o 100 nuevos si se parte de menos de 1.000) | Seguidores día 30 − día 0 |
+| Todo el mes | 20 comentarios "ORIGEN" y 2 colaboraciones publicadas | Comentarios / colaboraciones |
+
+Si una meta se cumple antes, se sube 50% para la siguiente semana. Si no se cumple, se revisa el inicio del video (primeros 2 s) antes de tocar otra cosa.
+
+## Mezcla de contenido (7 por semana)
+| Tipo | Por semana | Objetivo | Material |
+|---|---|---|---|
+| Reel educativo (mito o escuela) | 3 | Alcance + compartidos | 19 reels ya hechos |
+| Carrusel guardable | 1 | Guardados | 8 carruseles ya hechos |
+| Reel de tendencia (receta en casa, café frío, reacción) | 2 | Gente nueva | Por grabar o animar |
+| Reel real (finca, cosecha, tueste, empaque) | 1 | Confianza | Celular, 15–20 s |
+| Historias | Diario | Conversación | Encuestas "¿Mito o verdad?", preguntas |
+
+## Calendario
+Horario de prueba: 12:00–13:00 o 19:00–21:00. Todos los reels también en TikTok, Facebook Reels y YouTube Shorts.
+
+| Día | Semana 1 | Semana 2 | Semana 3 | Semana 4 |
+|---|---|---|---|---|
+| Lun | Reel Mito 05 Café oscuro | Reel Escuela 08 Viaje del café | Reel Escuela 09 Café en Colombia | Reel Mito 04 Altura |
+| Mar | NUEVO: Cold brew casero en 3 pasos | NUEVO: Cubos de café congelado | NUEVO: Café vietnamita con café colombiano | NUEVO: Tónico de café |
+| Mié | Carrusel 02 Mitos | Carrusel 01 Guía de molienda | Carrusel 04 Arábica vs Robusta | Carrusel 07 Etiqueta |
+| Jue | Reel Escuela 07 Kaldi | Reel Mito 02 Azúcar | Reel Mito 07 Fruta | Reel Escuela 04 Bourbon Rosado |
+| Vie | REAL: Quiénes somos (finca) | REAL: Cosecha | REAL: Tueste | REAL: Empaque de un pedido |
+| Sáb | NUEVO: Café de cafetería en casa por menos (V60) | NUEVO: ¿Café con proteína? Lo probamos | NUEVO: Prueba a ciegas Honey vs Natural | NUEVO: Resumen del mes + gracias a la comunidad |
+| Dom | Reel Mito 10 Nevera | Reel Escuela 05 Regla de molienda | Reel Escuela 01 Arábica vs Robusta | Reel Mito 01 Agua |
+
+Quedan de reserva para el mes 2: Mitos 03, 06, 08, 09 · Escuela 02, 03, 06 · Carruseles 03, 05, 06, 08.
+
+## Reglas para cada pieza nueva
+1. Gancho en los primeros 2 s, con texto en pantalla. Variar: error común / afirmación polémica / resultado primero.
+2. 15–30 s. Una sola idea.
+3. Cierre: "Síguenos para más" o "Comenta ORIGEN" (alternar).
+4. Pensado para mandarlo a alguien: "Mándaselo a quien toma café con azúcar".
+
+## Revisión semanal (15 min, cada lunes)
+Seguidores nuevos · alcance medio · compartidos ÷ alcance · guardados · % del video visto · comentarios ORIGEN.
+Lo que más seguidores trae se repite el mes siguiente en el mismo formato con otro tema.
