@@ -1,0 +1,80 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Mont;font-weight:600;src:url(assets/montserrat-latin-600-normal.woff2)}
+@font-face{font-family:Mont;font-weight:800;src:url(assets/montserrat-latin-800-normal.woff2)}
+@font-face{font-family:Mont;font-weight:900;src:url(assets/montserrat-latin-900-normal.woff2)}
+@font-face{font-family:Corm;font-weight:700;src:url(assets/cormorant-garamond-latin-700-normal.woff2)}
+@font-face{font-family:Allura;src:url(assets/allura-latin-400-normal.woff2)}
+html,body{margin:0;background:transparent}canvas{display:block}
+</style></head><body><canvas width="1080" height="1920"></canvas><script>
+const C = document.querySelector('canvas'), X = C.getContext('2d');
+const M = { verde: '#354A27', crema: '#F5EBD5', rojo: '#722F2B', dorado: '#B99A42', cafe: '#553C2D', profundo: '#263323', tinta: '#22170F' };
+let F = [], DUR = 0, LOGO = new Image(); LOGO.src = 'assets/logo.png';
+const CLAVES = ['finca', 'montañas', 'cuidado', 'aroma', 'castillo', 'honey', 'cacao', 'almendra', 'frutos', 'rojos', 'origen', 'árbol'];
+const norm = s => s.toLowerCase().replace(/[^a-záéíóúñü]/g, '');
+const cl = x => Math.max(0, Math.min(1, x));
+const back = x => { x = cl(x); const c = 1.70158; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const eo = x => 1 - Math.pow(1 - cl(x), 3);
+function rr(x, y, w, h, r, c) { X.beginPath(); X.roundRect(x, y, w, h, r); X.fillStyle = c; X.fill(); }
+function txt(s, x, y, size, c, wt = 900, fam = 'Mont') { X.font = `${wt} ${size}px ${fam}`; X.textAlign = 'center'; X.textBaseline = 'middle'; X.fillStyle = c; X.fillText(s, x, y); }
+function subtitulos(f, t) {
+  const pal = f.pal; if (t < pal[0].a) return;
+  let i = pal.findIndex((p, j) => t >= p.a && (j === pal.length - 1 || t < pal[j + 1].a)); if (i < 0) i = pal.length - 1;
+  const ini = Math.floor(i / 4) * 4, bloque = pal.slice(ini, ini + 4);
+  const lineas = bloque.length > 2 ? [bloque.slice(0, Math.ceil(bloque.length / 2)), bloque.slice(Math.ceil(bloque.length / 2))] : [bloque];
+  lineas.forEach((ln, li) => {
+    X.font = '900 92px Mont'; const sp = 26, ws = ln.map(p => X.measureText(p.p).width), tot = ws.reduce((a, b) => a + b, 0) + sp * (ln.length - 1);
+    let xx = 540 - tot / 2; const yy = 330 + li * 112, fit = Math.min(1, 1000 / tot);
+    X.save(); X.translate(540, yy); X.scale(fit, fit); X.translate(-540, -yy);
+    ln.forEach((p, k) => {
+      const idx = ini + (li ? lineas[0].length : 0) + k;
+      if (idx <= i) {
+        const es = CLAVES.includes(norm(p.p)), sc = 0.75 + 0.25 * back((t - p.a) / 0.14);
+        X.save(); X.translate(xx + ws[k] / 2, yy); X.scale(sc, sc);
+        txt(p.p, 4, 7, 92, 'rgba(20,12,6,0.55)', 900);
+        if (es) { X.font = '900 92px Mont'; const w = X.measureText(p.p).width; rr(-w / 2 - 16, -58, w + 32, 116, 22, M.dorado); txt(p.p, 0, 4, 92, M.tinta, 900); }
+        else { X.font = '900 92px Mont'; X.textAlign = 'center'; X.textBaseline = 'middle'; X.lineJoin = 'round'; X.strokeStyle = 'rgba(34,23,15,0.9)'; X.lineWidth = 14; X.strokeText(p.p, 0, 0); txt(p.p, 0, 0, 92, M.crema, 900); }
+        X.restore();
+      }
+      xx += ws[k] + sp;
+    });
+    X.restore();
+  });
+}
+function pastilla(s, y, t0, t, fondo, color, size = 44) {
+  const k = back((t - t0) / 0.3); if (t < t0) return;
+  X.save(); X.globalAlpha = cl((t - t0) / 0.15); X.translate(540, y); X.scale(k, k);
+  X.font = `800 ${size}px Mont`; const w = X.measureText(s).width;
+  rr(-w / 2 - 34, -size * 0.9, w + 68, size * 1.8, size * 0.9, fondo); txt(s, 0, 2, size, color, 800); X.restore();
+}
+function sombraArriba(a) { const g = X.createLinearGradient(0, 0, 0, 700); g.addColorStop(0, `rgba(15,10,5,${0.55 * a})`); g.addColorStop(1, 'rgba(15,10,5,0)'); X.fillStyle = g; X.fillRect(0, 0, 1080, 700); }
+const pw = a => a; const palabra = (fi, w) => F[fi].pal.find(p => norm(p.p) === w).a;
+window.renderAt = t => {
+  X.clearRect(0, 0, 1080, 1920);
+  const fin = F[5].a, enFin = t >= fin;
+  sombraArriba(1);
+  // 1. etiqueta "video real"
+  if (t < 3.0) { X.save(); X.globalAlpha = 1 - cl((t - 2.7) / 0.3); pastilla('●  VIDEO REAL · NUESTRA FINCA', 1560, 0.15, t, M.rojo, M.crema, 40); X.restore(); }
+  // 2. producto
+  if (t >= F[4].a && t < 13.7) pastilla('Castillo Honey · 250 g', 1560, palabra(4, 'castillo'), t, M.crema, M.cafe, 48);
+  // 3. notas de cata
+  if (t >= 13.7 && !enFin) {
+    pastilla('NOTAS DE CATA', 1030, 13.75, t, 'rgba(34,23,15,0.75)', M.dorado, 38);
+    pastilla('Cacao', 1160, palabra(4, 'cacao'), t, M.crema, M.cafe, 60);
+    pastilla('Almendra', 1300, palabra(4, 'almendra'), t, M.crema, M.cafe, 60);
+    pastilla('Frutos rojos', 1440, palabra(4, 'frutos'), t, M.rojo, M.crema, 60);
+  }
+  // 4. cierre
+  if (enFin) {
+    const a = eo((t - fin) / 0.5);
+    X.fillStyle = `rgba(38,51,35,${0.45 * a})`; X.fillRect(0, 0, 1080, 1920);
+    if (LOGO.complete) { const s = 420 * back((t - fin) / 0.5); X.save(); X.globalAlpha = a; X.beginPath(); X.arc(540, 820, s / 2 + 10, 0, 7); X.fillStyle = M.crema; X.fill(); X.drawImage(LOGO, 540 - s / 2, 820 - s / 2, s, s); X.restore(); }
+    X.save(); X.globalAlpha = eo((t - fin - 0.25) / 0.4); txt('Del árbol a tu taza', 540, 1135, 100, M.crema, 700, 'Corm'); X.restore();
+    const tb = palabra(5, 'comenta');
+    if (t >= tb) { const pulso = 1 + 0.04 * Math.sin((t - tb) * 6) * cl((t - tb - 0.4) / 0.3); X.save(); X.translate(540, 1310); X.scale(pulso, pulso); X.translate(-540, -1310); pastilla('Comenta  ORIGEN', 1310, tb, t, M.dorado, M.tinta, 66); X.restore(); }
+    X.save(); X.globalAlpha = eo((t - palabra(5, 'más')) / 0.5); txt('Encendemos tu día sorbo a sorbo', 540, 1480, 78, M.crema, 400, 'Allura'); X.restore();
+  }
+  F.forEach(f => { if (t >= f.a && t < f.b + (f === F[5] ? 9 : 0)) subtitulos(f, t); });
+};
+window.setTiempos = (f, d) => { F = f; DUR = d; };
+window.listo = async () => { await document.fonts.load('900 92px Mont'); await document.fonts.load('800 40px Mont'); await document.fonts.load('700 90px Corm'); await document.fonts.load('70px Allura'); await new Promise(r => LOGO.complete ? r() : LOGO.onload = r); };
+</script></body></html>

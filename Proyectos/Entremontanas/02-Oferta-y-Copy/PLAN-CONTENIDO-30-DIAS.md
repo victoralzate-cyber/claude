@@ -32,7 +32,7 @@ Horario de prueba: 12:00–13:00 o 19:00–21:00. Todos los reels también en Ti
 | Mar | NUEVO: Cold brew casero en 3 pasos | NUEVO: Cubos de café congelado | NUEVO: Café vietnamita con café colombiano | NUEVO: Tónico de café |
 | Mié | Carrusel 02 Mitos | Carrusel 01 Guía de molienda | NUEVO Carrusel 10: 4 cosas que revisa una verificación de Starbucks en la finca | Carrusel 07 Etiqueta |
 | Jue | Reel Escuela 07 Kaldi | Reel Mito 02 Azúcar | Reel Mito 07 Fruta | Reel Escuela 04 Bourbon Rosado |
-| Vie | REAL: Quiénes somos (finca) | REAL: Nuestra finca está verificada por C.A.F.E. Practices de Starbucks: qué revisan | REAL: Cosecha | REAL: Empaque de un pedido |
+| Vie | REAL 01 ✅ Del árbol a tu taza (04-Videos/real-01-arbol-a-taza) | REAL: Nuestra finca está verificada por C.A.F.E. Practices de Starbucks: qué revisan | REAL: Cosecha | REAL: Empaque de un pedido |
 | Sáb | NUEVO: Café de cafetería en casa por menos (V60) | NUEVO: ¿Café con proteína? Lo probamos | NUEVO: Prueba a ciegas Honey vs Natural | NUEVO: Resumen del mes + gracias a la comunidad |
 | Dom | Reel Mito 10 Nevera | Reel Escuela 05 Regla de molienda | Reel Escuela 01 Arábica vs Robusta | Reel Mito 01 Agua |
 
