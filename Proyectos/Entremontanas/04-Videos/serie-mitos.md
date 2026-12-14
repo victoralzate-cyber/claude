@@ -7,8 +7,8 @@ Escenarios ya usados (no repetir): finca, cocina campesina, marquesina con guadu
 |---|------|----------|-----------------|---------|--------|
 | 01 | El agua hirviendo quema el sabor | mito_agua_hirviendo.mp4 (37 s) | Fonda de camino: fogón, pava y la chiva pasando por la ventana | serie-01-agua-hirviendo | Listo |
 | 02 | El azúcar esconde el sabor | mito_azucar_lina.mp4 (38 s) | Tienda de esquina del pueblo: mostrador, frascos y azucarera | serie-02-azucar | Listo |
-| 03 | ¿Por qué se recoge a mano? | cafe.mp4 (55 s) | Ladera de recolección: canasto, rama gigante y mula | serie-03-recoleccion | En producción |
-| 04 | ¿Por qué sabe distinto el café de altura? | entremontañas reel.mp4 (49 s) | Camino de mulas subiendo la montaña con marcas de altura | serie-04-altura | Pendiente |
+| 03 | ¿Por qué se recoge a mano? | cafe.mp4 (55 s) | Ladera de recolección: canasto, rama gigante y mula | serie-03-recoleccion | Listo |
+| 04 | ¿Por qué sabe distinto el café de altura? | entremontañas reel.mp4 (49 s) | Camino de mulas subiendo la montaña con marcas de altura | serie-04-altura | En producción |
 | 05 | El café más oscuro es el más fuerte | (nuevo) | Tostadora de pueblo | mito-05-flat | Listo |
 | 06 | Lavado, honey o natural | entremontañas reel 2.mp4 (59 s) | Beneficiadero: despulpadora, tanque de lavado y camas de secado | serie-06-proceso | Pendiente |
 

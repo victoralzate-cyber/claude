@@ -6,16 +6,19 @@ import numpy as np
 SR = 48000
 DIR = os.path.dirname(os.path.abspath(__file__))
 FR = [
-    ('gancho', '¿Sabías que el azúcar puede esconder el verdadero sabor de tu café?'),
-    ('cucharadas', 'Muchos le echan dos o tres cucharadas sin probarlo primero,'),
-    ('tapa', 'pero el azúcar tapa lo que el grano trae:'),
-    ('tres', 'su variedad, su proceso y el trabajo de la finca.'),
-    ('prohibir', 'No se trata de prohibirla.'),
-    ('sorbo', 'El truco es este: prueba el primer sorbo sin nada.'),
-    ('poquito', 'Después, si quieres, agrega poquito a poquito hasta encontrar tu punto.'),
-    ('mucha', 'Y si un café solo se puede tomar con mucha azúcar, a lo mejor no es azúcar lo que le falta.'),
-    ('comparte', 'Mándaselo a quien endulza el café antes de probarlo.'),
-    ('origen', 'Y si quieres un café que valga la pena cuidar, escríbenos ORIGEN.'),
+    ('gancho', '¿Por qué el buen café se recoge a mano, grano por grano?'),
+    ('rama', 'Porque en una misma rama hay cerezas verdes, amarillas, rojas y pasadas, todas al tiempo,'),
+    ('listas', 'y solo las rojas están listas.'),
+    ('flor', 'El cafeto florece varias veces al año y cada flor madura a su propio ritmo.'),
+    ('azucar', 'La cereza roja está llena de azúcar. La verde, todavía no.'),
+    ('sacude', 'Si sacudes la rama, se cae todo: lo verde, lo maduro y lo pasado.'),
+    ('cien', 'Y con dos o tres verdes de cada cien, la taza ya puede saber áspera, a pasto.'),
+    ('vuelve', 'Por eso el recolector vuelve al mismo palo cada dos o tres semanas'),
+    ('una', 'y coge solo las rojas, una por una, entre diez y veinte veces al año.'),
+    ('pagas', 'Así que en un buen café no pagas solo el grano:'),
+    ('todavia', 'pagas cada vez que alguien dijo: «esta todavía no».'),
+    ('comparte', 'Mándaselo a ese amigo que no arranca sin su café.'),
+    ('origen', 'Y escribe ORIGEN.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 
@@ -115,23 +118,27 @@ for i, e in enumerate(ESC):
 def hervor(d): r = ruido(d); m = (rng.uniform(0, 1, len(r)) > 0.997).astype(float); return np.convolve(m, np.exp(-np.linspace(0, 6, 600)), 'same') * np.sin(np.linspace(0, 40 * np.pi * d, len(r)) * 9) * 0.6
 def agua(d): r = ruido(d); return np.convolve(r, np.ones(30) / 30, 'same') * 2.0
 def lluvia(d): r = ruido(d); m = (rng.uniform(0, 1, len(r)) > 0.996).astype(float); return np.convolve(m, np.exp(-np.linspace(0, 9, 300)), 'same') * r
-e = E['gancho']; add(fx, cuando(e, 'azúcar', 0.3), pop(), 0.5); add(fx, cuando(e, 'sabor', 0.8), golpe(), 0.8)
-e = E['cucharadas']; t0 = cuando(e, 'dos', 0.3)
-for k in range(3): add(fx, t0 + k * 0.6 + 0.36, lluvia(0.3), 0.5); add(fx, t0 + k * 0.6 + 0.4, clink(), 0.5)
-e = E['tapa']; tt = cuando(e, 'tapa', 0.4)
-for k in range(14): add(fx, tt - 0.3 + k * 0.08 + 0.3, tic(), 0.3)
-e = E['tres']
-for w in ('variedad', 'proceso', 'finca'): add(fx, cuando(e, w, 0.5), pop(), 0.5)
-add(fx, cuando(e, 'finca', 0.8) + 0.4, lluvia(0.8), 0.4)
-e = E['prohibir']; add(fx, cuando(e, 'prohibirla', 0.6), whoosh(), 0.5)
-e = E['sorbo']; add(fx, cuando(e, 'truco', 0.2), pop(), 0.5); add(fx, cuando(e, 'sorbo', 0.5), ding(1320), 0.3)
-e = E['poquito']; add(fx, e['a'], lluvia(e['b'] - e['a']) * 0.4, 0.4); add(fx, cuando(e, 'punto', 0.8), ding(), 0.5)
-e = E['mucha']; tm = cuando(e, 'mucha', 0.4)
-for k in range(36): add(fx, tm - 0.2 + k * 0.03 + 0.25, tic(), 0.15)
-add(fx, cuando(e, 'falta', 0.85), ding(1568), 0.5)
-e = E['comparte']; add(fx, e['a'] + 0.1, pop(), 0.5); d = cuando(e, 'endulza', 0.4); add(fx, d, clink(), 0.4); add(fx, d + 0.6, clink(), 0.4)
-e = E['origen']; tb = cuando(e, 'cuidar', 0.5)
-for k in range(4): add(fx, tb + k * 0.1 + 0.3, golpe(), 0.3)
+def hojas(d): r = ruido(d); return np.convolve(r, np.ones(60) / 60, 'same') * 3 * np.sin(np.linspace(0, np.pi, len(r)))
+e = E['gancho']; add(fx, cuando(e, 'mano', 0.5), golpe(), 0.8); add(fx, cuando(e, 'grano', 0.85), pop(), 0.4)
+e = E['rama']
+for w in ('verdes', 'amarillas', 'rojas', 'pasadas'): add(fx, cuando(e, w, 0.5) - 0.1, pop(), 0.45)
+e = E['listas']; add(fx, cuando(e, 'listas', 0.6), ding(), 0.5)
+e = E['flor']; tf = cuando(e, 'florece', 0.3)
+for k in range(8): add(fx, tf + k * 0.15, tic(), 0.2)
+e = E['azucar']; add(fx, e['a'] + 0.1, pop(), 0.5); add(fx, cuando(e, 'verde', 0.6) - 0.4, pop(), 0.5)
+e = E['sacude']; ts = cuando(e, 'sacudes', 0.3); add(fx, ts, hojas(1.2), 0.6); tt = cuando(e, 'todo', 0.5)
+for k in range(24): add(fx, tt + 0.05 * k + 0.6, tic(), 0.25)
+add(fx, cuando(e, 'pasado', 0.9), golpe(), 0.5)
+e = E['cien']; add(fx, cuando(e, 'cien', 0.3), pop(), 0.5); add(fx, cuando(e, 'áspera', 0.6), alarma(), 0.25)
+e = E['vuelve']; add(fx, cuando(e, 'semanas', 0.7), clink(), 0.5)
+e = E['una']; d0 = cuando(e, 'coge', 0.2)
+for k in range(12): add(fx, d0 + 0.3 + k * 0.38, pop(), 0.3)
+add(fx, cuando(e, 'veinte', 0.8), ding(1568), 0.35)
+e = E['pagas']; add(fx, e['a'] + 0.1, golpe(), 0.4)
+e = E['todavia']; add(fx, cuando(e, 'esta', 0.5), pop(), 0.5)
+e = E['comparte']; add(fx, e['a'] + 0.1, pop(), 0.5); d = cuando(e, 'amigo', 0.4); add(fx, d, clink(), 0.4); add(fx, d + 0.6, clink(), 0.4)
+e = E['origen']
+for k in range(4): add(fx, e['a'] + 0.2 + k * 0.1 + 0.3, golpe(), 0.3)
 add(fx, cuando(e, 'ORIGEN', 0.7), ding(1568), 0.5); add(fx, e['b'] + 0.1, fanfarria(), 0.4)
 
 voz = None
