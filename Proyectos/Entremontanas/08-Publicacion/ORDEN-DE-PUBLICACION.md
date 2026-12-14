@@ -23,7 +23,7 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Mar | NUEVO Cubos de café congelado | Pendiente por producir |
 | Mie | Carrusel · Guía de molienda (`3-Mie-CARRUSEL-Carrusel01-guia-molienda`) | Listo |
 | Jue | Reel · El azúcar esconde el sabor (`4-Jue-REEL-Mito02-azucar`) | Listo |
-| Vie | REAL Finca verificada C.A.F.E. Practices: qué revisan | Pendiente por producir |
+| Vie | Reel · Así se tuesta nuestro café (`5-Vie-REEL-Real02-tueste`) | Listo |
 | Sab | NUEVO Café con proteína: lo probamos | Pendiente por producir |
 | Dom | Reel · La regla de oro de la molienda (`7-Dom-REEL-Escuela05-regla-molienda`) | Listo |
 
@@ -58,7 +58,7 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Lun | Reel · Molido vs. en grano (`1-Lun-REEL-Mito09-molido`) | Listo |
 | Mie | Carrusel · Cómo guardar tu café (`3-Mie-CARRUSEL-Carrusel03-guardar`) | Listo |
 | Jue | Reel · El café tiene variedades, como el vino (`4-Jue-REEL-Escuela02-variedades`) | Listo |
-| Vie | REAL Tueste (con videos originales) | Pendiente por producir |
+| Vie | REAL C.A.F.E. Practices (cuando llegue el certificado) | Pendiente por producir |
 | Dom | Reel · No todo el café colombiano es igual (`7-Dom-REEL-Mito08-igual`) | Listo |
 
 ## Semana 6
@@ -84,6 +84,6 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Mie | Carrusel · Arábica vs. Robusta (`3-Mie-CARRUSEL-Carrusel04-arabica-robusta`) | Listo |
 | Dom | Carrusel · La historia del café en 6 paradas (`7-Dom-CARRUSEL-Carrusel08-historia`) | Listo |
 
-**Listas: 30 piezas · Pendientes por producir: 11.**
+**Listas: 31 piezas · Pendientes por producir: 10.**
 
 Todas cierran con "Comenta ORIGEN": activa la respuesta automática por DM antes de publicar.

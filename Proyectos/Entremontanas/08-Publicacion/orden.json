@@ -192,11 +192,20 @@
  {
   "semana": "Semana-2",
   "dia": "Vie",
-  "tipo": "Pendiente",
-  "titulo": "REAL Finca verificada C.A.F.E. Practices: qué revisan",
-  "archivo": "",
-  "texto": [],
-  "hashtags": ""
+  "tipo": "Reel",
+  "titulo": "Así se tuesta nuestro café",
+  "archivo": "Semana-2/5-Vie-REEL-Real02-tueste.mp4",
+  "texto": [
+   "Así sale nuestro café del tostador. 🔥☕",
+   "1️⃣ Primero, el grano se seca al sol aquí en la finca.",
+   "2️⃣ En el tostador pasa de verde a café y despierta su aroma.",
+   "3️⃣ Al salir, se enfría girando para frenar el tueste en su punto.",
+   "Ese punto es el que le da a tu taza notas a cacao y frutos rojos.",
+   "👉 Recién tostado, para ti. Comenta ORIGEN y te contamos más.",
+   "📌 Síguenos: te mostramos el café desde la finca.",
+   "Encendemos tu día sorbo a sorbo."
+  ],
+  "hashtags": "#CafeDeOrigen #CafeColombiano #TostadoArtesanal #CafeRecienTostado #Entremontañas #CoffeeTok #CafeDeEspecialidad #DelTostadorATuTaza"
  },
  {
   "semana": "Semana-2",
@@ -474,7 +483,7 @@
   "semana": "Semana-5",
   "dia": "Vie",
   "tipo": "Pendiente",
-  "titulo": "REAL Tueste (con videos originales)",
+  "titulo": "REAL C.A.F.E. Practices (cuando llegue el certificado)",
   "archivo": "",
   "texto": [],
   "hashtags": ""
