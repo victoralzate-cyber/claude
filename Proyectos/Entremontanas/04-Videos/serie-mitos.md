@@ -10,7 +10,7 @@ Escenarios ya usados (no repetir): finca, cocina campesina, marquesina con guadu
 | 03 | ¿Por qué se recoge a mano? | cafe.mp4 (55 s) | Ladera de recolección: canasto, rama gigante y mula | serie-03-recoleccion | Listo |
 | 04 | ¿Por qué sabe distinto el café de altura? | entremontañas reel.mp4 (49 s) | Camino de mulas subiendo la montaña con marcas de altura | serie-04-altura | Listo |
 | 05 | El café más oscuro es el más fuerte | (nuevo) | Tostadora de pueblo | mito-05-flat | Listo |
-| 06 | Lavado, honey o natural | entremontañas reel 2.mp4 (59 s) | Beneficiadero: despulpadora, tanque de lavado y camas de secado | serie-06-proceso | En producción |
+| 06 | Lavado, honey o natural | entremontañas reel 2.mp4 (59 s) | Beneficiadero: despulpadora, tanque de lavado y camas de secado | serie-06-proceso | Listo |
 
 Los guiones se conservan tal cual los dijo Lina en los originales. Ajustes:
 - Números escritos en palabras para que la voz los lea bien.

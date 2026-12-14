@@ -6,16 +6,18 @@ import numpy as np
 SR = 48000
 DIR = os.path.dirname(os.path.abspath(__file__))
 FR = [
-    ('gancho', '¿Por qué el café de altura sabe distinto?'),
-    ('misma', 'Es la misma planta, pero allá arriba el grano sale más dulce y con una acidez más viva.'),
-    ('montana', '¿Qué le hace la montaña?'),
-    ('metros', 'Por cada cien metros que subes, el aire se enfría medio grado.'),
-    ('nevera', 'Y con frío, la cereza del café madura más despacio, como una fruta guardada en la nevera.'),
-    ('semanas', 'Puede tardar semanas más en ponerse roja.'),
-    ('azucar', 'Y todo ese tiempo, la planta le sigue mandando azúcar al grano.'),
-    ('pesado', 'Por eso el grano de altura sale más pesado, más lleno, con más azúcar y más acidez.'),
-    ('tueste', 'Cuando lo tuestas, ese azúcar se vuelve caramelo y esa acidez, notas de fruta.'),
-    ('esperar', 'Así que no sabe distinto por magia: sabe distinto porque la montaña lo hizo esperar.'),
+    ('gancho', '¿Por qué el mismo grano de café sabe distinto según cómo se seca?'),
+    ('tres', 'Puede salir limpio, dulce como miel o a fruta madura.'),
+    ('depende', 'Todo depende de cuánta fruta le dejas pegada.'),
+    ('cereza', 'El grano vive dentro de una cereza, envuelto en una capa dulce y pegajosa: el mucílago.'),
+    ('lavado', 'En el lavado, le quitan toda la fruta y lo lavan con agua.'),
+    ('limpia', 'Sale una taza limpia, con acidez brillante, como de mandarina.'),
+    ('honey', 'En el honey, le quitan la cáscara, pero el mucílago se seca pegado al grano.'),
+    ('miel', 'Se pega como miel, de ahí su nombre, y le da más dulzor y cuerpo.'),
+    ('natural', 'En el natural, la cereza se seca entera al sol, hasta un mes,'),
+    ('vino', 'y el grano sale con notas de frutos rojos, casi a vino.'),
+    ('mismo', 'No es otro café: es el mismo grano con más o menos fruta encima.'),
+    ('castillo', 'Por eso nuestro Castillo Honey se seca con su miel puesta.'),
     ('comparte', 'Mándaselo a ese amigo que no arranca sin su café.'),
     ('origen', 'Y escribe ORIGEN.'),
 ]
@@ -118,21 +120,23 @@ def hervor(d): r = ruido(d); m = (rng.uniform(0, 1, len(r)) > 0.997).astype(floa
 def agua(d): r = ruido(d); return np.convolve(r, np.ones(30) / 30, 'same') * 2.0
 def lluvia(d): r = ruido(d); m = (rng.uniform(0, 1, len(r)) > 0.996).astype(float); return np.convolve(m, np.exp(-np.linspace(0, 9, 300)), 'same') * r
 def hojas(d): r = ruido(d); return np.convolve(r, np.ones(60) / 60, 'same') * 3 * np.sin(np.linspace(0, np.pi, len(r)))
-def viento(d): r = ruido(d); return np.convolve(r, np.ones(200) / 200, 'same') * 8 * np.sin(np.linspace(0, np.pi, len(r)))
-e = E['gancho']; add(fx, e['a'], viento(e['b'] - e['a']), 0.4); add(fx, cuando(e, 'distinto', 0.8), golpe(), 0.8)
-e = E['misma']; add(fx, cuando(e, 'misma', 0.2), pop(), 0.4); add(fx, cuando(e, 'dulce', 0.5), ding(1568), 0.3); add(fx, cuando(e, 'viva', 0.85), pop(), 0.4)
-e = E['montana']; add(fx, e['a'] + 0.1, pop(), 0.5); add(fx, e['a'], viento(e['b'] - e['a']), 0.4)
-e = E['metros']; tc = cuando(e, 'cien', 0.3)
-for k in range(5): add(fx, tc + k * (e['b'] - tc - 0.3) / 5, tic(), 0.35)
-add(fx, cuando(e, 'medio', 0.8), ding(), 0.35)
-e = E['nevera']; add(fx, cuando(e, 'nevera', 0.7) - 0.6, whoosh(), 0.5); add(fx, cuando(e, 'nevera', 0.7), ding(2093), 0.25)
-e = E['semanas']
-for k in range(4): add(fx, e['a'] + k * (e['b'] - e['a'] - 0.3) / 4, clink(), 0.35)
-e = E['azucar']; add(fx, cuando(e, 'azúcar', 0.5), ding(1568), 0.35)
-e = E['pesado']; add(fx, e['a'] + 0.2, golpe(), 0.5)
-for w in ('pesado', 'lleno', 'azúcar', 'acidez'): add(fx, cuando(e, w, 0.5), pop(), 0.4)
-e = E['tueste']; add(fx, e['a'], fuego(e['b'] - e['a']), 0.3); add(fx, cuando(e, 'caramelo', 0.5), pop(), 0.5); add(fx, cuando(e, 'fruta', 0.6), ding(1568), 0.35)
-e = E['esperar']; add(fx, cuando(e, 'magia', 0.4), pop(), 0.4); add(fx, cuando(e, 'esperar', 0.85), fanfarria(), 0.25)
+def agua(d): r = ruido(d); return np.convolve(r, np.ones(30) / 30, 'same') * 2.0
+def maquina(d): n = int(d * SR); tt = np.arange(n) / SR; return np.sin(2 * np.pi * 70 * tt) * (0.5 + 0.5 * np.sin(2 * np.pi * 6 * tt)) * 0.6
+e = E['gancho']; add(fx, e['a'], maquina(e['b'] - e['a']), 0.25); add(fx, cuando(e, 'seca', 0.8), golpe(), 0.8)
+e = E['tres']
+for w in ('limpio', 'miel', 'fruta'): add(fx, cuando(e, w, 0.4), pop(), 0.45)
+e = E['depende']
+for k in range(3): add(fx, e['a'] + 0.2 + k * 0.3, pop(), 0.4)
+e = E['cereza']; add(fx, cuando(e, 'cereza', 0.4), pop(), 0.5); add(fx, cuando(e, 'mucílago', 0.7), ding(1320), 0.35)
+e = E['lavado']; add(fx, e['a'], agua(e['b'] - e['a']), 0.3)
+e = E['limpia']; add(fx, cuando(e, 'limpia', 0.3), ding(2093), 0.25); add(fx, cuando(e, 'mandarina', 0.7), pop(), 0.5)
+e = E['honey']; add(fx, e['a'], maquina(e['b'] - e['a']), 0.35); add(fx, cuando(e, 'honey', 0.2), pop(), 0.4)
+e = E['miel']
+for w in ('miel', 'dulzor', 'cuerpo'): add(fx, cuando(e, w, 0.5), pop(), 0.4)
+e = E['natural']; add(fx, cuando(e, 'sol', 0.4), ding(1568), 0.3); add(fx, cuando(e, 'mes', 0.9), clink(), 0.4)
+e = E['vino']; add(fx, cuando(e, 'rojos', 0.5), pop(), 0.5); add(fx, cuando(e, 'vino', 0.85), clink(), 0.5)
+e = E['mismo']; add(fx, cuando(e, 'mismo', 0.6), pop(), 0.4); add(fx, cuando(e, 'fruta', 0.85), ding(), 0.35)
+e = E['castillo']; add(fx, e['a'] + 0.1, golpe(), 0.5); add(fx, cuando(e, 'miel', 0.6), fanfarria(), 0.25)
 e = E['comparte']; add(fx, e['a'] + 0.1, pop(), 0.5); d = cuando(e, 'amigo', 0.4); add(fx, d, clink(), 0.4); add(fx, d + 0.6, clink(), 0.4)
 e = E['origen']
 for k in range(4): add(fx, e['a'] + 0.2 + k * 0.1 + 0.3, golpe(), 0.3)
