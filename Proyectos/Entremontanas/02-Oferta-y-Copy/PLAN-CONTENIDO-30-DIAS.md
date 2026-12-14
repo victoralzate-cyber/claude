@@ -30,13 +30,13 @@ Horario de prueba: 12:00–13:00 o 19:00–21:00. Todos los reels también en Ti
 |---|---|---|---|---|
 | Lun | Reel Mito 05 Café oscuro | Reel Escuela 08 Viaje del café | Reel Escuela 09 Café en Colombia | Reel Mito 04 Altura |
 | Mar | NUEVO: Cold brew casero en 3 pasos | NUEVO: Cubos de café congelado | NUEVO: Café vietnamita con café colombiano | NUEVO: Tónico de café |
-| Mié | Carrusel 02 Mitos | Carrusel 01 Guía de molienda | Carrusel 04 Arábica vs Robusta | Carrusel 07 Etiqueta |
+| Mié | Carrusel 02 Mitos | Carrusel 01 Guía de molienda | NUEVO Carrusel 10: 4 cosas que revisa una verificación de Starbucks en la finca | Carrusel 07 Etiqueta |
 | Jue | Reel Escuela 07 Kaldi | Reel Mito 02 Azúcar | Reel Mito 07 Fruta | Reel Escuela 04 Bourbon Rosado |
-| Vie | REAL: Quiénes somos (finca) | REAL: Cosecha | REAL: Tueste | REAL: Empaque de un pedido |
+| Vie | REAL: Quiénes somos (finca) | REAL: Nuestra finca está verificada por C.A.F.E. Practices de Starbucks: qué revisan | REAL: Cosecha | REAL: Empaque de un pedido |
 | Sáb | NUEVO: Café de cafetería en casa por menos (V60) | NUEVO: ¿Café con proteína? Lo probamos | NUEVO: Prueba a ciegas Honey vs Natural | NUEVO: Resumen del mes + gracias a la comunidad |
 | Dom | Reel Mito 10 Nevera | Reel Escuela 05 Regla de molienda | Reel Escuela 01 Arábica vs Robusta | Reel Mito 01 Agua |
 
-Quedan de reserva para el mes 2: Mitos 03, 06, 08, 09 · Escuela 02, 03, 06 · Carruseles 03, 05, 06, 08.
+Quedan de reserva para el mes 2: Mitos 03, 06, 08, 09 · Escuela 02, 03, 06 · Carruseles 03, 04, 05, 06, 08 · REAL: Tueste.
 
 ## Reglas para cada pieza nueva
 1. Gancho en los primeros 2 s, con texto en pantalla. Variar: error común / afirmación polémica / resultado primero.
@@ -47,3 +47,10 @@ Quedan de reserva para el mes 2: Mitos 03, 06, 08, 09 · Escuela 02, 03, 06 · C
 ## Revisión semanal (15 min, cada lunes)
 Seguidores nuevos · alcance medio · compartidos ÷ alcance · guardados · % del video visto · comentarios ORIGEN.
 Lo que más seguidores trae se repite el mes siguiente en el mismo formato con otro tema.
+
+## Pilar de confianza: certificación de la finca
+La finca está certificada por Starbucks (C.A.F.E. Practices; confirmar certificado y vigencia). Es la prueba de origen que pide la tendencia de transparencia.
+- Bio: añadir "Finca verificada C.A.F.E. Practices ✅".
+- Destacada "Nuestra finca" con el certificado.
+- Gancho reutilizable: "El café de nuestra finca pasa la misma verificación que exige Starbucks… y te lo vendemos directo".
+- Reglas: mencionarlo como dato, sin logo de Starbucks y sin decir que Starbucks recomienda o vende la marca. Aplica a la finca, no a cada bolsa, salvo que el certificado diga lo contrario.
