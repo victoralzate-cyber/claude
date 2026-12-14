@@ -416,7 +416,7 @@ const ESC = {
     const niveles = [[1000, 22], [1200, 21], [1400, 20], [1600, 19], [1800, 18], [2000, 17]];
     const pr = ease((t - cuando(f, 'cien', 0.3)) / (f.b - cuando(f, 'cien', 0.3) - 0.3));
     niveles.forEach(([m, c], i) => { const y = 1780 - i * 220; X.strokeStyle = 'rgba(245,235,213,0.6)'; X.setLineDash([16, 14]); X.lineWidth = 4; X.beginPath(); X.moveTo(80, y); X.lineTo(1000, y); X.stroke(); X.setLineDash([]); txt(m.toLocaleString('es-CO') + ' m', 170, y - 30, 40, M.tinta, 900); });
-    const yy = 1780 - pr * 5 * 220; campesina(560, yy + 20, 'quieto', t, 0.32, 1, pr < 1 ? t * 1.4 : -1);
+    const yy = 1780 - pr * 5 * 220; campesina(700 - (yy - 500) * 0.563 + 60, yy + 20, 'quieto', t, 0.32, 1, pr < 1 ? t * 1.4 : -1);
     est.temp = 22 - pr * 5; est.m = Math.round((1000 + pr * 1000) / 100) * 100;
   },
   nevera(f, t, p) {
