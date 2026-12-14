@@ -12,6 +12,8 @@ Calendario: semana 1, viernes (REAL: quiénes somos / la finca).
 | 11–16,5 s | Bolsa Castillo Honey + grano enfriando | Así llega a tu taza nuestro Castillo Honey: notas a cacao, almendra y frutos rojos. |
 | 16,5–21,6 s | Cierre: logo, "Del árbol a tu taza", botón ORIGEN, lema | Del árbol a tu taza. Comenta ORIGEN y te contamos más. |
 
+Campesina (ilustración plana de la serie) como anfitriona sobre las tomas reales: señala la finca en el gancho, muestra la bolsa y las notas de cata, y saluda en el cierre. Las tomas del tostador quedan limpias.
+
 Audio: voz de Lina + sonido real de las tomas (tostador) a −14 dB bajo la voz. Sin música.
 Gancho nuevo (no "¿Sabías que…?"): contraste con la serie animada.
 
