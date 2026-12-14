@@ -8,11 +8,11 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Día | Pieza | Estado |
 |---|---|---|
 | Lun | Reel · El café más oscuro es el más fuerte (`1-Lun-REEL-Mito05-cafe-oscuro`) | Listo |
-| Mar | NUEVO Cold brew casero en 3 pasos | Pendiente por producir |
+| Mar | Reel · Cold brew casero en 3 pasos (`2-Mar-REEL-Tendencia01-cold-brew`) | Listo |
 | Mie | Carrusel · 5 mitos del café que casi todos creen (`3-Mie-CARRUSEL-Carrusel02-mitos`) | Listo |
 | Jue | Reel · Kaldi y las cabras: el origen del café (`4-Jue-REEL-Escuela07-kaldi`) | Listo |
 | Vie | Reel · Del árbol a tu taza (`5-Vie-REEL-Real01-arbol-a-taza`) | Listo |
-| Sab | NUEVO Café de cafetería en casa por menos (V60) | Pendiente por producir |
+| Sab | Reel · Café de cafetería en casa con V60 (`6-Sab-REEL-Tendencia02-v60-en-casa`) | Listo |
 | Dom | Reel · El café no va en la nevera (`7-Dom-REEL-Mito10-nevera`) | Listo |
 
 ## Semana 2
@@ -84,6 +84,6 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Mie | Carrusel · Arábica vs. Robusta (`3-Mie-CARRUSEL-Carrusel04-arabica-robusta`) | Listo |
 | Dom | Carrusel · La historia del café en 6 paradas (`7-Dom-CARRUSEL-Carrusel08-historia`) | Listo |
 
-**Listas: 28 piezas · Pendientes por producir: 13.**
+**Listas: 30 piezas · Pendientes por producir: 11.**
 
 Todas cierran con "Comenta ORIGEN": activa la respuesta automática por DM antes de publicar.
