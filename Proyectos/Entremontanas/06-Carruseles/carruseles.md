@@ -1,7 +1,7 @@
 # Entremontañas · Plan de carruseles (Instagram / Facebook, 1080x1350)
 
 Mismo universo visual de los videos: ilustración plana, campesina, paleta y tipografías de marca.
-Formato fijo: portada con gancho → contenido (1 idea por lámina) → cierre "Guarda / Escríbenos ORIGEN".
+Formato fijo: portada con gancho → contenido (1 idea por lámina) → cierre "Guarda / Comenta ORIGEN".
 El carrusel es el formato que más se GUARDA y se COMPARTE: ideal para guías y comparativas.
 
 | # | Carrusel | Láminas | Objetivo | Estado |

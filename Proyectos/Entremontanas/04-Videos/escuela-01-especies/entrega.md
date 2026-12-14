@@ -9,7 +9,7 @@ Arábica y Robusta.
 🔸 Arábica: más delicada, crece en la altura y da sabores dulces, frutales y con buena acidez.
 Por eso el café de especialidad es casi siempre Arábica… y el café colombiano es famoso en el mundo por su Arábica suave.
 👉 Mándaselo a quien cree que todo el café es lo mismo.
-Y si quieres probar un Arábica de verdad, escríbenos ORIGEN.
+Y si quieres probar un Arábica de verdad, comenta ORIGEN.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

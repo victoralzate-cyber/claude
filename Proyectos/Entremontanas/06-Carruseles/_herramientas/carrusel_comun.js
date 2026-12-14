@@ -59,7 +59,7 @@ function cierre(titulo, frase) {
   if (logo.complete) { circ(540, 250, 150, M.crema); X.drawImage(logo, 400, 110, 280, 280); }
   tituloLinea(titulo, 500, 80);
   parrafo(frase, 540, 620, 900, 42, M.crema, 600);
-  pildora('Escríbenos la palabra', 540, 780, M.dorado, 44, 1);
+  pildora('Comenta la palabra', 540, 780, M.dorado, 44, 1);
   txt('ORIGEN', 546, 930, 170, 'rgba(0,0,0,0.35)', 900); txt('ORIGEN', 540, 920, 170, M.dorado, 900);
   txt('Encendemos tu día sorbo a sorbo', 540, 1060, 58, M.crema, 400, 'Allura');
   BOLSAS.forEach(([c, nm], i) => bolsa(195 + i * 230, 1320, c, 0.72, nm));

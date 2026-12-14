@@ -7,7 +7,7 @@ let GUION = [
   { id:'especialidad', t:"Por eso el café de especialidad es casi siempre Arábica.", clave:['especialidad','Arábica'] },
   { id:'colombia', t:"Y el café colombiano es famoso en el mundo por su Arábica suave.", clave:['colombiano','suave'] },
   { id:'comparte', t:"Mándaselo a quien cree que todo el café es lo mismo.", clave:['mismo'] },
-  { id:'origen', t:"Y si quieres probar un Arábica de verdad, escríbenos ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres probar un Arábica de verdad, comenta ORIGEN.", clave:['ORIGEN'] }
 ];
 /*ELEM*/
 // ---------- elementos del vivero de chapolas ----------

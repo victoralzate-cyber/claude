@@ -8,7 +8,7 @@ Se llama Bourbon Rosado y se encontró en fincas del Huila, Colombia.
 Es una planta delicada, que produce poco y exige mucho cuidado. Por eso es escasa… y tan buscada.
 En taza es floral, frutal y muy dulce.
 👉 Mándaselo a quien todavía no conoce el Bourbon Rosado.
-Y si quieres probar el nuestro, escríbenos ORIGEN.
+Y si quieres probar el nuestro, comenta ORIGEN.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

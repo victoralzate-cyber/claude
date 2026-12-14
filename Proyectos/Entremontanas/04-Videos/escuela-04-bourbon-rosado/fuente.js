@@ -6,7 +6,7 @@ let GUION = [
   { id:'escasa', t:"Por eso es escasa… y tan buscada.", clave:['escasa','buscada'] },
   { id:'taza', t:"En taza es floral, frutal y muy dulce.", clave:['floral','frutal','dulce'] },
   { id:'comparte', t:"Mándaselo a quien todavía no conoce el Bourbon Rosado.", clave:['Bourbon','Rosado'] },
-  { id:'origen', t:"Y si quieres probar el nuestro, escríbenos ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres probar el nuestro, comenta ORIGEN.", clave:['ORIGEN'] }
 ];
 /*ELEM*/
 // ---------- elementos de la finca del Huila al atardecer ----------

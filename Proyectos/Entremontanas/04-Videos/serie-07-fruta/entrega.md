@@ -10,7 +10,7 @@ Lo que tomas cada mañana empezó siendo una cereza roja en una mata de café:
 🫘 En el centro, normalmente dos semillas que se miran de frente. Esas son los granos de café.
 Por eso el proceso importa tanto: lavado, honey o natural es lo que se hace con esa fruta antes de secar la semilla. Y cada camino deja una huella distinta en tu taza.
 👉 Mándaselo a quien todavía cree que el café nace en un frasco.
-Y si quieres conocer nuestras referencias, escríbenos ORIGEN.
+Y si quieres conocer nuestras referencias, comenta ORIGEN.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

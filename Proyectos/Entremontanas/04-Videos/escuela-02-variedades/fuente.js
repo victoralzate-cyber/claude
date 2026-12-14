@@ -6,7 +6,7 @@ let GUION = [
   { id:'perfiles', t:"Unas son más dulces, otras más florales, otras más frutales.", clave:['dulces','florales','frutales'] },
   { id:'etiqueta', t:"Por eso un buen café no solo te dice de dónde viene, sino qué variedad es.", clave:['dónde','variedad'] },
   { id:'comparte', t:"Mándaselo a quien pide “un café” y ya.", clave:['ya'] },
-  { id:'origen', t:"Y si quieres saber qué variedad hay en cada bolsa, escríbenos ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres saber qué variedad hay en cada bolsa, comenta ORIGEN.", clave:['ORIGEN'] }
 ];
 /*ELEM*/
 // ---------- elementos de la plaza de mercado ----------

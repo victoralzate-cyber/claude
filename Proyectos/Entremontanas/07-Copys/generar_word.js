@@ -9,9 +9,9 @@ P.push(new Paragraph({ children: [new TextRun({ text: 'Encendemos tu día sorbo 
 P.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun('Cómo usar este documento')] }));
 [['Cada pieza trae su ', 'texto para publicar', ' y sus ', 'hashtags', '. Copia y pega tal cual en Instagram, Facebook o TikTok.'],
  ['El nombre del archivo de cada video o carrusel aparece debajo del título para que encuentres la pieza correcta.'],
- ['Todos los copys cierran con el llamado ', '“Escríbenos ORIGEN”', ': prepara una respuesta rápida en DM y WhatsApp para esa palabra.']]
+ ['Todos los copys cierran con el llamado ', '“Comenta ORIGEN”', ': activa una respuesta automática por DM para esa palabra (por ejemplo con ManyChat).']]
   .forEach(ps => P.push(new Paragraph({ numbering: { reference: 'vinetas', level: 0 }, children: ps.map((t, i) => new TextRun({ text: t, bold: i % 2 === 1 })), spacing: { after: 80 } })));
-P.push(new Paragraph({ spacing: { before: 200 }, children: [new TextRun({ text: 'Contenido: 10 reels Mitos y Verdades · 9 reels Escuela de Café · 8 carruseles', color: CAFE, size: 22, bold: true })] }));
+P.push(new Paragraph({ spacing: { before: 200 }, children: [new TextRun({ text: 'Contenido: 10 reels Mitos y Verdades · 9 reels Escuela de Café · 1 video real de la finca · 8 carruseles', color: CAFE, size: 22, bold: true })] }));
 const seccion = (titulo, sub, lista, pref) => {
   P.push(new Paragraph({ children: [new PageBreak()] }));
   P.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(titulo)] }));
@@ -28,6 +28,7 @@ const seccion = (titulo, sub, lista, pref) => {
 };
 seccion('Reels · Serie Mitos y Verdades', '10 videos verticales con la voz de Lina, en ilustración plana.', D.mitos, 'Mito');
 seccion('Reels · Serie Escuela de Café', '9 videos sobre variedades, molienda e historia del café.', D.escuela, 'Escuela');
+seccion('Videos reales · La finca', 'Tomas reales de la finca y el tueste, con la campesina como anfitriona.', D.reales, 'Real');
 seccion('Carruseles', '8 carruseles de 1080x1350. Sube las láminas en orden.', D.carruseles, 'Carrusel');
 const doc = new Document({
   creator: 'Entremontañas', title: 'Entremontañas · Copys para redes sociales',

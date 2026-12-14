@@ -13,7 +13,7 @@ FR = [
     ('monjes', 'Se las llevó a unos monjes, que empezaron a usarlas para aguantar despiertos en sus oraciones.'),
     ('cierto', 'Es una leyenda, pero algo sí es cierto: el café nació en Etiopía.'),
     ('comparte', 'Mándaselo a quien no arranca el día sin su tinto.'),
-    ('origen', 'Y si quieres un café con historia, escríbenos ORIGEN.'),
+    ('origen', 'Y si quieres un café con historia, comenta ORIGEN.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 

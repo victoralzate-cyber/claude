@@ -6,7 +6,7 @@ let GUION = [
   { id:'europa', t:"Siglos después llegó a Europa, y las cafeterías se volvieron lugares de conversación y de ideas.", clave:['Europa','cafeterías','conversación','ideas'] },
   { id:'america', t:"Luego los europeos lo llevaron a sus colonias, y así llegó a América.", clave:['colonias','América'] },
   { id:'comparte', t:"Mándaselo a quien siempre pide moca.", clave:['moca'] },
-  { id:'origen', t:"Y si quieres probar dónde terminó ese viaje, escríbenos ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres probar dónde terminó ese viaje, comenta ORIGEN.", clave:['ORIGEN'] }
 ];
 /*ELEM*/
 // ---------- elementos del puerto antiguo de Moca ----------

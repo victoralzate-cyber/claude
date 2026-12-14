@@ -7,7 +7,7 @@ let GUION = [
   { id:'grueso', t:"Si mueles muy grueso para un método rápido, sale aguado y ácido.", clave:['grueso','rápido','aguado','ácido'] },
   { id:'ajusta', t:"Ajusta la molienda y tu café cambia por completo.", clave:['Ajusta','completo'] },
   { id:'comparte', t:"Mándaselo a quien dice que su café siempre le sale amargo.", clave:['amargo'] },
-  { id:'origen', t:"Y si quieres un café que valga la pena moler bien, escríbenos ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres un café que valga la pena moler bien, comenta ORIGEN.", clave:['ORIGEN'] }
 ];
 /*ELEM*/
 // ---------- elementos de la cocina de la abuela ----------

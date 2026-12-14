@@ -7,7 +7,7 @@ El café también tiene variedades, como el vino tiene uvas 🍒☕
 Típica · Borbón · Caturra · Castillo · Geisha · Bourbon Rosado.
 Desliza y conoce de dónde viene cada una y cómo sabe en taza.
 ¿Cuál quieres probar? Cuéntanos en comentarios 👇
-Y si quieres saber qué variedad hay en cada bolsa, escríbenos ORIGEN.
+Y si quieres saber qué variedad hay en cada bolsa, comenta ORIGEN.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

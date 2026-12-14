@@ -13,7 +13,7 @@ FR = [
     ('grueso', 'Si mueles muy grueso para un método rápido, sale aguado y ácido.'),
     ('ajusta', 'Ajusta la molienda y tu café cambia por completo.'),
     ('comparte', 'Mándaselo a quien dice que su café siempre le sale amargo.'),
-    ('origen', 'Y si quieres un café que valga la pena moler bien, escríbenos ORIGEN.'),
+    ('origen', 'Y si quieres un café que valga la pena moler bien, comenta ORIGEN.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 

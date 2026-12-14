@@ -7,7 +7,7 @@ Del pastor de cabras a tu taza ☕🌍
 Etiopía → Yemen → Moca → Europa → América → Colombia.
 Desliza y recorre el viaje del café en 6 paradas.
 Cada taza tiene historia.
-Si quieres probar un pedacito de esa historia, escríbenos ORIGEN.
+Si quieres probar un pedacito de esa historia, comenta ORIGEN.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

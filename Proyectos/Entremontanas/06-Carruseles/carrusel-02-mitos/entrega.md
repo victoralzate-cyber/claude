@@ -10,7 +10,7 @@ Láminas: slides/slide-01.png a slide-07.png (subir en ese orden)
 4️⃣ La nevera lo conserva → ahí absorbe humedad y olores.
 5️⃣ Molido dura igual → en grano guarda el aroma mucho más.
 👉 Mándaselo a quien todavía cree alguno.
-Y si quieres un café que valga la pena, escríbenos ORIGEN.
+Y si quieres un café que valga la pena, comenta ORIGEN.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

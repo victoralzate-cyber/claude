@@ -7,7 +7,7 @@ let GUION = [
   { id:'monjes', t:"Se las llevó a unos monjes, que empezaron a usarlas para aguantar despiertos en sus oraciones.", clave:['monjes','despiertos','oraciones'] },
   { id:'cierto', t:"Es una leyenda, pero algo sí es cierto: el café nació en Etiopía.", clave:['cierto','Etiopía'] },
   { id:'comparte', t:"Mándaselo a quien no arranca el día sin su tinto.", clave:['tinto'] },
-  { id:'origen', t:"Y si quieres un café con historia, escríbenos ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres un café con historia, comenta ORIGEN.", clave:['ORIGEN'] }
 ];
 /*ELEM*/
 // ---------- elementos del relato de Kaldi (Etiopía) ----------

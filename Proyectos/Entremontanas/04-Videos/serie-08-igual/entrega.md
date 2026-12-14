@@ -9,7 +9,7 @@ Detrás de cada taza hay dos decisiones que lo cambian todo:
 2️⃣ El proceso: lavado, honey o natural. Lo que se hace con la cereza después de cosecharla también cambia tu taza.
 Antes de comprar, pregunta siempre: ¿qué variedad es? ¿qué proceso tiene?
 👉 Mándaselo a quien dice que todo el café sabe igual.
-Y si quieres un café que valga la pena cuidar, escríbenos ORIGEN.
+Y si quieres un café que valga la pena cuidar, comenta ORIGEN.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

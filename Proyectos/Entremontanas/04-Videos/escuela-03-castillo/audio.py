@@ -13,7 +13,7 @@ FR = [
     ('sembrada', 'Hoy es una de las variedades más sembradas del país.'),
     ('taza', 'Y bien cuidada y bien procesada, da una taza dulce, balanceada y con cuerpo.'),
     ('productos', 'Nuestro Castillo Honey y Castillo Natural son prueba de eso.'),
-    ('origen', 'Y si quieres probarlos, escríbenos ORIGEN.'),
+    ('origen', 'Y si quieres probarlos, comenta ORIGEN.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 

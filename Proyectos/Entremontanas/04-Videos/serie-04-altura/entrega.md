@@ -9,7 +9,7 @@ Por cada 100 metros que subes, el aire se enfría medio grado. Con frío, la cer
 Resultado: un grano más pesado, más lleno, con más azúcar y más acidez. Al tostarlo, ese azúcar se vuelve caramelo y esa acidez, notas de fruta.
 No es magia: la montaña lo hizo esperar.
 👉 Mándaselo a ese amigo que no arranca sin su café.
-Y escribe ORIGEN.
+Y comenta ORIGEN.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

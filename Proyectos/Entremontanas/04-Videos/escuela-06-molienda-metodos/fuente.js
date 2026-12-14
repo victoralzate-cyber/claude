@@ -6,7 +6,7 @@ let GUION = [
   { id:'fina', t:"Fina, como sal de mesa: para espresso y greca.", clave:['Fina','espresso','greca'] },
   { id:'extrafina', t:"Y extrafina, casi como harina: para café turco.", clave:['extrafina','harina','turco'] },
   { id:'guarda', t:"Guárdalo para cuando vayas a moler.", clave:['Guárdalo','moler'] },
-  { id:'origen', t:"Y si quieres tu café molido justo para tu método, escríbenos ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres tu café molido justo para tu método, comenta ORIGEN.", clave:['ORIGEN'] }
 ];
 /*ELEM*/
 // ---------- elementos de la barra de café de pueblo ----------

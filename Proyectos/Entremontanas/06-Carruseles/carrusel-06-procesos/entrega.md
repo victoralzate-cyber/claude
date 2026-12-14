@@ -9,7 +9,7 @@ El proceso es lo que se hace con la fruta del café antes de secar el grano:
 🍯 Honey: dulce, redondo y con buen cuerpo.
 ☀️ Natural: frutal, intenso y con mucho cuerpo.
 Nuestro Castillo Honey y Castillo Natural: la misma variedad, dos procesos.
-¿Cuál va contigo? Escríbenos ORIGEN.
+¿Cuál va contigo? Comenta ORIGEN.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

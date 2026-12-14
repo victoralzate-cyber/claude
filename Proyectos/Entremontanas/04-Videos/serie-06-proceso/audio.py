@@ -19,7 +19,7 @@ FR = [
     ('mismo', 'No es otro café: es el mismo grano con más o menos fruta encima.'),
     ('castillo', 'Por eso nuestro Castillo Honey se seca con su miel puesta.'),
     ('comparte', 'Mándaselo a ese amigo que no arranca sin su café.'),
-    ('origen', 'Y escribe ORIGEN.'),
+    ('origen', 'Y comenta ORIGEN.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 

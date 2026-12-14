@@ -16,7 +16,7 @@ FR = [
     ('comprar', 'Por eso, antes de comprar, pregunta siempre dos cosas:'),
     ('lista', 'qué variedad es y qué proceso tiene.'),
     ('comparte', 'Mándaselo a quien dice que todo el café sabe igual.'),
-    ('origen', 'Y si quieres un café que valga la pena cuidar, escríbenos ORIGEN.'),
+    ('origen', 'Y si quieres un café que valga la pena cuidar, comenta ORIGEN.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 

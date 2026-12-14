@@ -8,7 +8,7 @@ Dentro del Arábica hay muchas: Típica, Borbón, Caturra, Castillo, Geisha…
 Y cada una cambia el sabor de tu taza: unas más dulces, otras más florales, otras más frutales.
 Por eso un buen café no solo te dice de dónde viene, sino qué variedad es.
 👉 Mándaselo a quien pide "un café" y ya.
-Y si quieres saber qué variedad hay en cada bolsa, escríbenos ORIGEN.
+Y si quieres saber qué variedad hay en cada bolsa, comenta ORIGEN.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

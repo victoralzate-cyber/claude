@@ -12,7 +12,7 @@ FR = [
     ('escasa', 'Por eso es escasa… y tan buscada.'),
     ('taza', 'En taza es floral, frutal y muy dulce.'),
     ('comparte', 'Mándaselo a quien todavía no conoce el Bourbon Rosado.'),
-    ('origen', 'Y si quieres probar el nuestro, escríbenos ORIGEN.'),
+    ('origen', 'Y si quieres probar el nuestro, comenta ORIGEN.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 

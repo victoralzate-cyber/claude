@@ -8,7 +8,7 @@ De Etiopía, el café cruzó el mar hasta Yemen, donde empezaron a cultivarlo. Y
 Siglos después llegó a Europa, y las cafeterías se volvieron lugares de conversación y de ideas.
 Luego los europeos lo llevaron a sus colonias, y así llegó a América.
 👉 Mándaselo a quien siempre pide moca.
-Y si quieres probar dónde terminó ese viaje, escríbenos ORIGEN.
+Y si quieres probar dónde terminó ese viaje, comenta ORIGEN.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

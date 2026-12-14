@@ -10,7 +10,7 @@ Lo quemado amarga y tapa el sabor de la montaña.
 Y ojo: no tiene más cafeína.
 La fuerza está en cuánto café usas, no en el color.
 En Entremontañas lo tostamos con paciencia, para que lo sientas todo.
-¿Quieres probarlo? Escribe ORIGEN.
+¿Quieres probarlo? Comenta ORIGEN.
 
 Ajustes sugeridos: Stability 45 · Similarity 75 · Style 20 · Speed 1.05 · Descargar en MP3.
 
@@ -18,7 +18,7 @@ Ajustes sugeridos: Stability 45 · Similarity 75 · Style 20 · Speed 1.05 · De
 ¿Café negro, negro = café fuerte? ☕ Mito.
 El tueste oscuro no tiene más cafeína: solo sabe a quemado y tapa el sabor de la montaña.
 En Entremontañas tostamos con paciencia para que sientas el cacao, la almendra y los frutos rojos de cada origen.
-👉 Escribe ORIGEN y te contamos cómo probarlo.
+👉 Comenta ORIGEN y te contamos cómo probarlo.
 Encendemos tu día, sorbo a sorbo.
 
 ## 3. Hashtags

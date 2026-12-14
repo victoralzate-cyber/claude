@@ -16,7 +16,7 @@ FR = [
     ('caminos', 'Lavado, honey o natural es lo que se hace con esa fruta antes de secar la semilla.'),
     ('huella', 'Y cada camino deja una huella distinta en tu taza.'),
     ('frasco', 'Mándaselo a quien todavía cree que el café nace en un frasco.'),
-    ('origen', 'Y si quieres conocer nuestras referencias, escríbenos ORIGEN.'),
+    ('origen', 'Y si quieres conocer nuestras referencias, comenta ORIGEN.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 

@@ -11,7 +11,7 @@ Todo depende de cuánta fruta le dejas pegada:
 No es otro café: es el mismo grano con más o menos fruta encima.
 Por eso nuestro Castillo Honey se seca con su miel puesta.
 👉 Mándaselo a ese amigo que no arranca sin su café.
-Y escribe ORIGEN.
+Y comenta ORIGEN.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

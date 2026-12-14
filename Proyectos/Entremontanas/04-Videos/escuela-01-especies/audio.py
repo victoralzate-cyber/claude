@@ -13,7 +13,7 @@ FR = [
     ('especialidad', 'Por eso el café de especialidad es casi siempre Arábica.'),
     ('colombia', 'Y el café colombiano es famoso en el mundo por su Arábica suave.'),
     ('comparte', 'Mándaselo a quien cree que todo el café es lo mismo.'),
-    ('origen', 'Y si quieres probar un Arábica de verdad, escríbenos ORIGEN.'),
+    ('origen', 'Y si quieres probar un Arábica de verdad, comenta ORIGEN.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 

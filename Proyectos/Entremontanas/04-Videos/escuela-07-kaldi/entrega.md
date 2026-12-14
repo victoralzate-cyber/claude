@@ -8,7 +8,7 @@ Cuentan que en Etiopía un pastor llamado Kaldi vio a sus cabras saltar y no dor
 Las probó… y él también sintió la energía. Se las llevó a unos monjes, que empezaron a usarlas para aguantar despiertos en sus oraciones.
 Es una leyenda, pero algo sí es cierto: el café nació en Etiopía.
 👉 Mándaselo a quien no arranca el día sin su tinto.
-Y si quieres un café con historia, escríbenos ORIGEN.
+Y si quieres un café con historia, comenta ORIGEN.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

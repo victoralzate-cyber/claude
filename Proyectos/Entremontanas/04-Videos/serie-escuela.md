@@ -1,7 +1,7 @@
 # Entremontañas · Serie 2 · "Escuela de Café" (ilustración plana)
 
 Mismo formato que Mitos y Verdades: campesina narradora, voz de Lina, sin música, efectos suaves,
-subtítulos palabra por palabra, escenario nuevo en cada episodio, cierre "Escríbenos ORIGEN".
+subtítulos palabra por palabra, escenario nuevo en cada episodio, cierre "Comenta ORIGEN".
 Duración objetivo: 30–40 s. Cada línea del guion = una frase de voz (frases.json).
 
 | # | Bloque | Tema | Escenario nuevo | Carpeta | Estado |
@@ -26,7 +26,7 @@ Duración objetivo: 30–40 s. Cada línea del guion = una frase de voz (frases.
 - Por eso el café de especialidad es casi siempre Arábica.
 - Y el café colombiano es famoso en el mundo por su Arábica suave.
 - Mándaselo a quien cree que todo el café es lo mismo.
-- Y si quieres probar un Arábica de verdad, escríbenos ORIGEN.
+- Y si quieres probar un Arábica de verdad, comenta ORIGEN.
 
 ## 02 · El café tiene variedades, como el vino
 - ¿Sabías que el café tiene variedades, igual que el vino tiene uvas?
@@ -35,7 +35,7 @@ Duración objetivo: 30–40 s. Cada línea del guion = una frase de voz (frases.
 - Unas son más dulces, otras más florales, otras más frutales.
 - Por eso un buen café no solo te dice de dónde viene, sino qué variedad es.
 - Mándaselo a quien pide "un café" y ya.
-- Y si quieres saber qué variedad hay en cada bolsa, escríbenos ORIGEN.
+- Y si quieres saber qué variedad hay en cada bolsa, comenta ORIGEN.
 
 ## 03 · Castillo: la variedad que salvó cosechas
 - ¿Sabías que la variedad Castillo nació para proteger el café colombiano?
@@ -45,7 +45,7 @@ Duración objetivo: 30–40 s. Cada línea del guion = una frase de voz (frases.
 - Hoy es una de las variedades más sembradas del país.
 - Y bien cuidada y bien procesada, da una taza dulce, balanceada y con cuerpo.
 - Nuestro Castillo Honey y Castillo Natural son prueba de eso.
-- Y si quieres probarlos, escríbenos ORIGEN.
+- Y si quieres probarlos, comenta ORIGEN.
 
 ## 04 · Bourbon Rosado: la joya del Huila
 - ¿Sabías que existe un café cuyas cerezas maduran rosadas, no rojas?
@@ -54,7 +54,7 @@ Duración objetivo: 30–40 s. Cada línea del guion = una frase de voz (frases.
 - Por eso es escasa… y tan buscada.
 - En taza es floral, frutal y muy dulce.
 - Mándaselo a quien todavía no conoce el Bourbon Rosado.
-- Y si quieres probar el nuestro, escríbenos ORIGEN.
+- Y si quieres probar el nuestro, comenta ORIGEN.
 
 ## 05 · La regla de oro de la molienda
 - ¿Sabías que la molienda puede arruinar un buen café?
@@ -64,7 +64,7 @@ Duración objetivo: 30–40 s. Cada línea del guion = una frase de voz (frases.
 - Si mueles muy grueso para un método rápido, sale aguado y ácido.
 - Ajusta la molienda y tu café cambia por completo.
 - Mándaselo a quien dice que su café siempre le sale amargo.
-- Y si quieres un café que valga la pena moler bien, escríbenos ORIGEN.
+- Y si quieres un café que valga la pena moler bien, comenta ORIGEN.
 
 ## 06 · Qué molienda va con cada método
 - ¿Sabías que cada forma de preparar café necesita su propia molienda?
@@ -73,7 +73,7 @@ Duración objetivo: 30–40 s. Cada línea del guion = una frase de voz (frases.
 - Fina, como sal de mesa: para espresso y greca.
 - Y extrafina, casi como harina: para café turco.
 - Guárdalo para cuando vayas a moler.
-- Y si quieres tu café molido justo para tu método, escríbenos ORIGEN.
+- Y si quieres tu café molido justo para tu método, comenta ORIGEN.
 
 ## 07 · Kaldi y las cabras
 - ¿Sabías que, según la leyenda, el café lo descubrieron unas cabras?
@@ -83,7 +83,7 @@ Duración objetivo: 30–40 s. Cada línea del guion = una frase de voz (frases.
 - Se las llevó a unos monjes, que empezaron a usarlas para aguantar despiertos en sus oraciones.
 - Es una leyenda, pero algo sí es cierto: el café nació en Etiopía.
 - Mándaselo a quien no arranca el día sin su tinto.
-- Y si quieres un café con historia, escríbenos ORIGEN.
+- Y si quieres un café con historia, comenta ORIGEN.
 
 ## 08 · De Etiopía al mundo
 - ¿Sabías por qué existe el café "moca"?
@@ -92,7 +92,7 @@ Duración objetivo: 30–40 s. Cada línea del guion = una frase de voz (frases.
 - Siglos después llegó a Europa, y las cafeterías se volvieron lugares de conversación y de ideas.
 - Luego los europeos lo llevaron a sus colonias, y así llegó a América.
 - Mándaselo a quien siempre pide moca.
-- Y si quieres probar dónde terminó ese viaje, escríbenos ORIGEN.
+- Y si quieres probar dónde terminó ese viaje, comenta ORIGEN.
 
 ## 09 · Cómo llegó el café a Colombia
 - ¿Sabías que el café llegó a Colombia hace casi trescientos años?
@@ -102,4 +102,4 @@ Duración objetivo: 30–40 s. Cada línea del guion = una frase de voz (frases.
 - Así se fue regando por las montañas.
 - Hoy lo cultivan más de quinientas mil familias en todo el país.
 - Mándaselo a alguien que ama a Colombia.
-- Y si quieres probar un pedacito de esa historia, escríbenos ORIGEN.
+- Y si quieres probar un pedacito de esa historia, comenta ORIGEN.

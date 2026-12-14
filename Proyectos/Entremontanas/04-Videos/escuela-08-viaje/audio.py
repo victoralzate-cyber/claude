@@ -12,7 +12,7 @@ FR = [
     ('europa', 'Siglos después llegó a Europa, y las cafeterías se volvieron lugares de conversación y de ideas.'),
     ('america', 'Luego los europeos lo llevaron a sus colonias, y así llegó a América.'),
     ('comparte', 'Mándaselo a quien siempre pide moca.'),
-    ('origen', 'Y si quieres probar dónde terminó ese viaje, escríbenos ORIGEN.'),
+    ('origen', 'Y si quieres probar dónde terminó ese viaje, comenta ORIGEN.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 

@@ -9,7 +9,7 @@ Video: Entremontanas-Escuela06-molienda-por-metodo.mp4 (25 s, 1080x1920, voz de 
 🔸 Fina (como sal de mesa): espresso y greca.
 🔸 Extrafina (casi como harina): café turco.
 📌 Guárdalo para cuando vayas a moler.
-Y si quieres tu café molido justo para tu método, escríbenos ORIGEN.
+Y si quieres tu café molido justo para tu método, comenta ORIGEN.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

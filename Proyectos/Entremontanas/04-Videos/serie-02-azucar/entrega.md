@@ -11,7 +11,7 @@ No se trata de prohibirla. El truco:
 3. Encuentra tu punto.
 Y si un café solo se puede tomar con mucha azúcar… a lo mejor no es azúcar lo que le falta.
 👉 Mándaselo a quien endulza el café antes de probarlo.
-Y si quieres un café que valga la pena cuidar, escríbenos ORIGEN.
+Y si quieres un café que valga la pena cuidar, comenta ORIGEN.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

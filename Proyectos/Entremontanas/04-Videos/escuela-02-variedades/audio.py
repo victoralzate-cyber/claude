@@ -12,7 +12,7 @@ FR = [
     ('perfiles', 'Unas son más dulces, otras más florales, otras más frutales.'),
     ('etiqueta', 'Por eso un buen café no solo te dice de dónde viene, sino qué variedad es.'),
     ('comparte', 'Mándaselo a quien pide “un café” y ya.'),
-    ('origen', 'Y si quieres saber qué variedad hay en cada bolsa, escríbenos ORIGEN.'),
+    ('origen', 'Y si quieres saber qué variedad hay en cada bolsa, comenta ORIGEN.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 

@@ -7,7 +7,7 @@ let GUION = [
   { id:'regando', t:"Así se fue regando por las montañas.", clave:['regando','montañas'] },
   { id:'familias', t:"Hoy lo cultivan más de quinientas mil familias en todo el país.", clave:['quinientas','mil','familias'] },
   { id:'comparte', t:"Mándaselo a alguien que ama a Colombia.", clave:['Colombia'] },
-  { id:'origen', t:"Y si quieres probar un pedacito de esa historia, escríbenos ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres probar un pedacito de esa historia, comenta ORIGEN.", clave:['ORIGEN'] }
 ];
 /*ELEM*/
 // ---------- elementos de la plaza de pueblo con iglesia ----------

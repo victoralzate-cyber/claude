@@ -17,7 +17,7 @@ FR = [
     ('tueste', 'Cuando lo tuestas, ese azúcar se vuelve caramelo y esa acidez, notas de fruta.'),
     ('esperar', 'Así que no sabe distinto por magia: sabe distinto porque la montaña lo hizo esperar.'),
     ('comparte', 'Mándaselo a ese amigo que no arranca sin su café.'),
-    ('origen', 'Y escribe ORIGEN.'),
+    ('origen', 'Y comenta ORIGEN.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 

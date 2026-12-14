@@ -15,7 +15,7 @@ FR = [
     ('poquito', 'Después, si quieres, agrega poquito a poquito hasta encontrar tu punto.'),
     ('mucha', 'Y si un café solo se puede tomar con mucha azúcar, a lo mejor no es azúcar lo que le falta.'),
     ('comparte', 'Mándaselo a quien endulza el café antes de probarlo.'),
-    ('origen', 'Y si quieres un café que valga la pena cuidar, escríbenos ORIGEN.'),
+    ('origen', 'Y si quieres un café que valga la pena cuidar, comenta ORIGEN.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 

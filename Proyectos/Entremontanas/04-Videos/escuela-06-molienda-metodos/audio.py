@@ -12,7 +12,7 @@ FR = [
     ('fina', 'Fina, como sal de mesa: para espresso y greca.'),
     ('extrafina', 'Y extrafina, casi como harina: para café turco.'),
     ('guarda', 'Guárdalo para cuando vayas a moler.'),
-    ('origen', 'Y si quieres tu café molido justo para tu método, escríbenos ORIGEN.'),
+    ('origen', 'Y si quieres tu café molido justo para tu método, comenta ORIGEN.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 

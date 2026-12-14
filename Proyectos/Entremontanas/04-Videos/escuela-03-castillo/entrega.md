@@ -8,7 +8,7 @@ La roya es un hongo que ataca las hojas del cafeto y puede acabar con una cosech
 Investigadores colombianos de Cenicafé crearon una planta resistente y la llamaron Castillo, en honor al científico Jaime Castillo.
 Hoy es una de las variedades más sembradas del país. Bien cuidada y bien procesada, da una taza dulce, balanceada y con cuerpo.
 Nuestro Castillo Honey y Castillo Natural son prueba de eso.
-Si quieres probarlos, escríbenos ORIGEN.
+Si quieres probarlos, comenta ORIGEN.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

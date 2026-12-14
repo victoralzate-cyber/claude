@@ -58,7 +58,7 @@ function escOrigen(f, t) {
 function hudOrigen(f, t) {
   const a = ease((t - f.a) / 0.5);
   if (logo.complete) { X.save(); X.globalAlpha = a; circ(540, 760, 205, M.crema); X.drawImage(logo, 540 - 190, 760 - 190, 380, 380); X.restore(); }
-  pildora('Escríbenos la palabra', 540, 1070, M.dorado, 48, (t - f.a - 0.2) / 0.35);
+  pildora('Comenta la palabra', 540, 1070, M.dorado, 48, (t - f.a - 0.2) / 0.35);
   const tO = cuando(f, 'ORIGEN', 0.7), k = back((t - tO) / 0.4);
   if (t > tO) { X.save(); X.translate(540, 1250); X.scale(k, k); txt('ORIGEN', 6, 10, 190, 'rgba(0,0,0,0.35)', 900); txt('ORIGEN', 0, 0, 190, M.dorado, 900); X.restore(); }
   txt('Encendemos tu día sorbo a sorbo', 540, 1420, 64, M.crema, 400, 'Allura');

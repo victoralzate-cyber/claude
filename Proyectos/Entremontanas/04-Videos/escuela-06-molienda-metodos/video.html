@@ -24,7 +24,7 @@ let GUION = [
   { id:'fina', t:"Fina, como sal de mesa: para espresso y greca.", clave:['Fina','espresso','greca'] },
   { id:'extrafina', t:"Y extrafina, casi como harina: para café turco.", clave:['extrafina','harina','turco'] },
   { id:'guarda', t:"Guárdalo para cuando vayas a moler.", clave:['Guárdalo','moler'] },
-  { id:'origen', t:"Y si quieres tu café molido justo para tu método, escríbenos ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres tu café molido justo para tu método, comenta ORIGEN.", clave:['ORIGEN'] }
 ];
 let DUR = 0;
 (function () { let t = 0.2; GUION.forEach(f => { const pal = f.t.split(/\s+/), dur = pal.length / 2.8 + 0.3, tot = pal.reduce((a, p) => a + p.length + 2, 0); let c = 0; f.pal = pal.map(p => { const a = t + 0.1 + (dur - 0.3) * c / tot; c += p.length + 2; return { p, a }; }); f.a = t; f.b = t + dur; t += dur; }); DUR = t + 1.4; })();
@@ -55,6 +55,9 @@ function campesina(x, y, pose = 'quieto', t = 0, s = 1, dir = 1, paso = -1) {
   rr(-48 + pA * 0.3, -120, 26, 112, 12, M.pielS); rr(22 - pA * 0.3, -120, 26, 112, 12, M.pielS);
   elip(-38 + pA * 0.6, -10, 32, 14, '#2a1d14'); elip(38 - pA * 0.6, -10, 32, 14, '#2a1d14');
   X.translate(0, resp);
+  // cabello largo por detrás del cuerpo
+  elip(0, -500, 76, 82, M.pelo);
+  rr(-76, -500, 152, 120, 34, M.pelo);
   // trenza por detrás (lado contrario al que señala)
   const trenza = [[-62, -470], [-70, -430], [-74, -392], [-76, -356], [-76, -322]];
   trenza.forEach(([a, b], i) => elip(a, b, 20 - i, 22, i % 2 ? '#3a2416' : M.pelo));
@@ -83,8 +86,6 @@ function campesina(x, y, pose = 'quieto', t = 0, s = 1, dir = 1, paso = -1) {
   X.strokeStyle = M.rojo; X.lineWidth = 9; X.beginPath(); X.arc(0, -428, 34, 0.15 * Math.PI, 0.85 * Math.PI); X.stroke();
   // cuello y cabeza
   rr(-16, -458, 32, 40, 10, M.pielS);
-  elip(0, -500, 76, 82, M.pelo);                        // cabello detrás
-  rr(-76, -500, 152, 90, 30, M.pelo);
   circ(0, -512, 62, M.piel);
   X.fillStyle = M.pelo; X.beginPath(); X.ellipse(0, -545, 64, 40, 0, Math.PI, 2 * Math.PI); X.fill();   // flequillo
   X.beginPath(); X.ellipse(-30, -548, 40, 22, 0.4, 0, Math.PI * 2); X.fill();
@@ -577,7 +578,7 @@ function escOrigen(f, t) {
 function hudOrigen(f, t) {
   const a = ease((t - f.a) / 0.5);
   if (logo.complete) { X.save(); X.globalAlpha = a; circ(540, 760, 205, M.crema); X.drawImage(logo, 540 - 190, 760 - 190, 380, 380); X.restore(); }
-  pildora('Escríbenos la palabra', 540, 1070, M.dorado, 48, (t - f.a - 0.2) / 0.35);
+  pildora('Comenta la palabra', 540, 1070, M.dorado, 48, (t - f.a - 0.2) / 0.35);
   const tO = cuando(f, 'ORIGEN', 0.7), k = back((t - tO) / 0.4);
   if (t > tO) { X.save(); X.translate(540, 1250); X.scale(k, k); txt('ORIGEN', 6, 10, 190, 'rgba(0,0,0,0.35)', 900); txt('ORIGEN', 0, 0, 190, M.dorado, 900); X.restore(); }
   txt('Encendemos tu día sorbo a sorbo', 540, 1420, 64, M.crema, 400, 'Allura');

@@ -13,7 +13,7 @@ FR = [
     ('regando', 'Así se fue regando por las montañas.'),
     ('familias', 'Hoy lo cultivan más de quinientas mil familias en todo el país.'),
     ('comparte', 'Mándaselo a alguien que ama a Colombia.'),
-    ('origen', 'Y si quieres probar un pedacito de esa historia, escríbenos ORIGEN.'),
+    ('origen', 'Y si quieres probar un pedacito de esa historia, comenta ORIGEN.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 

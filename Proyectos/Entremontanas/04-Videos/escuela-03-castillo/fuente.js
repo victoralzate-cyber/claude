@@ -7,7 +7,7 @@ let GUION = [
   { id:'sembrada', t:"Hoy es una de las variedades más sembradas del país.", clave:['sembradas','país'] },
   { id:'taza', t:"Y bien cuidada y bien procesada, da una taza dulce, balanceada y con cuerpo.", clave:['dulce','balanceada','cuerpo'] },
   { id:'productos', t:"Nuestro Castillo Honey y Castillo Natural son prueba de eso.", clave:['Honey','Natural'] },
-  { id:'origen', t:"Y si quieres probarlos, escríbenos ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres probarlos, comenta ORIGEN.", clave:['ORIGEN'] }
 ];
 /*ELEM*/
 // ---------- elementos del cafetal experimental ----------
