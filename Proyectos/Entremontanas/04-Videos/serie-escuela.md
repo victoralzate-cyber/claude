@@ -6,15 +6,15 @@ Duración objetivo: 30–40 s. Cada línea del guion = una frase de voz (frases.
 
 | # | Bloque | Tema | Escenario nuevo | Carpeta | Estado |
 |---|---|---|---|---|---|
-| 01 | Variedades | Arábica vs. Robusta | Vivero de chapolas | escuela-01-especies | Guion |
-| 02 | Variedades | El café tiene variedades, como el vino | Plaza de mercado | escuela-02-variedades | Guion |
-| 03 | Variedades | Castillo: la variedad que salvó cosechas | Cafetal experimental | escuela-03-castillo | Guion |
-| 04 | Variedades | Bourbon Rosado: la joya del Huila | Finca del Huila al atardecer | escuela-04-bourbon-rosado | Guion |
-| 05 | Molienda | La regla de oro de la molienda | Cocina de la abuela | escuela-05-regla-molienda | Guion |
-| 06 | Molienda | Qué molienda va con cada método | Barra de café de pueblo | escuela-06-molienda-metodos | Guion |
-| 07 | Historia | Kaldi y las cabras: el origen del café | Montañas de Etiopía (relato junto al fogón) | escuela-07-kaldi | Guion |
-| 08 | Historia | De Etiopía al mundo (y por qué existe el "moca") | Puerto antiguo de Moca | escuela-08-viaje | Guion |
-| 09 | Historia | Cómo llegó el café a Colombia | Plaza de pueblo con iglesia | escuela-09-colombia | Guion |
+| 01 | Variedades | Arábica vs. Robusta | Vivero de chapolas | escuela-01-especies | Listo |
+| 02 | Variedades | El café tiene variedades, como el vino | Plaza de mercado | escuela-02-variedades | Listo |
+| 03 | Variedades | Castillo: la variedad que salvó cosechas | Cafetal experimental | escuela-03-castillo | Listo |
+| 04 | Variedades | Bourbon Rosado: la joya del Huila | Finca del Huila al atardecer | escuela-04-bourbon-rosado | Listo |
+| 05 | Molienda | La regla de oro de la molienda | Cocina de la abuela | escuela-05-regla-molienda | Listo |
+| 06 | Molienda | Qué molienda va con cada método | Barra de café de pueblo | escuela-06-molienda-metodos | Listo |
+| 07 | Historia | Kaldi y las cabras: el origen del café | Montañas de Etiopía (relato junto al fogón) | escuela-07-kaldi | Listo |
+| 08 | Historia | De Etiopía al mundo (y por qué existe el "moca") | Puerto antiguo de Moca | escuela-08-viaje | Listo |
+| 09 | Historia | Cómo llegó el café a Colombia | Plaza de pueblo con iglesia | escuela-09-colombia | Listo |
 
 ---
 

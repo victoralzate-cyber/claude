@@ -546,7 +546,7 @@ function planta(x, y, s, t, tipo = 'arabica', fruto = 'roja') {
       for (let j = 1; j <= 3; j++) { const px = sg * l * j / 3.2, py = yy + 30 * j / 3.2;
         if (rob) { hojaAncha(px, py, sg > 0 ? -0.9 : Math.PI + 0.9, 120, '#4a7a33'); hojaAncha(px, py, sg > 0 ? 0.7 : Math.PI - 0.7, 105, '#5b8d3d'); }
         else { hojaR(px, py, sg > 0 ? -0.7 : Math.PI + 0.7, 85); hojaR(px, py, sg > 0 ? 0.6 : Math.PI - 0.6, 75); }
-        const nc = rob ? 5 : 2; for (let c = 0; c < nc; c++) circ(px + (c - (nc - 1) / 2) * 14, py + 16 + (c % 2) * 10, rob ? 11 : 13, CER[fruto]);
+        const nc = rob ? 4 : (j === 2 ? 2 : 0); for (let c = 0; c < nc; c++) circ(px + (c - (nc - 1) / 2) * 13, py + 16 + (c % 2) * 9, rob ? 10 : 14, CER[fruto]);
       }
     });
   }
@@ -585,6 +585,30 @@ function hudOrigen(f, t) {
 }
 // lista de píldoras que aparecen con su palabra: [[palabra, texto, x, y, color]]
 function pildoras(f, t, L, tam = 42) { L.forEach(([w, n, x, y, c]) => pildora(n, x, y, c || M.verde, tam, (t - cuando(f, w, 0.5)) / 0.35)); }
+// subtítulos que se encogen si una línea no cabe en el ancho (palabras largas)
+function subtitulos(f, t) {
+  const pal = f.pal; if (t < pal[0].a) return;
+  let i = pal.findIndex((p, j) => t >= p.a && (j === pal.length - 1 || t < pal[j + 1].a)); if (i < 0) i = pal.length - 1;
+  const ini = Math.floor(i / 4) * 4, bloque = pal.slice(ini, ini + 4), claves = f.clave.map(norm);
+  const lineas = bloque.length > 2 ? [bloque.slice(0, Math.ceil(bloque.length / 2)), bloque.slice(Math.ceil(bloque.length / 2))] : [bloque];
+  lineas.forEach((ln, li) => {
+    X.font = '900 92px Mont'; const sp = 26, ws = ln.map(p => X.measureText(p.p).width), tot = ws.reduce((a, b) => a + b, 0) + sp * (ln.length - 1);
+    let xx = 540 - tot / 2; const yy = 300 + li * 112; const fit = Math.min(1, 1000 / tot); X.save(); X.translate(540, yy); X.scale(fit, fit); X.translate(-540, -yy);
+    ln.forEach((p, k) => {
+      const idx = ini + (li ? lineas[0].length : 0) + k;
+      if (idx <= i) {
+        const es = claves.includes(norm(p.p)), sc = 0.75 + 0.25 * back((t - p.a) / 0.14);
+        X.save(); X.translate(xx + ws[k] / 2, yy); X.scale(sc, sc);
+        txt(p.p, 4, 7, 92, 'rgba(20,12,6,0.55)', 900);
+        if (es) { X.font = '900 92px Mont'; const w = X.measureText(p.p).width; rr(-w / 2 - 16, -58, w + 32, 116, 22, M.dorado); txt(p.p, 0, 4, 92, M.tinta, 900); }
+        else { X.font = '900 92px Mont'; X.textAlign = 'center'; X.textBaseline = 'middle'; X.lineJoin = 'round'; X.strokeStyle = 'rgba(34,23,15,0.9)'; X.lineWidth = 14; X.strokeText(p.p, 0, 0); txt(p.p, 0, 0, 92, M.crema, 900); }
+        X.restore();
+      }
+      xx += ws[k] + sp;
+    });
+    X.restore();
+  });
+}
 
 // ---------- elementos del vivero de chapolas ----------
 function vivero(t) {
@@ -603,7 +627,7 @@ function barrasCafeina(x, y, k) {
   txt('CAFEÍNA', x - 390, y - 85, 32, M.dorado, 800, 'Mont', 'left');
   txt('Arábica', x - 390, y - 20, 38, M.crema, 800, 'Mont', 'left'); rr(x - 160, y - 44, 280 * k, 46, 23, '#8fbf6a');
   txt('Robusta', x - 390, y + 66, 38, M.crema, 800, 'Mont', 'left'); rr(x - 160, y + 42, 560 * k, 46, 23, '#d9822b');
-  if (k > 0.95) { txt('1x', x - 160 + 280 + 50, y - 20, 36, M.crema, 900); }
+  if (k > 0.95) { txt('1x', x + 170, y - 20, 36, M.crema, 900); txt('2x', x + 360, y + 66, 36, M.tinta, 900); }
 }
 // ---------- escenas ----------
 const est = {};
