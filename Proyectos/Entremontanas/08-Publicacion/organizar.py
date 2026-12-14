@@ -12,10 +12,11 @@ def m(n): return ('reel', f'Mito{n:02d}', MITO[n], C['mitos'][n - 1])
 def e(n): return ('reel', f'Escuela{n:02d}', ESC[n], C['escuela'][n - 1])
 def k(n): return ('carrusel', f'Carrusel{n:02d}', CAR[n], C['carruseles'][n - 1])
 def r(n): return ('reel', f'Real{n:02d}', 'real-01-arbol-a-taza', C['reales'][n - 1])
+def tn(n): return ('reel', f'Tendencia{n:02d}', ['tendencia-01-cold-brew', 'tendencia-02-v60-en-casa'][n - 1], C['tendencias'][n - 1])
 def p(t): return ('pendiente', t, None, None)
 DIAS = ['1-Lun', '2-Mar', '3-Mie', '4-Jue', '5-Vie', '6-Sab', '7-Dom']
 SEM = {
- 'Semana-1': [m(5), p('NUEVO Cold brew casero en 3 pasos'), k(2), e(7), r(1), p('NUEVO Café de cafetería en casa por menos (V60)'), m(10)],
+ 'Semana-1': [m(5), tn(1), k(2), e(7), r(1), tn(2), m(10)],
  'Semana-2': [e(8), p('NUEVO Cubos de café congelado'), k(1), m(2), p('REAL Finca verificada C.A.F.E. Practices: qué revisan'), p('NUEVO Café con proteína: lo probamos'), e(5)],
  'Semana-3': [e(9), p('NUEVO Café vietnamita con café colombiano'), p('NUEVO Carrusel 10: 4 cosas que revisa la verificación'), m(7), p('REAL Cosecha'), p('NUEVO Prueba a ciegas Honey vs Natural'), e(1)],
  'Semana-4': [m(4), p('NUEVO Tónico de café'), k(7), e(4), p('REAL Empaque de un pedido'), p('NUEVO Resumen del mes'), m(1)],
