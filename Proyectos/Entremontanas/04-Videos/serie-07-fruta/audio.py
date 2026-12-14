@@ -6,20 +6,17 @@ import numpy as np
 SR = 48000
 DIR = os.path.dirname(os.path.abspath(__file__))
 FR = [
-    ('gancho', '¿Por qué el mismo grano de café sabe distinto según cómo se seca?'),
-    ('tres', 'Puede salir limpio, dulce como miel o a fruta madura.'),
-    ('depende', 'Todo depende de cuánta fruta le dejas pegada.'),
-    ('cereza', 'El grano vive dentro de una cereza, envuelto en una capa dulce y pegajosa: el mucílago.'),
-    ('lavado', 'En el lavado, le quitan toda la fruta y lo lavan con agua.'),
-    ('limpia', 'Sale una taza limpia, con acidez brillante, como de mandarina.'),
-    ('honey', 'En el honey, le quitan la cáscara, pero el mucílago se seca pegado al grano.'),
-    ('miel', 'Se pega como miel, de ahí su nombre, y le da más dulzor y cuerpo.'),
-    ('natural', 'En el natural, la cereza se seca entera al sol, hasta un mes,'),
-    ('vino', 'y el grano sale con notas de frutos rojos, casi a vino.'),
-    ('mismo', 'No es otro café: es el mismo grano con más o menos fruta encima.'),
-    ('castillo', 'Por eso nuestro Castillo Honey se seca con su miel puesta.'),
-    ('comparte', 'Mándaselo a ese amigo que no arranca sin su café.'),
-    ('origen', 'Y escribe ORIGEN.'),
+    ('gancho', '¿Sabías que el café es una fruta?'),
+    ('cereza', 'Lo que tomas cada mañana empezó siendo una cereza roja en una mata de café.'),
+    ('cascara', 'Por fuera, una cáscara delgada;'),
+    ('mucilago', 'debajo, una capa dulce y pegajosa: el mucílago;'),
+    ('semillas', 'y en el centro, normalmente dos semillas que se miran de frente.'),
+    ('granos', 'Esas semillas son los granos de café.'),
+    ('proceso', 'Por eso el proceso importa tanto.'),
+    ('caminos', 'Lavado, honey o natural es lo que se hace con esa fruta antes de secar la semilla.'),
+    ('huella', 'Y cada camino deja una huella distinta en tu taza.'),
+    ('frasco', 'Mándaselo a quien todavía cree que el café nace en un frasco.'),
+    ('origen', 'Y si quieres conocer nuestras referencias, escríbenos ORIGEN.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 
@@ -116,31 +113,14 @@ def fanfarria():
 E = {e['id']: e for e in ESC}
 for i, e in enumerate(ESC):
     if i > 0: add(fx, e['a'] - 0.06, whoosh(), 0.35)
-def hervor(d): r = ruido(d); m = (rng.uniform(0, 1, len(r)) > 0.997).astype(float); return np.convolve(m, np.exp(-np.linspace(0, 6, 600)), 'same') * np.sin(np.linspace(0, 40 * np.pi * d, len(r)) * 9) * 0.6
-def agua(d): r = ruido(d); return np.convolve(r, np.ones(30) / 30, 'same') * 2.0
-def lluvia(d): r = ruido(d); m = (rng.uniform(0, 1, len(r)) > 0.996).astype(float); return np.convolve(m, np.exp(-np.linspace(0, 9, 300)), 'same') * r
-def hojas(d): r = ruido(d); return np.convolve(r, np.ones(60) / 60, 'same') * 3 * np.sin(np.linspace(0, np.pi, len(r)))
-def agua(d): r = ruido(d); return np.convolve(r, np.ones(30) / 30, 'same') * 2.0
-def maquina(d): n = int(d * SR); tt = np.arange(n) / SR; return np.sin(2 * np.pi * 70 * tt) * (0.5 + 0.5 * np.sin(2 * np.pi * 6 * tt)) * 0.6
-e = E['gancho']; add(fx, e['a'], maquina(e['b'] - e['a']), 0.25); add(fx, cuando(e, 'seca', 0.8), golpe(), 0.8)
-e = E['tres']
-for w in ('limpio', 'miel', 'fruta'): add(fx, cuando(e, w, 0.4), pop(), 0.45)
-e = E['depende']
-for k in range(3): add(fx, e['a'] + 0.2 + k * 0.3, pop(), 0.4)
-e = E['cereza']; add(fx, cuando(e, 'cereza', 0.4), pop(), 0.5); add(fx, cuando(e, 'mucílago', 0.7), ding(1320), 0.35)
-e = E['lavado']; add(fx, e['a'], agua(e['b'] - e['a']), 0.3)
-e = E['limpia']; add(fx, cuando(e, 'limpia', 0.3), ding(2093), 0.25); add(fx, cuando(e, 'mandarina', 0.7), pop(), 0.5)
-e = E['honey']; add(fx, e['a'], maquina(e['b'] - e['a']), 0.35); add(fx, cuando(e, 'honey', 0.2), pop(), 0.4)
-e = E['miel']
-for w in ('miel', 'dulzor', 'cuerpo'): add(fx, cuando(e, w, 0.5), pop(), 0.4)
-e = E['natural']; add(fx, cuando(e, 'sol', 0.4), ding(1568), 0.3); add(fx, cuando(e, 'mes', 0.9), clink(), 0.4)
-e = E['vino']; add(fx, cuando(e, 'rojos', 0.5), pop(), 0.5); add(fx, cuando(e, 'vino', 0.85), clink(), 0.5)
-e = E['mismo']; add(fx, cuando(e, 'mismo', 0.6), pop(), 0.4); add(fx, cuando(e, 'fruta', 0.85), ding(), 0.35)
-e = E['castillo']; add(fx, e['a'] + 0.1, golpe(), 0.5); add(fx, cuando(e, 'miel', 0.6), fanfarria(), 0.25)
-e = E['comparte']; add(fx, e['a'] + 0.1, pop(), 0.5); d = cuando(e, 'amigo', 0.4); add(fx, d, clink(), 0.4); add(fx, d + 0.6, clink(), 0.4)
-e = E['origen']
-for k in range(4): add(fx, e['a'] + 0.2 + k * 0.1 + 0.3, golpe(), 0.3)
-add(fx, cuando(e, 'ORIGEN', 0.7), ding(1568), 0.5); add(fx, e['b'] + 0.1, fanfarria(), 0.4)
+CLAVES = {"gancho": ["fruta"], "cereza": ["cereza", "roja"], "cascara": ["cáscara"], "mucilago": ["dulce", "mucílago"], "semillas": ["dos", "semillas"], "granos": ["granos"], "proceso": ["proceso"], "caminos": ["Lavado", "honey", "natural"], "huella": ["huella", "taza"], "frasco": ["frasco"], "origen": ["ORIGEN"]}
+for i, e in enumerate(ESC):
+    ws = CLAVES.get(e['id'], [])
+    if e['id'] == 'origen':
+        for k in range(4): add(fx, e['a'] + 0.5 + k * 0.1, golpe(), 0.3)
+        add(fx, cuando(e, 'ORIGEN', 0.7), ding(1568), 0.5); add(fx, e['b'] + 0.1, fanfarria(), 0.4); continue
+    if i == 0: add(fx, cuando(e, ws[-1], 0.8) + 0.1, golpe(), 0.8)
+    for j, w in enumerate(ws): add(fx, cuando(e, w, 0.5), pop() if j < len(ws) - 1 or i == 0 else ding(1320 if i % 2 else 1568), 0.35)
 
 voz = None
 if len(sys.argv) > 1:

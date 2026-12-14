@@ -12,8 +12,8 @@ Nota: mito_cafe_oscuro_v2.mp4 es el mismo tema del 05 (ya hecho con su propio gu
 | 04 | ¿Por qué sabe distinto el café de altura? | entremontañas reel.mp4 (49 s) | Camino de mulas subiendo la montaña con marcas de altura | serie-04-altura | Listo |
 | 05 | El café más oscuro es el más fuerte | (nuevo) | Tostadora de pueblo | mito-05-flat | Listo |
 | 06 | Lavado, honey o natural | entremontañas reel 2.mp4 (59 s) | Beneficiadero: despulpadora, tanque de lavado y camas de secado | serie-06-proceso | Listo |
-| 07 | El café es una fruta | mito_cafe_es_fruta_brayan.mp4 (39 s, era voz de Brayan) | Escuela rural: tablero, pupitres y la campesina de profe | serie-07-fruta | En producción |
-| 08 | No todo el café colombiano es igual | mito_cafe_igual_lina.mp4 (42 s) | Feria cafetera del pueblo: toldos, banderines y mesa de catación | serie-08-igual | Pendiente |
+| 07 | El café es una fruta | mito_cafe_es_fruta_brayan.mp4 (39 s, era voz de Brayan) | Escuela rural: tablero, pupitres y la campesina de profe | serie-07-fruta | Listo |
+| 08 | No todo el café colombiano es igual | mito_cafe_igual_lina.mp4 (42 s) | Feria cafetera del pueblo: toldos, banderines y mesa de catación | serie-08-igual | En producción |
 | 09 | Molido vs. en grano | mito_cafe_molido_lina.mp4 (36 s) | Corredor de casa colonial con balcón de flores y molino de mano | serie-09-molido | Pendiente |
 | 10 | El café no va en la nevera | mito_cafe_nevera.mp4 (39 s) | Apartamento de ciudad: la campesina visita a un familiar | serie-10-nevera | Pendiente |
 
