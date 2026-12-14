@@ -8,7 +8,7 @@ BASE = os.path.join(V, 'serie-10-nevera')
 if not os.path.exists(os.path.join(D, 'assets')): shutil.copytree(os.path.join(BASE, 'assets'), os.path.join(D, 'assets'))
 b = open(os.path.join(BASE, 'video.html')).read()
 head = re.sub(r'<title>.*?</title>', '<title>' + TIT + '</title>', b[:b.index('let GUION = [')])
-head = head.replace('height="1920"', 'height="1350"').replace('const W = 1080, H = 1920;', 'const W = 1080, H = 1350;')
+head = head.replace('height="1920"', 'height="1350"').replace('const W = 1080, H = 1920;', 'const W = 1080; let H = 1350;')
 lib = b[b.index('let DUR = 0;'):b.index('// ---------- escenas ----------')]
 comun = open(os.path.join(V, '_herramientas', 'escuela_comun.js')).read() + open(os.path.join(HZ, 'carrusel_comun.js')).read()
 src = open(os.path.join(D, 'fuente.js')).read()

@@ -6,14 +6,14 @@ El carrusel es el formato que más se GUARDA y se COMPARTE: ideal para guías y 
 
 | # | Carrusel | Láminas | Objetivo | Estado |
 |---|---|---|---|---|
-| 01 | Guía de molienda: qué molienda para cada método | 8 | Guardados | Muestra lista |
-| 02 | 5 mitos del café que casi todos creen | 7 | Compartidos | Propuesta |
-| 03 | Cómo guardar tu café para que no pierda aroma | 7 | Guardados | Propuesta |
-| 04 | Arábica vs. Robusta, cara a cara | 6 | Educación | Propuesta |
-| 05 | Variedades de café: ficha de cada una | 8 | Autoridad | Propuesta |
-| 06 | Lavado, Honey o Natural: cómo cambia tu taza | 7 | Producto | Propuesta |
-| 07 | Cómo leer la etiqueta de un café de especialidad | 8 | Confianza | Propuesta |
-| 08 | La historia del café en 6 paradas | 8 | Alcance | Propuesta |
+| 01 | Guía de molienda: qué molienda para cada método | 8 | Guardados | Listo |
+| 02 | 5 mitos del café que casi todos creen | 7 | Compartidos | Listo |
+| 03 | Cómo guardar tu café para que no pierda aroma | 7 | Guardados | Listo |
+| 04 | Arábica vs. Robusta, cara a cara | 6 | Educación | Listo |
+| 05 | Variedades de café: ficha de cada una | 8 | Autoridad | Listo |
+| 06 | Lavado, Honey o Natural: cómo cambia tu taza | 7 | Producto | Listo |
+| 07 | Cómo leer la etiqueta de un café de especialidad | 8 | Confianza | Listo |
+| 08 | La historia del café en 6 paradas | 8 | Alcance | Listo |
 | 09 | Conoce nuestras 4 referencias | 6 | Venta | Necesita notas de cata |
 
 ## 02 · 5 mitos del café que casi todos creen
