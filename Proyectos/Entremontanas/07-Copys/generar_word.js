@@ -11,13 +11,13 @@ P.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun('
  ['El nombre del archivo de cada video o carrusel aparece debajo del título para que encuentres la pieza correcta.'],
  ['Todos los copys cierran con el llamado ', '“Comenta ORIGEN”', ': activa una respuesta automática por DM para esa palabra (por ejemplo con ManyChat).']]
   .forEach(ps => P.push(new Paragraph({ numbering: { reference: 'vinetas', level: 0 }, children: ps.map((t, i) => new TextRun({ text: t, bold: i % 2 === 1 })), spacing: { after: 80 } })));
-P.push(new Paragraph({ spacing: { before: 200 }, children: [new TextRun({ text: 'Contenido: 10 reels Mitos y Verdades · 9 reels Escuela de Café · 2 reels de tendencia · 1 video real de la finca · 8 carruseles', color: CAFE, size: 22, bold: true })] }));
+P.push(new Paragraph({ spacing: { before: 200 }, children: [new TextRun({ text: 'Contenido: 10 reels Mitos y Verdades · 9 reels Escuela de Café · 6 reels de tendencia · 2 videos reales de la finca · 9 carruseles', color: CAFE, size: 22, bold: true })] }));
 const seccion = (titulo, sub, lista, pref) => {
   P.push(new Paragraph({ children: [new PageBreak()] }));
   P.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(titulo)] }));
   P.push(new Paragraph({ children: [new TextRun({ text: sub, color: CAFE, italics: true })], spacing: { after: 200 } }));
   lista.forEach((x, i) => {
-    const n = String(i + 1).padStart(2, '0');
+    const n = String(x.num || i + 1).padStart(2, '0');
     P.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun(`${pref} ${n} · ${x.titulo}`)] }));
     P.push(new Paragraph({ keepNext: true, spacing: { after: 120 }, children: [new TextRun({ text: 'Archivo: ', bold: true, size: 18, color: '7A7A7A' }), new TextRun({ text: x.archivo, size: 18, color: '7A7A7A' })] }));
     P.push(new Paragraph({ keepNext: true, spacing: { after: 60 }, children: [new TextRun({ text: 'TEXTO PARA PUBLICAR', bold: true, size: 18, color: VERDE })] }));
@@ -30,7 +30,7 @@ seccion('Reels · Serie Mitos y Verdades', '10 videos verticales con la voz de L
 seccion('Reels · Serie Escuela de Café', '9 videos sobre variedades, molienda e historia del café.', D.escuela, 'Escuela');
 seccion('Reels · Tendencias', 'Recetas en casa que están en tendencia, con la campesina y la voz de Lina.', D.tendencias, 'Tendencia');
 seccion('Videos reales · La finca', 'Tomas reales de la finca y el tueste, con la campesina como anfitriona.', D.reales, 'Real');
-seccion('Carruseles', '8 carruseles de 1080x1350. Sube las láminas en orden.', D.carruseles, 'Carrusel');
+seccion('Carruseles', '9 carruseles de 1080x1350. Sube las láminas en orden.', D.carruseles, 'Carrusel');
 const doc = new Document({
   creator: 'Entremontañas', title: 'Entremontañas · Copys para redes sociales',
   styles: {
