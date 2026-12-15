@@ -1,21 +1,21 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { Zap, Sprout, Gauge, Search, FileCheck, Gift, RotateCcw, Megaphone, MessageSquare, Mail, CheckSquare, Pencil, Plus, Trash2, Copy, ExternalLink, QrCode, Play, AlertTriangle, CheckCircle2, Undo2, FolderUp, Info, ChevronDown, Globe } from 'lucide-react';
+import { Zap, Sprout, Gauge, Search, FileCheck, Gift, RotateCcw, Megaphone, MessageSquare, Mail, CheckSquare, Pencil, Plus, Trash2, Copy, ExternalLink, QrCode, Play, AlertTriangle, CheckCircle2, Undo2, FolderUp, Info, ChevronDown, Globe, TrendingUp, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useMeta, useSession } from '../lib/session';
-import { Badge, Button, Card, CardHeader, Field, Input, Modal, PageLoader, Select, Tabs, Textarea, copyText, useConfirm, useToast } from '../components/ui';
+import { Badge, Button, Card, CardHeader, Field, Input, Modal, PageLoader, Select, Tabs, Textarea, copyText, useConfirm, useToast, Switch } from '../components/ui';
 import { PageHeader } from '../components/bits';
 import { FUNNEL_ICONS } from '../public/Funnel';
 
 type Step = { id: number; seq_key: string; delay_minutes: number; channel: 'sms' | 'email' | 'task'; subject?: string; body: string; subject_en?: string; body_en?: string };
 type Seq = { key: string; name: string; icon: string; trigger: string; goal: string; keep: string[]; stopOnReply: boolean; next?: string; active: boolean; enrolled: number; total: number; steps: Step[] };
-type FunnelRow = { slug: string; name: string; icon: string; partner: boolean; title: string; url: string; visits30: number; leads30: number; leads: number; apps: number; closed: number; volume: number };
+type FunnelRow = { slug: string; name: string; icon: string; partner: boolean; active: boolean; title: string; url: string; visits30: number; leads30: number; leads: number; apps: number; closed: number; volume: number };
 type WebRow = { key: string; label: string; url: string; visits30: number; leads30: number; leads: number; apps: number; closed: number; clicks: Record<string, number> };
 type Overview = { enabled: boolean; reviewUrl: string; channels: Record<string, boolean>; funnels: FunnelRow[]; web: WebRow[]; sequences: Seq[]; byStage: Record<string, number>; lost: number; closed: number; quiet: { start: number; end: number; tz: string } };
 
-const SEQ_ICONS: Record<string, any> = { zap: Zap, sprout: Sprout, gauge: Gauge, search: Search, filecheck: FileCheck, gift: Gift, rotate: RotateCcw };
+const SEQ_ICONS: Record<string, any> = { zap: Zap, sprout: Sprout, gauge: Gauge, search: Search, filecheck: FileCheck, gift: Gift, rotate: RotateCcw, trending: TrendingUp, refresh: RefreshCw };
 const CH = { sms: { label: 'SMS', icon: MessageSquare, tone: 'green' as const }, email: { label: 'Email', icon: Mail, tone: 'blue' as const }, task: { label: 'Tarea', icon: CheckSquare, tone: 'gold' as const } };
 
 export function fmtDelay(m: number) {
@@ -61,7 +61,7 @@ export default function Funnels() {
       </div>
       <Tabs value={tab} onChange={setTab} className="mb-5" tabs={[{ key: 'map', label: 'Mapa del lead' }, { key: 'pages', label: 'Páginas de captación', count: data.funnels.length }, { key: 'seq', label: 'Seguimiento automático', count: data.sequences.length }]} />
       {tab === 'map' && <JourneyMap data={data} remindersOn={meta.settings.reminders_enabled === '1'} go={setTab} />}
-      {tab === 'pages' && <Pages data={data} />}
+      {tab === 'pages' && <Pages data={data} canEdit={canEdit} refetch={refetch} />}
       {tab === 'seq' && <Sequences data={data} refetch={refetch} canEdit={canEdit} admin={admin} />}
     </div>
   );
@@ -83,21 +83,21 @@ function JourneyMap({ data, remindersOn, go }: { data: Overview; remindersOn: bo
     { n: 3, title: 'Seguimiento de 14 días', icon: MessageSquare, seqs: ['nuevo_lead'],
       text: '12 toques entre llamadas, SMS y emails. Se detiene apenas el cliente responde y te crea la tarea para contestar.',
       items: ['4 intentos de llamada en distintos horarios', 'SMS y emails de valor', 'Mensaje final “¿sigo o lo dejamos para después?”'] },
-    { n: 4, title: 'Nutrición y crédito (no está listo todavía)', icon: Sprout, seqs: ['nutricion', 'credito'], count: `Perdidos o en pausa: ${data.lost}`,
-      text: 'Si no responde en 14 días o te dice “más adelante”, pasa a 12 meses de educación. Si es por crédito, a un plan de 90 días.',
+    { n: 4, title: 'Nutrición y crédito (no está listo todavía)', icon: Sprout, seqs: ['nutricion', 'inversionista', 'refi_watch', 'credito'], count: `Perdidos o en pausa: ${data.lost}`,
+      text: 'Si no responde en 14 días o te dice “más adelante”, pasa a 12 meses de educación según su perfil: comprador, inversionista o refinanciamiento. Si es por crédito, a un plan de 90 días.',
       items: ['Contenido mensual: down payment, crédito, rentar vs. comprar', 'Llamadas programadas a los 3, 6 y 12 meses', 'Plan de crédito de 90 días con revisión final'] },
-    { n: 5, title: 'Pre-calificación y aplicación', icon: FolderUp, count: `${st('contacted', 'prequal', 'application')} en proceso de aplicar`,
+    { n: 5, title: 'Pre-calificación y aplicación', icon: FolderUp, seqs: ['documentos'], count: `${st('contacted', 'prequal', 'application')} en proceso de aplicar`,
       text: 'Checklist de documentos por programa, portal seguro y recordatorios automáticos de documentos pendientes.',
-      items: ['Lista de documentos según programa', 'Portal para subir documentos y firmar', 'Recordatorios cada 3 días'], warn: remindersOn ? undefined : 'Los recordatorios de documentos están apagados: actívalos en Ajustes → Empresa → Recordatorios.' },
+      items: ['Lista de documentos según programa', 'Portal para subir documentos y firmar', 'Seguimiento de documentos de 14 días'], warn: remindersOn ? undefined : 'Los recordatorios de documentos están apagados: actívalos en Ajustes → Empresa → Recordatorios.' },
     { n: 6, title: 'Pre-aprobado buscando casa', icon: Search, seqs: ['preaprobado'], count: `Pre-aprobados: ${st('preapproved')}`,
       text: 'Que no se enfríe ni se vaya con otro lender: check-ins, tips para ofertas y aviso antes de que venza la pre-aprobación.',
       items: ['Contacto con el cliente y su Realtor', 'Carta actualizada para cada oferta', 'Aviso de vencimiento a los 80 días'] },
     { n: 7, title: 'Bajo contrato hasta el cierre', icon: FileCheck, seqs: ['contrato'], count: `${st('contract', 'processing', 'underwriting', 'conditional', 'ctc')} en proceso`,
       text: 'Protege la aprobación y mantiene informados al cliente y al Realtor en cada etapa.',
       items: ['“Lo que NO debes hacer hasta el cierre”', 'Updates automáticos de etapa al cliente y al Realtor', 'Recordatorio de cierre y alerta de fraude de wire'] },
-    { n: 8, title: 'Post-cierre y referidos (2 años)', icon: Gift, seqs: ['post_cierre'], count: `Cerrados: ${data.closed}`,
+    { n: 8, title: 'Post-cierre, referidos y cliente para siempre', icon: Gift, seqs: ['post_cierre', 'cliente_vida'], count: `Cerrados: ${data.closed}`,
       text: 'Reseña, referidos, tips de dueño de casa, aniversarios y revisión de equity para refi o la siguiente inversión.',
-      items: ['Reseña de Google al día 3', 'Pedido de referidos al mes', 'Aniversario + revisión de refi/inversión'] },
+      items: ['Reseña de Google al día 3', 'Pedido de referidos al mes', 'Revisión anual de hipoteca hasta el año 10'] },
     { n: 9, title: 'Reactivación de perdidos', icon: RotateCcw, seqs: ['reactivacion'],
       text: 'Si se fue con otro lender o no calificó por ingresos, vuelves a aparecer a los 30, 60, 90 y 180 días.',
       items: ['SMS “¿cómo te fue?”', 'Email con programas nuevos', 'Llamada de reactivación'] },
@@ -135,8 +135,9 @@ function JourneyMap({ data, remindersOn, go }: { data: Overview; remindersOn: bo
   );
 }
 
-function Pages({ data }: { data: Overview }) {
+function Pages({ data, canEdit, refetch }: { data: Overview; canEdit: boolean; refetch: () => void }) {
   const toast = useToast();
+  async function toggleFunnel(f: FunnelRow, v: boolean) { await api.put(`/api/funnels/${f.slug}/active`, { active: v }); refetch(); toast(v ? `“${f.name}” activada` : `“${f.name}” apagada`); }
   const base = data.funnels[0]?.url.replace(/\/f\/.*$/, '') || location.origin;
   const extra = [{ name: 'Formulario general', url: `${base}/apply` }, { name: 'Calculadora pública', url: `${base}/calculadora` }, { name: 'Agenda de citas', url: `${base}/agendar` }];
   const c = (w: WebRow, k: string) => w.clicks[k] || 0;
@@ -170,11 +171,13 @@ function Pages({ data }: { data: Overview }) {
           const Icon = FUNNEL_ICONS[f.icon];
           const conv = f.visits30 ? Math.round((f.leads30 / f.visits30) * 100) : null;
           return (
-            <Card key={f.slug} className="flex flex-col p-5">
+            <Card key={f.slug} className={clsx('flex flex-col p-5', !f.active && 'bg-stone-50')}>
               <div className="flex items-start gap-3">
-                <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gold-50 text-gold-700 ring-1 ring-gold-200"><Icon className="size-5" /></div>
-                <div className="min-w-0"><div className="font-bold text-ink-950">{f.name}</div><div className="mt-0.5 line-clamp-2 text-sm text-stone-500">{f.title}</div></div>
+                <div className={clsx('flex size-11 shrink-0 items-center justify-center rounded-xl ring-1', f.active ? 'bg-gold-50 text-gold-700 ring-gold-200' : 'bg-stone-100 text-stone-400 ring-stone-200')}><Icon className="size-5" /></div>
+                <div className="min-w-0 flex-1"><div className="font-bold text-ink-950">{f.name}</div><div className="mt-0.5 line-clamp-2 text-sm text-stone-500">{f.title}</div></div>
+                <Switch on={f.active} disabled={!canEdit} label={false} onChange={(v) => toggleFunnel(f, v)} />
               </div>
+              {!f.active && <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">Apagada: el link muestra “no disponible” y no entran leads.</div>}
               <div className="mt-4 grid grid-cols-4 gap-2 text-center">
                 {[['Visitas', f.visits30], [f.partner ? 'Realtors' : 'Leads', f.leads30], ['Conversión', conv == null ? '—' : `${conv}%`], [f.partner ? 'Total' : 'Cerrados', f.partner ? f.leads : f.closed]].map(([l, v]) => (
                   <div key={l as string} className="rounded-lg bg-stone-50 py-2"><div className="text-lg font-extrabold text-ink-950">{v}</div><div className="text-[11px] text-stone-500">{l}</div></div>
@@ -253,7 +256,7 @@ function Sequences({ data, refetch, canEdit, admin }: { data: Overview; refetch:
                 </div>
                 <ChevronDown className={clsx('ml-auto size-5 shrink-0 text-stone-400 transition', isOpen && 'rotate-180')} />
               </button>
-              {canEdit && <label className="flex items-center gap-2 text-sm font-medium text-stone-600"><input type="checkbox" className="size-4 accent-gold-600" checked={s.active} onChange={() => toggle(s)} />Activa</label>}
+              <Switch on={s.active} disabled={!canEdit} onChange={() => toggle(s)} />
             </div>
             {isOpen && (
               <div className="border-t border-stone-100 px-5 pt-4 pb-5">
@@ -289,7 +292,7 @@ function Sequences({ data, refetch, canEdit, admin }: { data: Overview; refetch:
   );
 }
 
-const VARS = ['{nombre}', '{programa}', '{lo_nombre}', '{lo_telefono}', '{empresa}', '{portal}', '{calculadora}', '{aplicar}', '{review}', '{realtor}', '{monto}'];
+const VARS = ['{nombre}', '{programa}', '{lo_nombre}', '{lo_telefono}', '{empresa}', '{portal}', '{calculadora}', '{aplicar}', '{agendar}', '{alerta}', '{guias}', '{review}', '{realtor}', '{monto}'];
 
 function StepModal({ seq, step, onClose, onSaved }: { seq: string; step?: Step; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();

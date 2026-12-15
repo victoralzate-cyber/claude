@@ -59,6 +59,15 @@ export const FUNNELS = [
 ];
 export const funnelBySlug = (s) => FUNNELS.find((f) => f.slug === s);
 
+/** Switched-off landing pages and guides live in settings as comma lists (funnels_off, guides_off). */
+export const offList = (key) => String(db.prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value || '').split(',').filter(Boolean);
+export const isOff = (key, slug) => offList(key).includes(slug);
+export function setOff(key, slug, active) {
+  const list = new Set(offList(key));
+  if (active) list.delete(slug); else list.add(slug);
+  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, [...list].join(','));
+}
+
 // ---------------------------------------------------------------- follow-up sequences
 // keep: stages in which the sequence keeps running (it stops when the loan moves elsewhere).
 // stopOnReply: stops as soon as the client answers (a person takes over). next: sequence that follows when it ends.
@@ -73,8 +82,16 @@ export const SEQUENCES = [
     goal: 'Que no se enfríe ni se vaya con otro lender mientras busca casa.' },
   { key: 'contrato', name: 'Bajo contrato hasta el cierre', icon: 'filecheck', trigger: 'Préstamo pasa a Bajo contrato', keep: ['contract', 'processing', 'underwriting', 'conditional', 'ctc'], stopOnReply: false,
     goal: 'Proteger la aprobación (sin cambios de crédito ni empleo) y preparar el cierre.' },
-  { key: 'post_cierre', name: 'Post-cierre y referidos (2 años)', icon: 'gift', trigger: 'Préstamo cerrado', keep: ['closed'], stopOnReply: false,
+  { key: 'post_cierre', name: 'Post-cierre y referidos (2 años)', icon: 'gift', trigger: 'Préstamo cerrado', keep: ['closed'], stopOnReply: false, next: 'cliente_vida',
     goal: 'Conseguir review, referidos y la siguiente operación (refi o inversión).' },
+  { key: 'documentos', name: 'Documentos pendientes (aplicación)', icon: 'filecheck', trigger: 'Préstamo pasa a Pre-calificación o Aplicación', keep: ['prequal', 'application'], stopOnReply: false,
+    goal: 'Que el cliente suba sus documentos rápido para llegar a la pre-aprobación sin que se enfríe.' },
+  { key: 'inversionista', name: 'Nutrición para inversionistas (12 meses)', icon: 'trending', trigger: 'Lead inversionista (DSCR, Airbnb, Fix & Flip, multifamily, construcción, comercial) que no respondió, en pausa o perdido', keep: ['lead', 'contacted'], stopOnReply: true,
+    goal: 'Mantenerte como el lender del inversionista con contenido de inversión hasta que tenga su próximo deal.' },
+  { key: 'refi_watch', name: 'Refinanciamiento: esperando la tasa (12 meses)', icon: 'refresh', trigger: 'Lead de refinanciamiento que no respondió, en pausa o perdido', keep: ['lead', 'contacted'], stopOnReply: true,
+    goal: 'Estar presente cuando baje la tasa o necesite su equity.' },
+  { key: 'cliente_vida', name: 'Cliente para siempre (años 3 a 10)', icon: 'gift', trigger: 'Termina el post-cierre de 2 años', keep: ['closed'], stopOnReply: false,
+    goal: 'Revisión anual de hipoteca: refi, equity, siguiente compra y referidos, cada año.' },
   { key: 'reactivacion', name: 'Reactivación de perdidos', icon: 'rotate', trigger: 'Préstamo marcado como perdido (se fue con otro lender, ingresos u otro)', keep: ['lead', 'contacted'], stopOnReply: true,
     goal: 'Recuperar clientes cuando su situación o el mercado cambian.' },
 ];
@@ -145,6 +162,47 @@ export const DEFAULT_STEPS = {
     S(365 * D + 1 * H, 'task', '🎂 Aniversario de {nombre}: revisar tasa/refi, equity y pedir referidos'),
     S(730 * D, 'sms', '¡2 años en tu casa, {nombre}! 🎉 Gracias por confiar en nosotros. Si tú o alguien que conoces necesita algo, aquí estoy.', '2 years in your home, {nombre}! 🎉 Thanks for trusting us. If you or someone you know needs anything, I’m here.'),
   ],
+  documentos: [
+    S(30 * M, 'sms', 'Hola {nombre}, para avanzar con tu pre-aprobación necesito unos documentos. Súbelos aquí de forma segura, toma 5 minutos: {portal}', 'Hi {nombre}, to move forward with your pre-approval I need a few documents. Upload them securely here, it takes 5 minutes: {portal}'),
+    S(1 * D, 'email', 'Hola {nombre},\n\nEsta es la lista que normalmente pedimos (puede variar según tu caso):\n\n• Identificación (ID o pasaporte)\n• Talones de pago de los últimos 30 días o, si eres self-employed, 12–24 meses de estados de cuenta\n• W-2 o 1099 de los últimos 2 años\n• Estados de cuenta del banco de los últimos 2 meses (todas las páginas)\n\nSúbelos en tu portal: {portal}\n\nSi tienes dudas con alguno, llámame al {lo_telefono}.\n\n{lo_nombre}', 'Hi {nombre},\n\nHere is the list we usually request (it may vary by case):\n\n• ID or passport\n• Pay stubs for the last 30 days or, if self-employed, 12–24 months of bank statements\n• W-2s or 1099s for the last 2 years\n• Bank statements for the last 2 months (all pages)\n\nUpload them in your portal: {portal}\n\nQuestions? Call me at {lo_telefono}.\n\n{lo_nombre}', 'Tu lista de documentos', 'Your document checklist'),
+    S(2 * D, 'task', '📄 Revisar qué documentos subió {nombre} y llamar para lo que falte'),
+    S(4 * D, 'sms', '{nombre}, ¿necesitas ayuda con los documentos? Si alguno se te complica, mándame foto por aquí y yo te ayudo. {portal}', '{nombre}, need help with the documents? If one is tricky, send me a photo here and I will help. {portal}'),
+    S(7 * D, 'task', '📞 {nombre} lleva una semana con documentos pendientes: llamar y resolver'),
+    S(10 * D, 'email', 'Hola {nombre},\n\nTu pre-aprobación está casi lista: solo faltan unos documentos. Con la carta de pre-aprobación tu oferta tiene más fuerza frente al vendedor.\n\nPortal: {portal}\n\n{lo_nombre} · {lo_telefono}', 'Hi {nombre},\n\nYour pre-approval is almost ready: we just need a few documents. With a pre-approval letter your offer is much stronger.\n\nPortal: {portal}\n\n{lo_nombre} · {lo_telefono}', 'Tu pre-aprobación está casi lista', 'Your pre-approval is almost ready'),
+    S(14 * D, 'task', '❓ {nombre}: 2 semanas sin completar documentos. ¿Sigue interesado? Decidir: seguir, pausar o marcar perdido'),
+  ],
+  inversionista: [
+    S(1 * D, 'email', 'Hola {nombre},\n\nGracias por tu interés en invertir. Así califican normalmente los préstamos DSCR: se usa la renta de la propiedad, no tus taxes. Muchos programas piden que la renta cubra el pago (DSCR de 1.0 o más), entre 20% y 25% de inicial y reservas.\n\n¿Tienes una propiedad en la mira? Mándame la dirección y te hago el análisis.\n\n{lo_nombre} · {lo_telefono}', 'Hi {nombre},\n\nThanks for your interest in investing. DSCR loans usually qualify on the property rent, not your tax returns. Many programs ask for rent covering the payment (DSCR 1.0+), 20–25% down and reserves.\n\nGot a property in mind? Send me the address and I will run the numbers.\n\n{lo_nombre} · {lo_telefono}', 'Cómo califica un préstamo de inversión', 'How investment loans qualify'),
+    S(10 * D, 'sms', '{nombre}, si encuentras un deal, mándame la dirección y el precio: te digo en 24 h si los números funcionan. — {lo_nombre}', '{nombre}, if you find a deal, send me the address and price: I will tell you within 24 h if the numbers work. — {lo_nombre}'),
+    S(30 * D, 'email', 'Hola {nombre},\n\n3 formas en que mis clientes inversionistas compran su siguiente propiedad:\n\n1. DSCR: califica con la renta, ideal para self-employed.\n2. Cash-out de una propiedad que ya tienes para la inicial de la siguiente.\n3. Fix & Flip: financiamos compra y remodelación.\n\n¿Cuál te interesa? Te armo un escenario.\n\n{lo_nombre}', 'Hi {nombre},\n\n3 ways my investor clients buy their next property:\n\n1. DSCR: qualify on the rent, great for self-employed.\n2. Cash-out from a property you own for the next down payment.\n3. Fix & Flip: we finance purchase and rehab.\n\nWhich one interests you? I will put a scenario together.\n\n{lo_nombre}', '3 formas de comprar tu siguiente inversión', '3 ways to buy your next investment'),
+    S(45 * D, 'task', '📞 Inversionista {nombre}: llamar, preguntar si está viendo propiedades y ofrecer análisis'),
+    S(75 * D, 'email', 'Hola {nombre},\n\n¿Has pensado en renta corta (Airbnb)? Algunos programas permiten calificar con el ingreso proyectado de la propiedad. Si quieres, te digo qué zonas y números suelen funcionar.\n\n{lo_nombre}', 'Hi {nombre},\n\nHave you considered short-term rentals (Airbnb)? Some programs let you qualify with the projected income. I can tell you which numbers usually work.\n\n{lo_nombre}', 'Airbnb: cómo se financia', 'Financing an Airbnb'),
+    S(120 * D, 'sms', '{nombre}, ¿cómo va tu búsqueda de inversión? Los programas cambian seguido; te actualizo sin compromiso. Responde SÍ.', '{nombre}, how is your investment search going? Programs change often; happy to update you. Reply YES.'),
+    S(180 * D, 'task', '📞 Inversionista {nombre}: revisión de 6 meses — ¿compró? ¿tiene equity para cash-out?'),
+    S(270 * D, 'email', 'Hola {nombre},\n\nSi ya tienes propiedades, el equity puede ser la inicial de la siguiente. Te hago un análisis gratis de tu portafolio.\n\n{lo_nombre} · {lo_telefono}', 'Hi {nombre},\n\nIf you already own property, your equity can be the down payment for the next one. I will review your portfolio for free.\n\n{lo_nombre} · {lo_telefono}', 'Tu equity puede ser tu próxima inicial', 'Your equity can be your next down payment'),
+    S(365 * D, 'task', '📞 Inversionista {nombre}: 1 año en seguimiento. Llamar y decidir si sigue'),
+  ],
+  refi_watch: [
+    S(1 * D, 'email', 'Hola {nombre},\n\nGracias por tu interés en refinanciar. Para saber si te conviene normalmente miramos 3 cosas: tu tasa actual vs. la del mercado, cuánto tiempo piensas quedarte en la casa y los costos del refi.\n\nSi me compartes tu tasa y saldo actual, vigilo el mercado por ti y te aviso cuando los números funcionen. También puedes activar tu alerta de tasa aquí: {alerta}\n\n{lo_nombre}', 'Hi {nombre},\n\nThanks for your interest in refinancing. To know if it makes sense we usually look at 3 things: your current rate vs. the market, how long you plan to stay and the refi costs.\n\nShare your current rate and balance and I will watch the market for you. You can also set a rate alert here: {alerta}\n\n{lo_nombre}', 'Te aviso cuando te convenga refinanciar', 'I will tell you when a refi makes sense'),
+    S(30 * D, 'sms', '{nombre}, sigo vigilando las tasas por ti 📉 Si necesitas efectivo para deudas o remodelar, también podemos revisar tu equity. — {lo_nombre}', '{nombre}, I am still watching rates for you 📉 If you need cash for debts or remodeling, we can also look at your equity. — {lo_nombre}'),
+    S(60 * D, 'task', '📉 Revisar tasa de mercado vs. la de {nombre} y llamar si ya conviene'),
+    S(120 * D, 'email', 'Hola {nombre},\n\n¿Sabías que también puedes refinanciar para quitar el seguro hipotecario (PMI/MIP) o pasar de FHA a convencional? Dependiendo de tu equity, tu pago podría bajar aunque la tasa no cambie mucho.\n\n¿Lo revisamos?\n\n{lo_nombre}', 'Hi {nombre},\n\nDid you know you can also refinance to drop mortgage insurance (PMI/MIP) or move from FHA to conventional? Depending on your equity, your payment could drop even if rates do not move much.\n\nWant me to check?\n\n{lo_nombre}', 'Otra forma de bajar tu pago', 'Another way to lower your payment'),
+    S(180 * D, 'task', '📉 Revisión de 6 meses de refi para {nombre}'),
+    S(270 * D, 'sms', '{nombre}, ¿sigues pensando en refinanciar o sacar equity? Te hago números gratis. Responde SÍ.', '{nombre}, still thinking about refinancing or taking out equity? Free numbers. Reply YES.'),
+    S(365 * D, 'task', '📉 {nombre}: 1 año esperando la tasa. Llamar y revisar'),
+  ],
+  cliente_vida: [
+    S(365 * D, 'email', 'Hola {nombre},\n\nYa son 3 años en tu casa 🏡 Es buen momento para tu revisión anual de hipoteca: tasa, equity, seguro hipotecario y metas (remodelar, invertir, comprar otra).\n\n¿Agendamos 15 minutos? {agendar}\n\n{lo_nombre}', 'Hi {nombre},\n\nThree years in your home 🏡 It is a great time for your annual mortgage review: rate, equity, mortgage insurance and goals (remodel, invest, buy another).\n\nBook 15 minutes? {agendar}\n\n{lo_nombre}', 'Tu revisión anual de hipoteca', 'Your annual mortgage review'),
+    S(365 * D + 1 * H, 'task', '📅 Revisión anual (año 3) de {nombre}: tasa, equity, refi y referidos'),
+    S(730 * D, 'email', 'Hola {nombre},\n\n4 años en tu casa. Tu equity probablemente ha crecido: puede servir para tu próxima propiedad o para pagar deudas caras. Te hago el análisis gratis.\n\n{lo_nombre} · {lo_telefono}', 'Hi {nombre},\n\n4 years in your home. Your equity has probably grown: it can fund your next property or pay off expensive debt. Free analysis.\n\n{lo_nombre} · {lo_telefono}', 'Tu equity sigue creciendo', 'Your equity keeps growing'),
+    S(730 * D + 1 * H, 'task', '📅 Revisión anual (año 4) de {nombre}'),
+    S(1095 * D, 'task', '📅 Revisión anual (año 5) de {nombre}: ¿casa más grande, inversión o refi?'),
+    S(1460 * D, 'task', '📅 Revisión anual (año 6) de {nombre}'),
+    S(1825 * D, 'task', '📅 Revisión anual (año 7) de {nombre}: muchos clientes se mudan entre los años 7 y 10'),
+    S(2190 * D, 'task', '📅 Revisión anual (año 8) de {nombre}'),
+    S(2555 * D, 'task', '📅 Revisión anual (año 9) de {nombre}'),
+    S(2920 * D, 'task', '📅 Revisión anual (año 10) de {nombre}'),
+  ],
   reactivacion: [
     S(30 * D, 'sms', 'Hola {nombre}, ¿cómo te fue con tus planes de casa? Si algo cambió o necesitas una segunda opinión, aquí estoy. — {lo_nombre}', 'Hi {nombre}, how did your home plans go? If anything changed or you need a second opinion, I’m here. — {lo_nombre}'),
     S(60 * D, 'email', 'Hola {nombre},\n\nTenemos programas nuevos y las condiciones del mercado cambiaron. Si la primera vez no se dio, puede que hoy sí: self-employed, ITIN, crédito desde 580, inversionistas y más.\n\n¿Lo revisamos sin compromiso? {aplicar}\n\n{lo_nombre}', 'Hi {nombre},\n\nWe have new programs and market conditions have changed. If it didn’t work out the first time, it might today: self-employed, ITIN, credit from 580, investors and more.\n\nShall we take a look, no obligation? {aplicar}\n\n{lo_nombre}', 'Puede que hoy sí califiques', 'You might qualify today'),
@@ -172,12 +230,24 @@ const sqlTime = (ms) => new Date(ms).toISOString().replace('T', ' ').slice(0, 19
 const parseSql = (t) => new Date(t.replace(' ', 'T') + 'Z').getTime();
 const stepsOf = (key) => db.prepare('SELECT * FROM sequence_steps WHERE seq_key = ? ORDER BY delay_minutes, ord, id').all(key);
 
+const INVESTOR = ['dscr', 'str', 'fixflip', 'construction', 'multifamily', 'commercial'];
+/** Long-term nurture fits the client: investors and refinances get their own content. */
+function routeKey(loanId, key) {
+  if (!['nutricion', 'reactivacion'].includes(key)) return key;
+  const l = db.prepare('SELECT program, purpose FROM loans WHERE id = ?').get(loanId);
+  const alt = !l ? null : INVESTOR.includes(l.program) ? 'inversionista' : (l.program === 'refi' || l.purpose === 'refi' || l.purpose === 'cashout') && key === 'nutricion' ? 'refi_watch' : null;
+  return alt && seqActive(alt) ? alt : key;
+}
+export const seqActive = (key) => (db.prepare('SELECT active FROM sequences WHERE key = ?').get(key)?.active ?? 1) === 1;
+
 export function enroll(loanId, key, { userId = null, force = false } = {}) {
+  if (!userId) key = routeKey(loanId, key);
   const def = seqByKey(key);
   if (!def) throw new Error('Secuencia no existe');
   const has = db.prepare("SELECT status FROM enrollments WHERE loan_id = ? AND seq_key = ? AND status IN ('active','completed')").all(loanId, key);
   if (has.some((h) => h.status === 'active')) return null;
   if (has.length && !force) return null; // a sequence runs once per loan unless enrolled by hand
+  if (!userId && !seqActive(key)) return null; // switched off: automatic enrollments skip it
   const first = stepsOf(key)[0];
   const now = Date.now();
   const id = db.prepare('INSERT INTO enrollments (loan_id, seq_key, step, next_at, started_at) VALUES (?,?,0,?,?)')
@@ -195,7 +265,7 @@ export function stopEnrollments(loanId, reason, filter = () => true) {
   return rows.length;
 }
 
-const STAGE_START = { preapproved: 'preaprobado', contract: 'contrato', closed: 'post_cierre' };
+const STAGE_START = { prequal: 'documentos', application: 'documentos', preapproved: 'preaprobado', contract: 'contrato', closed: 'post_cierre' };
 const LOST_TO = { 'No califica (crédito)': 'credito', 'Decidió esperar': 'nutricion', 'Dejó de responder': 'nutricion', 'No encontró propiedad': 'nutricion' };
 const stageName = (k) => STAGES.find((s) => s.key === k)?.name || k;
 
@@ -344,7 +414,7 @@ export function funnelOverview() {
   const L = Object.fromEntries(leads.map((r) => [r.funnel, r]));
   const funnels = FUNNELS.map((f) => {
     const r = f.partner ? { n: partners.n, n30: partners.n30, apps: 0, closed: 0, volume: 0 } : L[f.slug] || { n: 0, n30: 0, apps: 0, closed: 0, volume: 0 };
-    return { slug: f.slug, name: f.name, icon: f.icon, partner: !!f.partner, title: f.es.title, url: `${config.publicUrl}/f/${f.slug}`,
+    return { slug: f.slug, name: f.name, icon: f.icon, partner: !!f.partner, active: !isOff('funnels_off', f.slug), title: f.es.title, url: `${config.publicUrl}/f/${f.slug}`,
       visits30: visits[f.slug] || 0, leads30: r.n30 || 0, leads: r.n || 0, apps: r.apps || 0, closed: r.closed || 0, volume: r.volume || 0 };
   });
   const counts = Object.fromEntries(db.prepare("SELECT seq_key, COUNT(*) n FROM enrollments WHERE status = 'active' GROUP BY seq_key").all().map((r) => [r.seq_key, r.n]));
@@ -374,7 +444,7 @@ export function trackVisit(slug) {
 /** Public payload for a landing page: copy only, nothing internal. */
 export function publicFunnel(slug) {
   const f = funnelBySlug(slug);
-  if (!f) return null;
+  if (!f || isOff('funnels_off', slug)) return null;
   const { slug: s, icon, goal, program, employment, partner, es, en } = f;
   return { slug: s, icon, goal, program, employment, partner: !!partner, es, en };
 }

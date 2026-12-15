@@ -41,6 +41,9 @@ export function renderTemplate(text, ctx) {
     empresa: s.company_name,
     calculadora: `${config.publicUrl}/calculadora`,
     aplicar: `${config.publicUrl}/apply`,
+    agendar: `${config.publicUrl}/agendar`,
+    alerta: `${config.publicUrl}/alerta-tasa`,
+    guias: `${config.publicUrl}/guia`,
     review: s.review_url || `${config.publicUrl}/p/${loan.portal_token}`,
   };
   return text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));

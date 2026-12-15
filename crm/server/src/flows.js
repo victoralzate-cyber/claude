@@ -80,7 +80,7 @@ export function renderDeal(text, deal) {
   const vars = {
     nombre: c?.first || '', nombre_completo: c?.name || '', empresa: s.company_name || 'Tony Valdes Loans',
     lo_nombre: owner?.name || s.company_name, lo_telefono: owner?.phone || s.company_phone || '', etapa: stage || '', titulo: deal.title,
-    calculadora: `${config.publicUrl}/calculadora`, aplicar: `${config.publicUrl}/apply`, review: s.review_url || config.publicUrl,
+    calculadora: `${config.publicUrl}/calculadora`, aplicar: `${config.publicUrl}/apply`, agendar: `${config.publicUrl}/agendar`, alerta: `${config.publicUrl}/alerta-tasa`, guias: `${config.publicUrl}/guia`, review: s.review_url || config.publicUrl,
   };
   return tidy(String(text || '').replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)));
 }

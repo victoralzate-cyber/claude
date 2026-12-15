@@ -6,7 +6,7 @@ import { ShieldAlert, Users2, DollarSign, Megaphone, Star, ClipboardList, Bell, 
 import { api } from '../lib/api';
 import { money, fdate } from '../lib/format';
 import { useSession } from '../lib/session';
-import { Badge, Button, Card, CardHeader, Empty, Field, Input, Modal, PageLoader, Select, Stat, Tabs, useToast } from '../components/ui';
+import { Badge, Button, Card, CardHeader, Empty, Field, Input, Modal, PageLoader, Select, Stat, Tabs, useToast, Switch } from '../components/ui';
 import { PageHeader } from '../components/bits';
 import { pushSupported, pushState, enablePush } from '../lib/push';
 
@@ -359,13 +359,13 @@ function Assignment({ manager }: { manager: boolean }) {
   );
 }
 
-type AlarmS = Record<'alert_appt_minutes' | 'alert_task_lead' | 'alert_lead_minutes' | 'alert_reply_hours' | 'alert_digest_hour' | 'alert_digest_email' | 'alert_afternoon' | 'alert_deal_stale_days', string>;
+type AlarmS = Record<'alert_appt_minutes' | 'alert_task_lead' | 'alert_lead_minutes' | 'alert_reply_hours' | 'alert_digest_hour' | 'alert_digest_email' | 'alert_afternoon' | 'alert_deal_stale_days' | 'alert_loan_stale_days' | 'alert_preapproval_days' | 'alert_off', string> & { groups?: { key: string; label: string; help: string }[] };
 function AlarmCard({ manager }: { manager: boolean }) {
   const { data, refetch } = useQuery({ queryKey: ['alert-settings'], queryFn: () => api.get<AlarmS>('/api/alerts/settings') });
   const toast = useToast();
   if (!data) return <Card className="p-5"><PageLoader /></Card>;
-  const save = async (patch: Partial<AlarmS>) => { try { await api.put('/api/alerts/settings', patch); toast('Alarmas guardadas'); refetch(); } catch (e: any) { toast(e.message, 'error'); } };
-  const txt = (k: keyof AlarmS, label: string, hint: string, type = 'text') => (
+  const save = async (patch: Partial<Record<Exclude<keyof AlarmS, 'groups'>, string>>) => { try { await api.put('/api/alerts/settings', patch); toast('Alarmas guardadas'); refetch(); } catch (e: any) { toast(e.message, 'error'); } };
+  const txt = (k: Exclude<keyof AlarmS, 'groups'>, label: string, hint: string, type = 'text') => (
     <Field label={label}><Input type={type} disabled={!manager} defaultValue={data[k]} key={data[k]} onBlur={(e) => e.target.value !== data[k] && save({ [k]: e.target.value })} /><span className="mt-1 block text-[11px] text-stone-500">{hint}</span></Field>
   );
   return (
@@ -379,7 +379,26 @@ function AlarmCard({ manager }: { manager: boolean }) {
         {txt('alert_reply_hours', '💬 Mensaje sin responder (horas)', 'Solo en horario de oficina', 'number')}
         {txt('alert_digest_hour', '☀️ Resumen del día (hora 0–23)', 'Citas, llamadas y pendientes de hoy', 'number')}
         {txt('alert_deal_stale_days', '🗂 Oportunidad quieta (días)', 'Avisa si un deal no se mueve', 'number')}
+        {txt('alert_loan_stale_days', '🐢 Préstamo estancado (días)', 'Avisa si un préstamo no cambia de etapa', 'number')}
+        {txt('alert_preapproval_days', '📄 Pre-aprobación por vencer (días)', 'Avisa desde este día; a los 90 días, vencida', 'number')}
       </div>
+      {data.groups && (
+        <div className="mt-4">
+          <div className="mb-2 text-sm font-semibold text-ink-900">Activa o apaga cada tipo de alarma</div>
+          <div className="divide-y divide-stone-100 rounded-xl border border-stone-200">
+            {data.groups.map((g) => {
+              const off = (data.alert_off || '').split(',').filter(Boolean);
+              const on = !off.includes(g.key);
+              return (
+                <div key={g.key} className="flex items-center gap-3 px-3 py-2.5">
+                  <div className="min-w-0 flex-1"><div className="text-sm font-medium text-ink-900">{g.label}</div><div className="text-xs text-stone-500">{g.help}</div></div>
+                  <Switch on={on} disabled={!manager} label={false} onChange={(v) => save({ alert_off: (v ? off.filter((k) => k !== g.key) : [...off, g.key]).join(',') })} />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="mt-3 space-y-2 text-sm">
         <label className="flex items-center gap-2"><input type="checkbox" className="size-4 accent-[#03002e]" disabled={!manager} checked={data.alert_digest_email === '1'} onChange={(e) => save({ alert_digest_email: e.target.checked ? '1' : '0' })} />Enviar también el resumen del día por email</label>
         <label className="flex items-center gap-2"><input type="checkbox" className="size-4 accent-[#03002e]" disabled={!manager} checked={data.alert_afternoon === '1'} onChange={(e) => save({ alert_afternoon: e.target.checked ? '1' : '0' })} />Recordatorio en la tarde de tareas sin cerrar</label>

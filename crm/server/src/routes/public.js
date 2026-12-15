@@ -9,7 +9,7 @@ import { recordInbound, validTwilioSignature, matchSender } from '../inbox.js';
 import { queueAiReply, autoAnalyze } from '../aiagent.js';
 import { newLead } from '../meta.js';
 import { assignLead, announceLead } from '../pro.js';
-import { funnelBySlug, publicFunnel, trackVisit, scoreLead, scoreLabel, enroll, stopEnrollments } from '../funnels.js';
+import { funnelBySlug, publicFunnel, trackVisit, scoreLead, scoreLabel, enroll, stopEnrollments, isOff } from '../funnels.js';
 import { token, checkRef } from '../crypto.js';
 import { referrerByCode, creditReferral, ensureRefCode, referralUrl } from '../growth.js';
 
@@ -182,6 +182,7 @@ export default async function publicRoutes(app) {
   app.post('/api/public/partner', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } }, bodyLimit: 16 * 1024 }, async (req, reply) => {
     const d = req.body || {};
     if (d.website) return { ok: true };
+    if (isOff('funnels_off', 'realtors')) return reply.code(404).send({ error: 'Esta página no está disponible.' });
     const clip = (v, n = 120) => String(v || '').trim().slice(0, n);
     const name = clip(d.name, 100), email = clip(d.email), phone = clip(d.phone, 25).replace(/[^\d+()\- ]/g, '');
     if (!name || (!email && !phone)) return reply.code(400).send({ error: 'Nombre y email o teléfono son obligatorios.' });

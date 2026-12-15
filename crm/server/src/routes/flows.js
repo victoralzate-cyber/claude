@@ -3,7 +3,7 @@ import { db, audit, getSettings } from '../db.js';
 import { requireUser } from '../auth.js';
 import { token } from '../crypto.js';
 import { findMatches } from '../pro.js';
-import { alertsFor, alertSettings, ALERT_DEFAULTS, runAlerts } from '../alerts.js';
+import { alertsFor, alertSettings, ALERT_DEFAULTS, ALERT_GROUPS, runAlerts } from '../alerts.js';
 import { DEAL_ACTIONS, AUTO_KINDS, dealEvent, dealContact, enterDealStage, moveDeal, inOfficeHours } from '../flows.js';
 
 import { randomBytes } from 'node:crypto';
@@ -286,18 +286,19 @@ export default async function flowRoutes(app) {
     const items = alertsFor(req.user.id);
     return { items, urgent: items.filter((i) => i.level === 'danger').length, total: items.length };
   });
-  app.get('/api/alerts/settings', { preHandler: STAFF }, async () => alertSettings());
+  app.get('/api/alerts/settings', { preHandler: STAFF }, async () => ({ ...alertSettings(), groups: ALERT_GROUPS }));
   app.put('/api/alerts/settings', { preHandler: MANAGERS }, async (req) => {
     const b = req.body || {};
     for (const k of Object.keys(ALERT_DEFAULTS)) {
       if (!(k in b)) continue;
       let v = String(b[k] ?? '').trim();
-      if (['alert_appt_minutes', 'alert_lead_minutes'].includes(k)) v = v.split(',').map((x) => Math.round(Number(x))).filter((x) => x > 0 && x <= 1440).join(',');
+      if (k === 'alert_off') v = v.split(',').filter((x) => ALERT_GROUPS.some((g) => g.key === x)).join(',');
+      else if (['alert_appt_minutes', 'alert_lead_minutes'].includes(k)) v = v.split(',').map((x) => Math.round(Number(x))).filter((x) => x > 0 && x <= 1440).join(',');
       else if (['alert_digest_email', 'alert_afternoon'].includes(k)) v = b[k] === true || v === '1' ? '1' : '0';
       else v = String(Math.max(0, Math.min(k === 'alert_digest_hour' ? 23 : 720, Math.round(Number(v) || 0))));
       setSetting(k, v);
     }
-    return alertSettings();
+    return { ...alertSettings(), groups: ALERT_GROUPS };
   });
   app.post('/api/alerts/run', { preHandler: MANAGERS }, async () => ({ sent: await runAlerts() }));
 

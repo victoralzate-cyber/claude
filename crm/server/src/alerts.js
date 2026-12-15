@@ -6,6 +6,7 @@ import { config } from './config.js';
 import { notifyUser, loanCompliance, APPT_KINDS } from './pro.js';
 import { sendNotice } from './notify.js';
 import { inOfficeHours } from './flows.js';
+import { STAGES } from './domain.js';
 
 const sqlAt = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 const toMs = (utc) => new Date(String(utc).replace(' ', 'T') + 'Z').getTime();
@@ -13,6 +14,7 @@ const tzOf = (s = getSettings()) => s.reminder_tz || 'America/New_York';
 const parts = (ms, tz) => Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
 export const localToday = (tz = tzOf()) => { const p = parts(Date.now(), tz); return `${p.year}-${p.month}-${p.day}`; };
 const localHour = (tz = tzOf()) => Number(parts(Date.now(), tz).hour) % 24;
+const fmtDay = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('es', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const addDays = (date, n) => { const d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 /** "2026-12-14" + "15:30" in the office time zone → epoch ms. */
 export function localToMs(date, time, tz = tzOf()) {
@@ -24,7 +26,25 @@ export function localToMs(date, time, tz = tzOf()) {
 const hhmm = (ms, tz = tzOf()) => new Intl.DateTimeFormat('es-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date(ms));
 const fmtTime = (t) => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
 
-export const ALERT_DEFAULTS = { alert_appt_minutes: '60,10', alert_task_lead: '10', alert_lead_minutes: '5,30,120', alert_reply_hours: '2', alert_digest_hour: '8', alert_digest_email: '1', alert_afternoon: '1', alert_deal_stale_days: '14' };
+export const ALERT_DEFAULTS = { alert_appt_minutes: '60,10', alert_task_lead: '10', alert_lead_minutes: '5,30,120', alert_reply_hours: '2', alert_digest_hour: '8', alert_digest_email: '1', alert_afternoon: '1', alert_deal_stale_days: '14', alert_loan_stale_days: '10', alert_preapproval_days: '75', alert_off: '' };
+// Every kind of alert belongs to a group the team can switch off (setting alert_off, comma list).
+export const ALERT_GROUPS = [
+  { key: 'appt', label: '📅 Citas', help: 'Antes de cada cita y después para marcar cómo te fue' },
+  { key: 'task', label: '📞 Llamadas y tareas', help: 'Tareas con hora, atrasadas y el aviso de la tarde' },
+  { key: 'lead', label: '🔥 Leads sin contactar', help: 'Lead nuevo que nadie ha llamado' },
+  { key: 'reply', label: '💬 Mensajes sin responder', help: 'Cliente que escribió y nadie le contestó' },
+  { key: 'compliance', label: '⚖️ Fechas legales y documentos vencidos', help: 'LE, CD, lock, avalúo, contingencia y vigencia de documentos' },
+  { key: 'closing', label: '🏁 Cierres', help: 'Cierres en los próximos 3 días y fechas de cierre ya pasadas' },
+  { key: 'preapproval', label: '📄 Pre-aprobaciones por vencer', help: 'Pre-aprobados que se acercan a los 90 días' },
+  { key: 'loan_stale', label: '🐢 Préstamos estancados', help: 'Préstamos que no avanzan de etapa' },
+  { key: 'docs', label: '📥 Documentos y condiciones', help: 'Documentos que subió el cliente sin revisar y condiciones pendientes cerca del cierre' },
+  { key: 'signature', label: '✍️ Firmas pendientes', help: 'Documentos enviados a firmar hace más de 3 días' },
+  { key: 'deal', label: '🗂 Oportunidades quietas', help: 'Deals de otros pipelines que no se mueven' },
+  { key: 'digest', label: '☀️ Resumen de la mañana', help: 'Push y correo con todo lo del día' },
+];
+const GROUP_OF = (kind) => kind.startsWith('appt') ? 'appt' : kind.startsWith('task') || kind === 'afternoon' ? 'task' : kind.startsWith('lead') ? 'lead'
+  : kind === 'unanswered' ? 'reply' : kind === 'digest' ? 'digest' : kind === 'closing_overdue' ? 'closing' : kind === 'docs_review' || kind === 'conditions' ? 'docs' : kind;
+const alertOff = (kind) => String(getSettings().alert_off || '').split(',').includes(GROUP_OF(kind));
 export const alertSettings = () => { const s = getSettings(); return Object.fromEntries(Object.keys(ALERT_DEFAULTS).map((k) => [k, s[k] ?? ALERT_DEFAULTS[k]])); };
 const nums = (v) => String(v || '').split(',').map(Number).filter((n) => n > 0).sort((a, b) => b - a);
 
@@ -34,7 +54,7 @@ const fallbackUser = () => db.prepare("SELECT id FROM users WHERE active = 1 AND
 
 /** Sends a push once per (user, kind, ref). */
 async function once(userId, kind, ref, msg) {
-  if (!userId) return false;
+  if (!userId || alertOff(kind)) return false;
   if (!db.prepare('INSERT OR IGNORE INTO alert_log (user_id, kind, ref) VALUES (?,?,?)').run(userId, kind, String(ref)).changes) return false;
   await notifyUser(userId, msg).catch(() => 0);
   return true;
@@ -60,7 +80,8 @@ export function alertsFor(userId) {
   const user = db.prepare('SELECT id, role FROM users WHERE id = ?').get(userId);
   const isAdmin = user?.role === 'admin';
   const out = [];
-  const push = (level, kind, title, body, url, at = null) => out.push({ level, kind, title, body, url, at });
+  const off = new Set(String(getSettings().alert_off || '').split(',').filter(Boolean));
+  const push = (level, kind, title, body, url, at = null) => { if (!off.has(GROUP_OF(kind))) out.push({ level, kind, title, body, url, at }); };
 
   // appointments: next 3 hours, and past ones nobody marked
   for (const a of db.prepare(`SELECT a.*, b.first_name, b.last_name FROM appointments a LEFT JOIN loans l ON l.id = a.loan_id LEFT JOIN borrowers b ON b.id = l.borrower_id
@@ -109,7 +130,29 @@ export function alertsFor(userId) {
       }
       for (const d of c.docs) if (d.state === 'late') push('warn', 'compliance', `Documento vencido: ${d.name} · ${who}`, `Pide uno actualizado (vigencia ${d.days} días)`, `/loans/${l.id}`, d.expires);
     } catch { /* a loan without dates */ }
-    if (l.closing_date && l.closing_date >= today && l.closing_date <= addDays(today, 3)) push('info', 'closing', `Cierre ${l.closing_date === today ? 'HOY' : 'el ' + l.closing_date}: ${who}`, 'Confirma CD, hora, lugar y fondos', `/loans/${l.id}`, l.closing_date);
+    if (l.closing_date && l.closing_date < today) push('danger', 'closing_overdue', `Fecha de cierre pasada: ${who}`, `Era el ${fmtDay(l.closing_date)}. Actualiza la fecha o marca el préstamo como cerrado`, `/loans/${l.id}`, l.closing_date);
+    if (l.closing_date && l.closing_date >= today && l.closing_date <= addDays(today, 3)) push('info', 'closing', `Cierre ${l.closing_date === today ? 'HOY' : 'el ' + fmtDay(l.closing_date)}: ${who}`, 'Confirma CD, hora, lugar y fondos', `/loans/${l.id}`, l.closing_date);
+  }
+  // mortgage loans: pre-approvals about to expire, loans that stopped moving, documents to review, signatures, conditions
+  const myLoans = `l.status = 'active' AND (l.lo_id = ? OR l.processor_id = ? OR (? AND l.lo_id IS NULL))`;
+  const who2 = (r) => `${r.first_name} ${r.last_name || ''}`.trimEnd();
+  const preDays = Number(alertSettings().alert_preapproval_days) || 75;
+  for (const r of db.prepare(`SELECT l.id, l.stage_changed_at, b.first_name, b.last_name FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE ${myLoans} AND l.stage = 'preapproved' AND l.stage_changed_at < datetime('now', ?)`).all(userId, userId, isAdmin ? 1 : 0, `-${preDays} days`)) {
+    const d = Math.round((now - toMs(r.stage_changed_at)) / 864e5);
+    push(d >= 90 ? 'danger' : 'warn', 'preapproval', `${d >= 90 ? 'Pre-aprobación vencida' : 'Pre-aprobación por vencer'}: ${who2(r)}`, `${d} días pre-aprobado. Pide documentos actualizados y renueva la carta`, `/loans/${r.id}`, r.stage_changed_at);
+  }
+  const loanStale = Number(alertSettings().alert_loan_stale_days) || 10;
+  for (const r of db.prepare(`SELECT l.id, l.stage, l.stage_changed_at, b.first_name, b.last_name FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE ${myLoans} AND l.stage NOT IN ('lead','preapproved','closed') AND l.stage_changed_at < datetime('now', ?) ORDER BY l.stage_changed_at LIMIT 15`).all(userId, userId, isAdmin ? 1 : 0, `-${loanStale} days`)) {
+    push('info', 'loan_stale', `Sin avanzar: ${who2(r)}`, `${Math.round((now - toMs(r.stage_changed_at)) / 864e5)} días en “${STAGES.find((x) => x.key === r.stage)?.name || r.stage}”. ¿Qué falta?`, `/loans/${r.id}`, r.stage_changed_at);
+  }
+  for (const r of db.prepare(`SELECT l.id, COUNT(*) n, MIN(i.updated_at) since, b.first_name, b.last_name FROM items i JOIN loans l ON l.id = i.loan_id JOIN borrowers b ON b.id = l.borrower_id WHERE ${myLoans} AND i.status = 'received' AND i.updated_at < datetime('now','-1 day') GROUP BY l.id`).all(userId, userId, isAdmin ? 1 : 0)) {
+    push('warn', 'docs_review', `Documentos por revisar: ${who2(r)}`, `${r.n} documento(s) recibido(s) sin revisar`, `/loans/${r.id}`, r.since);
+  }
+  for (const r of db.prepare(`SELECT l.id, l.closing_date, COUNT(*) n, b.first_name, b.last_name FROM items i JOIN loans l ON l.id = i.loan_id JOIN borrowers b ON b.id = l.borrower_id WHERE ${myLoans} AND i.kind = 'condition' AND i.status IN ('needed','received','review') AND l.closing_date IS NOT NULL AND l.closing_date >= ? AND l.closing_date <= ? GROUP BY l.id`).all(userId, userId, isAdmin ? 1 : 0, today, addDays(today, 7))) {
+    push('warn', 'conditions', `Condiciones abiertas con cierre el ${fmtDay(r.closing_date)}: ${who2(r)}`, `${r.n} condición(es) sin resolver`, `/loans/${r.id}`, r.closing_date);
+  }
+  for (const r of db.prepare(`SELECT l.id, s.title, s.created_at, b.first_name, b.last_name FROM signatures s JOIN loans l ON l.id = s.loan_id JOIN borrowers b ON b.id = l.borrower_id WHERE ${myLoans} AND s.status = 'pending' AND s.created_at < datetime('now','-3 days')`).all(userId, userId, isAdmin ? 1 : 0)) {
+    push('info', 'signature', `Firma pendiente: ${who2(r)}`, `“${r.title}” enviado hace ${Math.round((now - toMs(r.created_at)) / 864e5)} días`, `/loans/${r.id}`, r.created_at);
   }
   // pipelines: opportunities stuck
   const staleDays = Number(alertSettings().alert_deal_stale_days) || 14;
@@ -192,6 +235,7 @@ export async function runAlerts() {
 }
 
 async function morningSummary(u, today, a) {
+  if (alertOff('digest')) return 0;
   if (db.prepare("SELECT 1 FROM alert_log WHERE user_id = ? AND kind = 'digest' AND ref = ?").get(u.id, today)) return 0;
   const items = alertsFor(u.id);
   db.prepare("INSERT OR IGNORE INTO alert_log (user_id, kind, ref) VALUES (?, 'digest', ?)").run(u.id, today);

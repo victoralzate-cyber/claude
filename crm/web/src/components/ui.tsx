@@ -215,3 +215,16 @@ export async function copyText(text: string, toast?: (t: string, tone?: any) => 
   try { await navigator.clipboard.writeText(text); toast?.('Copiado al portapapeles'); }
   catch { toast?.('No se pudo copiar. Selecciona y copia manualmente.', 'error'); }
 }
+
+/** On/off switch with a visible label (“Activo” / “Apagado”). */
+export function Switch({ on, onChange, disabled, label = true }: { on: boolean; onChange: (v: boolean) => void; disabled?: boolean; label?: boolean }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={(e) => { e.stopPropagation(); onChange(!on); }}
+      className={`inline-flex shrink-0 items-center gap-2 text-sm font-semibold ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}>
+      <span className={`relative h-6 w-11 rounded-full transition ${on ? 'bg-emerald-500' : 'bg-stone-300'}`}>
+        <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`} />
+      </span>
+      {label && <span className={on ? 'text-emerald-700' : 'text-stone-500'}>{on ? 'Activo' : 'Apagado'}</span>}
+    </button>
+  );
+}

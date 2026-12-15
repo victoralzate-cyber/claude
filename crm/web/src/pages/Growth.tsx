@@ -6,7 +6,7 @@ import { TrendingDown, Gift, BookOpen, Star, Cake, Mail, Copy, ExternalLink, Pla
 import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 import { money, fdate } from '../lib/format';
-import { Badge, Button, Card, CardHeader, Empty, Field, Input, Modal, PageLoader, Select, Stat, Tabs, Textarea, copyText, useConfirm, useToast } from '../components/ui';
+import { Badge, Button, Card, CardHeader, Empty, Field, Input, Modal, PageLoader, Select, Stat, Tabs, Textarea, copyText, useConfirm, useToast, Switch } from '../components/ui';
 import { PageHeader } from '../components/bits';
 import { CampaignsTab } from './Campaigns';
 
@@ -19,7 +19,7 @@ type Overview = {
   watchers: Watcher[];
   alertLeads: { n: number; n30: number; closed: number };
   referrals: { top: { id: number; first_name: string; last_name: string; referred: number; closed: number }[]; leads: { n: number; n30: number; closed: number }; total: number };
-  guides: { slug: string; icon: string; cat?: string; title: string; subtitle?: string; url: string; leads: number; closed: number }[];
+  guides: { slug: string; icon: string; active?: boolean; cat?: string; title: string; subtitle?: string; url: string; leads: number; closed: number }[];
   guideCategories?: { key: string; es: string }[];
   reviews: Review[];
   celebrations: { date: string; kind: 'birthday' | 'anniversary'; name: string; borrower_id: number; loan_id: number; years?: number; opt_out: boolean }[];
@@ -58,7 +58,7 @@ export default function Growth() {
       ]} />
       {tab === 'refi' && <RefiTab data={data} save={save} canEdit={canEdit} refetch={refetch} />}
       {tab === 'referrals' && <ReferralsTab data={data} save={save} canEdit={canEdit} />}
-      {tab === 'guides' && <GuidesTab data={data} />}
+      {tab === 'guides' && <GuidesTab data={data} canEdit={canEdit} refetch={refetch} />}
       {tab === 'reviews' && <ReviewsTab data={data} save={save} canEdit={canEdit} refetch={refetch} />}
       {tab === 'dates' && <DatesTab data={data} save={save} canEdit={canEdit} />}
       {tab === 'campaigns' && canEdit && <CampaignsTab settings={data.settings} save={save} />}
@@ -175,8 +175,9 @@ function ReferralsTab({ data, save, canEdit }: { data: Overview; save: (p: Recor
   );
 }
 
-function GuidesTab({ data }: { data: Overview }) {
+function GuidesTab({ data, canEdit, refetch }: { data: Overview; canEdit: boolean; refetch: () => void }) {
   const toast = useToast();
+  async function toggle(g: Overview['guides'][number], v: boolean) { await api.put(`/api/guides/${g.slug}/active`, { active: v }); refetch(); toast(v ? `“${g.title}” activada` : `“${g.title}” apagada: ya no aparece en /guia`); }
   return (
     <div className="space-y-4">
       <Note>Cada guía pide nombre, teléfono o correo y consentimiento antes de mostrarse. El lead entra al CRM con el embudo de la guía y recibe la nutrición de largo plazo (o el plan de crédito). Comparte los links en tus anuncios, bio de Instagram y videos.</Note>
@@ -189,8 +190,9 @@ function GuidesTab({ data }: { data: Overview }) {
             <h3 className="mb-2 text-sm font-bold text-stone-600">{c.es} <span className="font-normal text-stone-400">· {xs.length}</span></h3>
             <div className="grid gap-4 sm:grid-cols-2">
               {xs.map((g) => (
-                <Card key={g.slug} className="p-5">
-                  <div className="flex items-start gap-3"><span className="text-3xl">{g.icon}</span><div className="flex-1"><h3 className="font-bold">{g.title}</h3><p className="text-sm text-stone-500">{g.leads} leads · {g.closed} cerrados</p></div></div>
+                <Card key={g.slug} className={g.active === false ? 'bg-stone-50 p-5' : 'p-5'}>
+                  <div className="flex items-start gap-3"><span className={g.active === false ? 'text-3xl opacity-40 grayscale' : 'text-3xl'}>{g.icon}</span><div className="flex-1"><h3 className="font-bold">{g.title}</h3><p className="text-sm text-stone-500">{g.leads} leads · {g.closed} cerrados</p></div><Switch on={g.active !== false} disabled={!canEdit} label={false} onChange={(v) => toggle(g, v)} /></div>
+                  {g.active === false && <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">Apagada: no aparece en /guia y su link muestra “no disponible”.</div>}
                   <div className="mt-3"><LinkRow label="Link" url={g.url} /></div>
                   <Button size="sm" variant="subtle" className="mt-2" icon={<Copy className="size-4" />} onClick={() => copyText(`📘 GUÍA GRATIS: ${g.title}\n${g.subtitle || ''}\n\n👉 Descárgala aquí: ${g.url}\n\nEscríbeme si tienes preguntas. Te ayudo sin compromiso.`, toast)}>Copiar post para redes</Button>
                 </Card>

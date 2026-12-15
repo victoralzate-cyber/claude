@@ -4,7 +4,7 @@ import { requireUser, publicUser, hashPassword, passwordProblem } from '../auth.
 import { STAGES, MILESTONES, PROGRAMS, LEAD_SOURCES, PARTNER_TYPES, ROLES, LOST_REASONS, SIGNATURE_TEMPLATES } from '../domain.js';
 import { runReminders } from '../reminders.js';
 import { createLoan, moveStage, logActivity, loanMetrics, seedChecklist, fireStatus } from '../loans.js';
-import { funnelOverview, enroll, stopEnrollments, seqByKey, seedSequences, runSequences, SEQUENCES } from '../funnels.js';
+import { funnelOverview, enroll, stopEnrollments, seqByKey, seedSequences, runSequences, SEQUENCES, funnelBySlug, setOff } from '../funnels.js';
 import { loanContext, renderTemplate, sendMessage, channelsAvailable, sendNotice } from '../notify.js';
 import { imapConfig, pollImap } from '../inbox.js';
 import { metaStatus, testMeta } from '../meta.js';
@@ -418,6 +418,12 @@ export default async function api(app) {
     const png = await QRCode.toBuffer(url, { width: 900, margin: 2, color: { dark: '#0b1530', light: '#ffffff' } });
     reply.header('Content-Type', 'image/png').header('Content-Disposition', `attachment; filename="qr-${req.params.slug}.png"`);
     return png;
+  });
+  app.put('/api/funnels/:slug/active', { preHandler: MANAGERS }, async (req, reply) => {
+    if (!funnelBySlug(req.params.slug)) return reply.code(404).send({ error: 'No existe' });
+    setOff('funnels_off', req.params.slug, !!req.body?.active);
+    audit(req, 'update', 'funnel', null, { slug: req.params.slug, active: !!req.body?.active });
+    return { ok: true };
   });
   app.put('/api/sequences/:key', { preHandler: MANAGERS }, async (req, reply) => {
     if (!seqByKey(req.params.key)) return reply.code(404).send({ error: 'No existe' });

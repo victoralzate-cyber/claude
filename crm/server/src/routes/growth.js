@@ -4,7 +4,7 @@ import { requireUser } from '../auth.js';
 import { config } from '../config.js';
 import { checkRef, signRef } from '../crypto.js';
 import { logActivity } from '../loans.js';
-import { enroll, stopEnrollments } from '../funnels.js';
+import { enroll, stopEnrollments, isOff, setOff } from '../funnels.js';
 import { invalidateSite } from '../site.js';
 import { recordUnsubscribe } from '../campaigns.js';
 import { createPublicLead, bookingRef } from './public.js';
@@ -24,17 +24,17 @@ const splitName = (n) => { const [first, ...rest] = clip(n, 120).replace(/\s+/g,
 
 export default async function growthRoutes(app) {
   // ============ public ============
-  app.get('/api/public/guides', async () => ({ company: company(), categories: GUIDE_CATEGORIES, guides: GUIDES.map((g) => ({ slug: g.slug, icon: g.icon, cat: g.cat, es: { title: g.es.title, subtitle: g.es.subtitle }, en: { title: g.en.title, subtitle: g.en.subtitle } })) }));
+  app.get('/api/public/guides', async () => ({ company: company(), categories: GUIDE_CATEGORIES, guides: GUIDES.filter((g) => !isOff('guides_off', g.slug)).map((g) => ({ slug: g.slug, icon: g.icon, cat: g.cat, es: { title: g.es.title, subtitle: g.es.subtitle }, en: { title: g.en.title, subtitle: g.en.subtitle } })) }));
   app.get('/api/public/guides/:slug', async (req, reply) => {
     const g = guideBySlug(req.params.slug);
-    if (!g) return reply.code(404).send({ error: 'Guía no encontrada' });
+    if (!g || isOff('guides_off', g.slug)) return reply.code(404).send({ error: 'Guía no encontrada' });
     // Before the form: title and section headings only (the content is the reward).
     const teaser = (l) => ({ title: g[l].title, subtitle: g[l].subtitle, headings: g[l].sections.map((x) => x.h) });
     return { slug: g.slug, icon: g.icon, es: teaser('es'), en: teaser('en'), company: company() };
   });
   app.post('/api/public/guides/:slug', { config: { rateLimit: { max: 6, timeWindow: '10 minutes' } }, bodyLimit: 16 * 1024 }, async (req, reply) => {
     const g = guideBySlug(req.params.slug);
-    if (!g) return reply.code(404).send({ error: 'Guía no encontrada' });
+    if (!g || isOff('guides_off', g.slug)) return reply.code(404).send({ error: 'Guía no encontrada' });
     const d = req.body || {};
     const r = createPublicLead({
       ...splitName(d.name), email: d.email, phone: d.phone, consent: d.consent, language: d.lang === 'en' ? 'en' : 'es', website: d.website,
@@ -145,11 +145,17 @@ export default async function growthRoutes(app) {
       watchers: rateWatchers(),
       alertLeads: ownLeads('alerta-tasa'),
       referrals: { top: topReferrers(), leads: ownLeads('referido'), total: db.prepare('SELECT COUNT(*) n FROM borrowers WHERE referred_by_borrower_id IS NOT NULL').get().n },
-      guideCategories: GUIDE_CATEGORIES, guides: GUIDES.map((g) => ({ slug: g.slug, icon: g.icon, cat: g.cat, title: g.es.title, subtitle: g.es.subtitle, url: `${config.publicUrl}/guia/${g.slug}`, leads: guideLeads[g.slug]?.n || 0, closed: guideLeads[g.slug]?.closed || 0 })),
+      guideCategories: GUIDE_CATEGORIES, guides: GUIDES.map((g) => ({ slug: g.slug, icon: g.icon, cat: g.cat, active: !isOff('guides_off', g.slug), title: g.es.title, subtitle: g.es.subtitle, url: `${config.publicUrl}/guia/${g.slug}`, leads: guideLeads[g.slug]?.n || 0, closed: guideLeads[g.slug]?.closed || 0 })),
       reviews: db.prepare('SELECT * FROM reviews ORDER BY sort, id DESC').all(),
       celebrations: upcomingCelebrations(30),
       links: { alert: `${config.publicUrl}/alerta-tasa`, guides: `${config.publicUrl}/guia` },
     };
+  });
+  app.put('/api/guides/:slug/active', { preHandler: MANAGERS }, async (req, reply) => {
+    if (!guideBySlug(req.params.slug)) return reply.code(404).send({ error: 'No existe' });
+    setOff('guides_off', req.params.slug, !!req.body?.active);
+    audit(req, 'update', 'guide', null, { slug: req.params.slug, active: !!req.body?.active });
+    return { ok: true };
   });
   app.put('/api/growth/settings', { preHandler: MANAGERS }, async (req, reply) => {
     const d = req.body || {};
