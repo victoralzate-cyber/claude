@@ -5,85 +5,85 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 
 ## Semana 1
 
-| Día | Pieza | Estado |
+| Día | Pieza | Palabra |
 |---|---|---|
-| Lun | Reel · El café más oscuro es el más fuerte (`1-Lun-REEL-Mito05-cafe-oscuro`) | Listo |
-| Mar | Reel · Cold brew casero en 3 pasos (`2-Mar-REEL-Tendencia01-cold-brew`) | Listo |
-| Mie | Carrusel · 5 mitos del café que casi todos creen (`3-Mie-CARRUSEL-Carrusel02-mitos`) | Listo |
-| Jue | Reel · Kaldi y las cabras: el origen del café (`4-Jue-REEL-Escuela07-kaldi`) | Listo |
-| Vie | Reel · Del árbol a tu taza (`5-Vie-REEL-Real01-arbol-a-taza`) | Listo |
-| Sab | Reel · Café de cafetería en casa con V60 (`6-Sab-REEL-Tendencia02-v60-en-casa`) | Listo |
-| Dom | Reel · El café no va en la nevera (`7-Dom-REEL-Mito10-nevera`) | Listo |
+| Lun | Reel · El café más oscuro es el más fuerte (`1-Lun-REEL-Mito05-cafe-oscuro`) | CATA |
+| Mar | Reel · Cold brew casero en 3 pasos (`2-Mar-REEL-Tendencia01-cold-brew`) | FRIO |
+| Mie | Carrusel · 5 mitos del café que casi todos creen (`3-Mie-CARRUSEL-Carrusel02-mitos`) | CATA |
+| Jue | Reel · Kaldi y las cabras: el origen del café (`4-Jue-REEL-Escuela07-kaldi`) | ORIGEN |
+| Vie | Reel · Del árbol a tu taza (`5-Vie-REEL-Real01-arbol-a-taza`) | ORIGEN |
+| Sab | Reel · Café de cafetería en casa con V60 (`6-Sab-REEL-Tendencia02-v60-en-casa`) | PREPARACION |
+| Dom | Reel · El café no va en la nevera (`7-Dom-REEL-Mito10-nevera`) | PREPARACION |
 
 ## Semana 2
 
-| Día | Pieza | Estado |
+| Día | Pieza | Palabra |
 |---|---|---|
-| Lun | Reel · De Etiopía al mundo (y por qué existe el “moca”) (`1-Lun-REEL-Escuela08-viaje`) | Listo |
-| Mar | Reel · Cubos de café congelado (`2-Mar-REEL-Tendencia03-cubos-cafe`) | Listo |
-| Mie | Carrusel · Guía de molienda (`3-Mie-CARRUSEL-Carrusel01-guia-molienda`) | Listo |
-| Jue | Reel · El azúcar esconde el sabor (`4-Jue-REEL-Mito02-azucar`) | Listo |
-| Vie | Reel · Así se tuesta nuestro café (`5-Vie-REEL-Real02-tueste`) | Listo |
-| Sab | Reel · Café con proteína: lo probamos (`6-Sab-REEL-Tendencia04-cafe-proteina`) | Listo |
-| Dom | Reel · La regla de oro de la molienda (`7-Dom-REEL-Escuela05-regla-molienda`) | Listo |
+| Lun | Reel · De Etiopía al mundo (y por qué existe el “moca”) (`1-Lun-REEL-Escuela08-viaje`) | ORIGEN |
+| Mar | Reel · Cubos de café congelado (`2-Mar-REEL-Tendencia03-cubos-cafe`) | FRIO |
+| Mie | Carrusel · Guía de molienda (`3-Mie-CARRUSEL-Carrusel01-guia-molienda`) | PREPARACION |
+| Jue | Reel · El azúcar esconde el sabor (`4-Jue-REEL-Mito02-azucar`) | CATA |
+| Vie | Reel · Así se tuesta nuestro café (`5-Vie-REEL-Real02-tueste`) | ORIGEN |
+| Sab | Reel · Café con proteína: lo probamos (`6-Sab-REEL-Tendencia04-cafe-proteina`) | FRIO |
+| Dom | Reel · La regla de oro de la molienda (`7-Dom-REEL-Escuela05-regla-molienda`) | PREPARACION |
 
 ## Semana 3
 
-| Día | Pieza | Estado |
+| Día | Pieza | Palabra |
 |---|---|---|
-| Lun | Reel · Cómo llegó el café a Colombia (`1-Lun-REEL-Escuela09-colombia`) | Listo |
-| Mar | Reel · Café vietnamita con café colombiano (`2-Mar-REEL-Tendencia05-cafe-vietnamita`) | Listo |
-| Mie | Carrusel · 5 errores que arruinan tu café en casa (`3-Mie-CARRUSEL-Carrusel10-errores`) | Listo |
-| Jue | Reel · El café es una fruta (`4-Jue-REEL-Mito07-fruta`) | Listo |
-| Vie | REAL Cosecha | Pendiente por producir |
-| Sab | Reel · Prueba a ciegas: Honey vs Natural (`6-Sab-REEL-Tendencia06-prueba-a-ciegas`) | Listo |
-| Dom | Reel · Arábica vs. Robusta (`7-Dom-REEL-Escuela01-especies`) | Listo |
+| Lun | Reel · Cómo llegó el café a Colombia (`1-Lun-REEL-Escuela09-colombia`) | ORIGEN |
+| Mar | Reel · Café vietnamita con café colombiano (`2-Mar-REEL-Tendencia05-cafe-vietnamita`) | FRIO |
+| Mie | Carrusel · 5 errores que arruinan tu café en casa (`3-Mie-CARRUSEL-Carrusel10-errores`) | PREPARACION |
+| Jue | Reel · El café es una fruta (`4-Jue-REEL-Mito07-fruta`) | ORIGEN |
+| Vie | REAL Cosecha (pendiente por producir) | — |
+| Sab | Reel · Prueba a ciegas: Honey vs Natural (`6-Sab-REEL-Tendencia06-prueba-a-ciegas`) | CATA |
+| Dom | Reel · Arábica vs. Robusta (`7-Dom-REEL-Escuela01-especies`) | CATA |
 
 ## Semana 4
 
-| Día | Pieza | Estado |
+| Día | Pieza | Palabra |
 |---|---|---|
-| Lun | Reel · ¿Por qué el café de altura sabe distinto? (`1-Lun-REEL-Mito04-altura`) | Listo |
-| Mar | NUEVO Tónico de café | Pendiente por producir |
-| Mie | Carrusel · Cómo leer la etiqueta de un café (`3-Mie-CARRUSEL-Carrusel07-etiqueta`) | Listo |
-| Jue | Reel · Bourbon Rosado: la joya del Huila (`4-Jue-REEL-Escuela04-bourbon-rosado`) | Listo |
-| Vie | REAL Empaque de un pedido | Pendiente por producir |
-| Sab | NUEVO Resumen del mes | Pendiente por producir |
-| Dom | Reel · El agua hirviendo quema el sabor (`7-Dom-REEL-Mito01-agua-hirviendo`) | Listo |
+| Lun | Reel · ¿Por qué el café de altura sabe distinto? (`1-Lun-REEL-Mito04-altura`) | CATA |
+| Mar | NUEVO Tónico de café (pendiente por producir) | — |
+| Mie | Carrusel · Cómo leer la etiqueta de un café (`3-Mie-CARRUSEL-Carrusel07-etiqueta`) | CATA |
+| Jue | Reel · Bourbon Rosado: la joya del Huila (`4-Jue-REEL-Escuela04-bourbon-rosado`) | ORIGEN |
+| Vie | REAL Empaque de un pedido (pendiente por producir) | — |
+| Sab | NUEVO Resumen del mes (pendiente por producir) | — |
+| Dom | Reel · El agua hirviendo quema el sabor (`7-Dom-REEL-Mito01-agua-hirviendo`) | PREPARACION |
 
 ## Semana 5
 
-| Día | Pieza | Estado |
+| Día | Pieza | Palabra |
 |---|---|---|
-| Lun | Reel · Molido vs. en grano (`1-Lun-REEL-Mito09-molido`) | Listo |
-| Mie | Carrusel · Cómo guardar tu café (`3-Mie-CARRUSEL-Carrusel03-guardar`) | Listo |
-| Jue | Reel · El café tiene variedades, como el vino (`4-Jue-REEL-Escuela02-variedades`) | Listo |
-| Vie | REAL C.A.F.E. Practices (cuando llegue el certificado) | Pendiente por producir |
-| Dom | Reel · No todo el café colombiano es igual (`7-Dom-REEL-Mito08-igual`) | Listo |
+| Lun | Reel · Molido vs. en grano (`1-Lun-REEL-Mito09-molido`) | PREPARACION |
+| Mie | Carrusel · Cómo guardar tu café (`3-Mie-CARRUSEL-Carrusel03-guardar`) | PREPARACION |
+| Jue | Reel · El café tiene variedades, como el vino (`4-Jue-REEL-Escuela02-variedades`) | CATA |
+| Vie | REAL C.A.F.E. Practices (cuando llegue el certificado) (pendiente por producir) | — |
+| Dom | Reel · No todo el café colombiano es igual (`7-Dom-REEL-Mito08-igual`) | CATA |
 
 ## Semana 6
 
-| Día | Pieza | Estado |
+| Día | Pieza | Palabra |
 |---|---|---|
-| Lun | Reel · Castillo: la variedad que salvó cosechas (`1-Lun-REEL-Escuela03-castillo`) | Listo |
-| Mie | Carrusel · Variedades de café (`3-Mie-CARRUSEL-Carrusel05-variedades`) | Listo |
-| Jue | Reel · Lavado, honey o natural (`4-Jue-REEL-Mito06-proceso`) | Listo |
-| Dom | Reel · Qué molienda va con cada método (`7-Dom-REEL-Escuela06-molienda-metodos`) | Listo |
+| Lun | Reel · Castillo: la variedad que salvó cosechas (`1-Lun-REEL-Escuela03-castillo`) | ORIGEN |
+| Mie | Carrusel · Variedades de café (`3-Mie-CARRUSEL-Carrusel05-variedades`) | CATA |
+| Jue | Reel · Lavado, honey o natural (`4-Jue-REEL-Mito06-proceso`) | CATA |
+| Dom | Reel · Qué molienda va con cada método (`7-Dom-REEL-Escuela06-molienda-metodos`) | PREPARACION |
 
 ## Semana 7
 
-| Día | Pieza | Estado |
+| Día | Pieza | Palabra |
 |---|---|---|
-| Lun | Reel · ¿Por qué el buen café se recoge a mano? (`1-Lun-REEL-Mito03-recoleccion`) | Listo |
-| Mie | Carrusel · Lavado, Honey o Natural (`3-Mie-CARRUSEL-Carrusel06-procesos`) | Listo |
+| Lun | Reel · ¿Por qué el buen café se recoge a mano? (`1-Lun-REEL-Mito03-recoleccion`) | ORIGEN |
+| Mie | Carrusel · Lavado, Honey o Natural (`3-Mie-CARRUSEL-Carrusel06-procesos`) | CATA |
 
 ## Semana 8
 
-| Día | Pieza | Estado |
+| Día | Pieza | Palabra |
 |---|---|---|
-| Mie | Carrusel · Arábica vs. Robusta (`3-Mie-CARRUSEL-Carrusel04-arabica-robusta`) | Listo |
-| Dom | Carrusel · La historia del café en 6 paradas (`7-Dom-CARRUSEL-Carrusel08-historia`) | Listo |
+| Mie | Carrusel · Arábica vs. Robusta (`3-Mie-CARRUSEL-Carrusel04-arabica-robusta`) | CATA |
+| Dom | Carrusel · La historia del café en 6 paradas (`7-Dom-CARRUSEL-Carrusel08-historia`) | ORIGEN |
 
 **Listas: 36 piezas · Pendientes por producir: 5.**
 
-Todas cierran con "Comenta ORIGEN": activa la respuesta automática por DM antes de publicar.
+Cada pieza pide la palabra de su guía (FRIO, PREPARACION, CATA) u ORIGEN para la tienda: el bot debe aceptarlas con y sin tilde.
