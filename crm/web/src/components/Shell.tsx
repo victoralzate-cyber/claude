@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { MessagesSquare, LayoutDashboard, KanbanSquare, Users, Handshake, CheckSquare, BarChart3, Calculator, Settings, Search, Plus, LogOut, Menu, X, FileText, Building2, Funnel, Sprout, CalendarDays, ShieldCheck } from 'lucide-react';
+import { MessagesSquare, LayoutDashboard, KanbanSquare, Users, Handshake, CheckSquare, BarChart3, Calculator, Settings, Search, Plus, LogOut, Menu, X, FileText, Building2, HelpCircle, BookOpen, Funnel, Sprout, CalendarDays, ShieldCheck } from 'lucide-react';
 import { useSession, useMeta, stageName } from '../lib/session';
 import { api, qs } from '../lib/api';
 import { money } from '../lib/format';
@@ -10,6 +10,7 @@ import { Avatar, Button } from './ui';
 import { Logo, Mark } from './Brand';
 import NewLoanModal from './NewLoanModal';
 import AlertBell from './AlertBell';
+import HelpPanel, { searchHelp } from './Help';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -33,6 +34,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   const [mobile, setMobile] = useState(false);
   const [newLoan, setNewLoan] = useState(false);
   const [search, setSearch] = useState(false);
+  const [help, setHelp] = useState<string | null | false>(false);
   const loc = useLocation();
   const webOnly = user!.role === 'web';
   const navItems = NAV;
@@ -97,24 +99,26 @@ export default function Shell({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col lg:pl-[248px]">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-stone-200 bg-canvas/85 px-4 backdrop-blur sm:px-6">
           <button className="rounded-lg p-2 text-stone-600 hover:bg-stone-200 lg:hidden" onClick={() => setMobile(true)} aria-label="Menú"><Menu className="size-5" /></button>
-          <Mark className="w-8 lg:hidden" />
-          {webOnly ? <div className="font-display text-sm font-semibold text-ink-900">Panel del sitio web</div> : <button onClick={() => setSearch(true)} aria-label="Buscar" className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-400 hover:border-stone-400 sm:w-full sm:max-w-md sm:flex-none">
-            <Search className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate text-left whitespace-nowrap"><span className="sm:hidden">Buscar…</span><span className="hidden sm:inline">Buscar cliente, préstamo, dirección…</span></span>
+          <Mark className="hidden w-8 sm:block lg:hidden" />
+          {webOnly ? <div className="font-display text-sm font-semibold text-ink-900">Panel del sitio web</div> : <button onClick={() => setSearch(true)} aria-label="Buscar" className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-400 hover:border-stone-400 sm:w-full sm:max-w-lg sm:flex-none">
+            <Search className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate text-left whitespace-nowrap"><span className="sm:hidden">Buscar…</span><span className="hidden sm:inline">Buscar cliente, préstamo o función del CRM…</span></span>
             <kbd className="hidden rounded border border-stone-200 bg-stone-50 px-1.5 text-[11px] text-stone-500 sm:block">Ctrl K</kbd>
           </button>}
           <div className="hidden flex-1 sm:block" />
+          {!webOnly && <button onClick={() => setHelp(null)} className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-stone-600 hover:bg-stone-200 sm:px-3" aria-label="Ayuda"><HelpCircle className="size-5" /><span className="hidden sm:inline">Ayuda</span></button>}
           {!webOnly && <AlertBell />}
           {!webOnly && <Button variant="primary" className="shrink-0 lg:hidden" size="sm" icon={<Plus className="size-4" />} onClick={() => setNewLoan(true)}>Nuevo</Button>}
         </header>
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
       <NewLoanModal open={newLoan} onClose={() => setNewLoan(false)} />
-      {search && <SearchPalette onClose={() => setSearch(false)} stageLabel={(k) => stageName(meta, k)} />}
+      {search && <SearchPalette onClose={() => setSearch(false)} onHelp={(id) => { setSearch(false); setHelp(id); }} stageLabel={(k) => stageName(meta, k)} />}
+      {help !== false && <HelpPanel initial={help ?? undefined} onClose={() => setHelp(false)} />}
     </div>
   );
 }
 
-function SearchPalette({ onClose, stageLabel }: { onClose: () => void; stageLabel: (k: string) => string }) {
+function SearchPalette({ onClose, onHelp, stageLabel }: { onClose: () => void; onHelp: (id: string) => void; stageLabel: (k: string) => string }) {
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
   const [idx, setIdx] = useState(0);
@@ -122,33 +126,35 @@ function SearchPalette({ onClose, stageLabel }: { onClose: () => void; stageLabe
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => { const t = setTimeout(() => setDebounced(q), 180); return () => clearTimeout(t); }, [q]);
   const { data, isFetching } = useQuery({ queryKey: ['search', debounced], queryFn: () => api.get('/api/search' + qs({ q: debounced })), enabled: debounced.trim().length >= 2 });
-  const results = [
+  const helpHits = debounced.trim().length >= 2 ? searchHelp(debounced).slice(0, 4) : [];
+  const results: { key: string; to: string; icon: any; title: string; sub: string; help?: string }[] = [
+    ...helpHits.map((h) => ({ key: 'h' + h.id, to: '', help: h.id, icon: BookOpen, title: h.title, sub: '📍 ' + h.where })),
     ...(data?.loans || []).map((l: any) => ({ key: 'l' + l.id, to: `/loans/${l.id}`, icon: FileText, title: l.name, sub: `${l.number} · ${stageLabel(l.stage)} · ${money(l.amount)}${l.property_address ? ' · ' + l.property_address : ''}` })),
     ...(data?.borrowers || []).map((b: any) => ({ key: 'b' + b.id, to: `/contacts/${b.id}`, icon: Users, title: b.name, sub: [b.email, b.phone].filter(Boolean).join(' · ') || 'Cliente' })),
     ...(data?.partners || []).map((p: any) => ({ key: 'p' + p.id, to: `/partners/${p.id}`, icon: Building2, title: p.name, sub: p.company || 'Aliado' })),
   ];
   useEffect(() => setIdx(0), [debounced]);
-  const go = (to: string) => { nav(to); onClose(); };
+  const go = (r: { to: string; help?: string }) => { if (r.help) return onHelp(r.help); nav(r.to); onClose(); };
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink-950/50 p-4 pt-[12vh] backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="anim-fade w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl">
         <div className="flex items-center gap-3 border-b border-stone-200 px-4">
           <Search className="size-5 text-stone-400" />
-          <input ref={inputRef} autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, # de préstamo, dirección, LLC…"
+          <input ref={inputRef} autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre, teléfono, # de préstamo, dirección… o una función (ej: carta)"
             className="h-14 flex-1 bg-transparent text-[16px] outline-none"
             onKeyDown={(e) => {
               if (e.key === 'Escape') onClose();
               if (e.key === 'ArrowDown') { e.preventDefault(); setIdx((i) => Math.min(i + 1, results.length - 1)); }
               if (e.key === 'ArrowUp') { e.preventDefault(); setIdx((i) => Math.max(i - 1, 0)); }
-              if (e.key === 'Enter' && results[idx]) go(results[idx].to);
+              if (e.key === 'Enter' && results[idx]) go(results[idx]);
             }} />
           <button onClick={onClose} className="rounded p-1 text-stone-400 hover:bg-stone-100" aria-label="Cerrar"><X className="size-4" /></button>
         </div>
         <div className="max-h-[50vh] overflow-y-auto p-2">
-          {debounced.length < 2 ? <p className="px-3 py-6 text-center text-sm text-stone-500">Escribe al menos 2 letras.</p>
+          {debounced.length < 2 ? <p className="px-3 py-6 text-center text-sm text-stone-500">Escribe al menos 2 letras. Busca clientes, préstamos, aliados y funciones del CRM.</p>
             : !results.length ? <p className="px-3 py-6 text-center text-sm text-stone-500">{isFetching ? 'Buscando…' : 'Sin resultados.'}</p>
             : results.map((r, i) => (
-              <button key={r.key} onClick={() => go(r.to)} onMouseEnter={() => setIdx(i)}
+              <button key={r.key} onClick={() => go(r)} onMouseEnter={() => setIdx(i)}
                 className={clsx('flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left', i === idx ? 'bg-gold-50' : 'hover:bg-stone-50')}>
                 <r.icon className="size-4 shrink-0 text-stone-400" />
                 <span className="min-w-0"><span className="block truncate font-medium">{r.title}</span><span className="block truncate text-xs text-stone-500">{r.sub}</span></span>
