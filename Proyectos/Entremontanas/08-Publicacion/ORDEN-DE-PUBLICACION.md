@@ -3,6 +3,14 @@
 Según el calendario del Director CMO (02-Oferta-y-Copy/PLAN-CONTENIDO-30-DIAS.md). Semanas 1–4: mes 1. Semanas 5–8: material de reserva para el mes 2.
 Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpetas: sube las láminas en orden (slide-01, slide-02…).
 
+## Especial Navidad
+
+| Día | Pieza | Palabra |
+|---|---|---|
+| Mie | Reel · Un café para cada persona de tu lista (`3-Mie-REEL-Regalo01-cafe-para-cada-persona`) | REGALO |
+| Vie | Carrusel · ¿Qué café le regalo? (`5-Vie-CARRUSEL-Carrusel11-regalo`) | REGALO |
+| Dom | Reel · Arma tu kit de café para regalar (`7-Dom-REEL-Regalo02-kit-de-cafe`) | REGALO |
+
 ## Semana 1
 
 | Día | Pieza | Palabra |
@@ -84,6 +92,6 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Mie | Carrusel · Arábica vs. Robusta (`3-Mie-CARRUSEL-Carrusel04-arabica-robusta`) | CATA |
 | Dom | Carrusel · La historia del café en 6 paradas (`7-Dom-CARRUSEL-Carrusel08-historia`) | ORIGEN |
 
-**Listas: 36 piezas · Pendientes por producir: 5.**
+**Listas: 39 piezas · Pendientes por producir: 5.**
 
-Cada pieza pide la palabra de su guía (FRIO, PREPARACION, CATA) u ORIGEN para la tienda: el bot debe aceptarlas con y sin tilde.
+Cada pieza pide la palabra de su guía (FRIO, PREPARACION, CATA, REGALO) u ORIGEN para la tienda: el bot debe aceptarlas con y sin tilde.

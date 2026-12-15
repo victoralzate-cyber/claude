@@ -16,6 +16,7 @@ El carrusel es el formato que más se GUARDA y se COMPARTE: ideal para guías y 
 | 08 | La historia del café en 6 paradas | 8 | Alcance | Listo |
 | 09 | Conoce nuestras 4 referencias | 6 | Venta | Necesita notas de cata |
 | 10 | 5 errores que arruinan tu café en casa | 7 | Guardados | Listo |
+| 11 | ¿Qué café le regalo? (Navidad · REGALO) | 7 | Guardados y ventas | Listo |
 
 ## 02 · 5 mitos del café que casi todos creen
 1. Portada: "5 mitos del café que casi todos creen (el 4 te va a sorprender)"
