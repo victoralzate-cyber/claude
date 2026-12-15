@@ -15,6 +15,7 @@ import { config } from '../config.js';
 import bcrypt from 'bcryptjs';
 import { sendChat } from '../flows.js';
 import { localToday } from '../alerts.js';
+import { createPanelLink } from '../panelauth.js';
 
 const STAFF = requireUser();
 const ADMIN = requireUser(['admin']);
@@ -52,6 +53,14 @@ const withMetrics = (l) => ({ ...l, ...loanMetrics(l) });
 
 export default async function api(app) {
   // ---------- meta ----------
+  // Direct access to the website panel (admins only): one-use link, valid 60 s.
+  app.post('/api/web-panel/link', { preHandler: ADMIN, config: { rateLimit: { max: 20, timeWindow: '5 minutes' } } }, async (req, reply) => {
+    const t = createPanelLink(req.user);
+    if (!t) return reply.code(409).send({ error: 'El panel de la web aún no tiene usuario principal. Créalo con PANEL_USER y PANEL_PASSWORD en Entorno.' });
+    audit(req, 'open_web_panel', 'panel_user', null);
+    return { url: '/web/panel#sso=' + t };
+  });
+
   app.get('/api/meta', { preHandler: STAFF }, async () => ({
     stages: STAGES, milestones: MILESTONES, programs: PROGRAMS, sources: LEAD_SOURCES, partnerTypes: PARTNER_TYPES,
     roles: ROLES, lostReasons: LOST_REASONS, routes: ROUTES, clientTypes: CLIENT_TYPES, escalation: ESCALATION, lenderCategories: LENDER_CATEGORIES,

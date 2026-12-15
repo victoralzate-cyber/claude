@@ -38,7 +38,10 @@ export default function PanelApp() {
   const qc = useQueryClient();
   useEffect(() => {
     document.title = 'Panel de la página web · Tony Valdes Loans';
-    api.get('/api/panel/me').then((r) => setUser(r.user)).catch(() => setUser(null)).finally(() => setLoading(false));
+    const sso = new URLSearchParams(location.hash.slice(1)).get('sso');
+    if (sso) history.replaceState(null, '', location.pathname + location.search);
+    (sso ? api.post('/api/panel/sso', { t: sso }).catch(() => api.get('/api/panel/me')) : api.get('/api/panel/me'))
+      .then((r) => setUser(r.user)).catch(() => setUser(null)).finally(() => setLoading(false));
     const h = () => { setUser(null); qc.removeQueries({ queryKey: ['site'] }); };
     window.addEventListener('tvl:unauthorized', h);
     return () => window.removeEventListener('tvl:unauthorized', h);

@@ -50,6 +50,25 @@ function seedFromEnv() {
   console.log(`Panel de la web: usuario principal “${user}” listo.`);
 }
 
+function startSession(req, reply, u) {
+  const raw = token(32); const expires = new Date(Date.now() + SESSION_HOURS * 3600e3);
+  db.prepare('INSERT INTO panel_sessions (id, user_id, ip, expires_at) VALUES (?,?,?,?)').run(sha256(raw), u.id, req.ip, expires.toISOString());
+  db.prepare("UPDATE panel_users SET failed_logins = 0, locked_until = NULL, last_login_at = datetime('now') WHERE id = ?").run(u.id);
+  reply.setCookie(COOKIE, raw, { path: '/', httpOnly: true, sameSite: 'strict', secure: config.production, expires });
+}
+
+/** Direct access from the CRM (admins only): a one-use link valid for 60 seconds that opens the panel as its main administrator. */
+const ssoTokens = new Map();
+export function createPanelLink(crmUser) {
+  const owner = db.prepare('SELECT * FROM panel_users WHERE owner = 1 AND active = 1 ORDER BY id LIMIT 1').get();
+  if (!owner) return null;
+  const now = Date.now();
+  for (const [k, v] of ssoTokens) if (v.exp < now) ssoTokens.delete(k);
+  const raw = token(32);
+  ssoTokens.set(sha256(raw), { panelUserId: owner.id, crm: crmUser.email || String(crmUser.id), exp: now + 60e3 });
+  return raw;
+}
+
 export function registerPanelAuth(app) {
   seedFromEnv();
   const OWNER = requirePanel({ owner: true }); const ANY = requirePanel();
@@ -65,11 +84,18 @@ export function registerPanelAuth(app) {
       audit({ ip: req.ip, actor: 'panel:' + username.slice(0, 40) }, 'login_failed', 'panel_user', u?.id);
       return reply.code(401).send({ error: 'Usuario o contraseña incorrectos.' });
     }
-    const raw = token(32); const expires = new Date(Date.now() + SESSION_HOURS * 3600e3);
-    db.prepare('INSERT INTO panel_sessions (id, user_id, ip, expires_at) VALUES (?,?,?,?)').run(sha256(raw), u.id, req.ip, expires.toISOString());
-    db.prepare("UPDATE panel_users SET failed_logins = 0, locked_until = NULL, last_login_at = datetime('now') WHERE id = ?").run(u.id);
-    reply.setCookie(COOKIE, raw, { path: '/', httpOnly: true, sameSite: 'strict', secure: config.production, expires });
+    startSession(req, reply, u);
     audit({ ip: req.ip, actor: 'panel:' + u.username }, 'login', 'panel_user', u.id);
+    return { user: pub(u) };
+  });
+
+  app.post('/api/panel/sso', { config: { rateLimit: { max: 10, timeWindow: '5 minutes' } } }, async (req, reply) => {
+    const k = sha256(String(req.body?.t || '')); const x = ssoTokens.get(k);
+    ssoTokens.delete(k);
+    const u = x && x.exp > Date.now() && db.prepare('SELECT * FROM panel_users WHERE id = ? AND active = 1').get(x.panelUserId);
+    if (!u) return reply.code(401).send({ error: 'El enlace del CRM venció o ya se usó. Vuelve a pulsar “Panel de la web” en el CRM.' });
+    startSession(req, reply, u);
+    audit({ ip: req.ip, actor: 'crm:' + x.crm }, 'login_from_crm', 'panel_user', u.id);
     return { user: pub(u) };
   });
 

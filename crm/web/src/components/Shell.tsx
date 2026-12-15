@@ -2,11 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { MessagesSquare, LayoutDashboard, KanbanSquare, Users, Handshake, CheckSquare, BarChart3, Calculator, Settings, Search, Plus, LogOut, Menu, X, FileText, Building2, HelpCircle, BookOpen, Funnel, Sprout, CalendarDays, ShieldCheck } from 'lucide-react';
+import { MessagesSquare, LayoutDashboard, KanbanSquare, Users, Handshake, CheckSquare, BarChart3, Calculator, Settings, Search, Plus, LogOut, Menu, X, FileText, Building2, HelpCircle, BookOpen, Funnel, Sprout, CalendarDays, ShieldCheck, Globe, ExternalLink } from 'lucide-react';
 import { useSession, useMeta, stageName } from '../lib/session';
 import { api, qs } from '../lib/api';
 import { money } from '../lib/format';
-import { Avatar, Button } from './ui';
+import { Avatar, Button, useToast } from './ui';
 import { Logo, Mark } from './Brand';
 import NewLoanModal from './NewLoanModal';
 import AlertBell from './AlertBell';
@@ -30,6 +30,7 @@ const NAV = [
 
 export default function Shell({ children }: { children: ReactNode }) {
   const { user, logout } = useSession();
+  const toast = useToast();
   const meta = useMeta();
   const [mobile, setMobile] = useState(false);
   const [newLoan, setNewLoan] = useState(false);
@@ -56,6 +57,12 @@ export default function Shell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', h);
   }, []);
 
+  async function openWebPanel() {
+    const w = window.open('about:blank', '_blank'); if (w) w.opener = null;
+    try { const r = await api.post<{ url: string }>('/api/web-panel/link', {}); if (w) w.location.href = r.url; else location.href = r.url; }
+    catch (e: any) { w?.close(); toast(e.message, 'error'); }
+  }
+
   const sidebar = (
     <div className="relative flex h-full flex-col overflow-hidden bg-brand-navy px-3 py-5 text-stone-300">
       <img src="/brand/mark.png" alt="" aria-hidden className="pointer-events-none absolute -bottom-10 -left-16 w-[300px] opacity-[0.05]" />
@@ -75,6 +82,12 @@ export default function Shell({ children }: { children: ReactNode }) {
           </NavLink>
         ))}
       </nav>
+      {user!.role === 'admin' && (
+        <button onClick={openWebPanel} title="Abre el panel de la página web sin volver a escribir la clave (solo administradores)"
+          className="group relative mt-2 flex shrink-0 items-center gap-3 rounded-lg border border-white/10 px-3 py-2 text-[13px] font-medium text-indigo-100/70 transition-colors hover:bg-white/[0.05] hover:text-white">
+          <Globe className="size-[18px] text-gold-300/80" /><span className="flex-1 text-left">Panel de la web</span><ExternalLink className="size-3.5 opacity-60" />
+        </button>
+      )}
       <div className="relative mt-3 shrink-0 rounded-xl border border-white/10 bg-white/[0.04] p-3">
         <div className="flex items-center gap-3">
           <Avatar name={user!.name} size="sm" />
