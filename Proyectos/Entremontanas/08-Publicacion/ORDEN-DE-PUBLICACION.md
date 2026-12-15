@@ -32,11 +32,11 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Día | Pieza | Estado |
 |---|---|---|
 | Lun | Reel · Cómo llegó el café a Colombia (`1-Lun-REEL-Escuela09-colombia`) | Listo |
-| Mar | NUEVO Café vietnamita con café colombiano | Pendiente por producir |
-| Mie | NUEVO Carrusel 10: 4 cosas que revisa la verificación | Pendiente por producir |
+| Mar | Reel · Café vietnamita con café colombiano (`2-Mar-REEL-Tendencia05-cafe-vietnamita`) | Listo |
+| Mie | Carrusel · 5 errores que arruinan tu café en casa (`3-Mie-CARRUSEL-Carrusel10-errores`) | Listo |
 | Jue | Reel · El café es una fruta (`4-Jue-REEL-Mito07-fruta`) | Listo |
 | Vie | REAL Cosecha | Pendiente por producir |
-| Sab | NUEVO Prueba a ciegas Honey vs Natural | Pendiente por producir |
+| Sab | Reel · Prueba a ciegas: Honey vs Natural (`6-Sab-REEL-Tendencia06-prueba-a-ciegas`) | Listo |
 | Dom | Reel · Arábica vs. Robusta (`7-Dom-REEL-Escuela01-especies`) | Listo |
 
 ## Semana 4
@@ -84,6 +84,6 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Mie | Carrusel · Arábica vs. Robusta (`3-Mie-CARRUSEL-Carrusel04-arabica-robusta`) | Listo |
 | Dom | Carrusel · La historia del café en 6 paradas (`7-Dom-CARRUSEL-Carrusel08-historia`) | Listo |
 
-**Listas: 33 piezas · Pendientes por producir: 8.**
+**Listas: 36 piezas · Pendientes por producir: 5.**
 
 Todas cierran con "Comenta ORIGEN": activa la respuesta automática por DM antes de publicar.

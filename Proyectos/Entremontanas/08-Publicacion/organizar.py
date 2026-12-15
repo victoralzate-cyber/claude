@@ -10,7 +10,7 @@ ESC = {i: d for i, d in enumerate(sorted(os.path.basename(x) for x in glob.glob(
 CAR = {int(os.path.basename(x)[9:11]): os.path.basename(x) for x in glob.glob(K + '/carrusel-[0-9]*') if os.path.isdir(x)}
 def m(n): return ('reel', f'Mito{n:02d}', MITO[n], C['mitos'][n - 1])
 def e(n): return ('reel', f'Escuela{n:02d}', ESC[n], C['escuela'][n - 1])
-def k(n): return ('carrusel', f'Carrusel{n:02d}', CAR[n], next((c for c in C['carruseles'] if c.get('num') == n), C['carruseles'][n - 1]))
+def k(n): return ('carrusel', f'Carrusel{n:02d}', CAR[n], next((c for c in C['carruseles'] if c.get('num') == n), None) or C['carruseles'][n - 1])
 def r(n): return ('reel', f'Real{n:02d}', ['real-01-arbol-a-taza', 'real-02-tueste'][n - 1], C['reales'][n - 1])
 def tn(n): return ('reel', f'Tendencia{n:02d}', sorted(os.path.basename(x) for x in glob.glob(V + '/tendencia-0*'))[n - 1], C['tendencias'][n - 1])
 def p(t): return ('pendiente', t, None, None)
