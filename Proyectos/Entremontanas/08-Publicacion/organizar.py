@@ -14,6 +14,7 @@ def k(n): return ('carrusel', f'Carrusel{n:02d}', CAR[n], next((c for c in C['ca
 def r(n): return ('reel', f'Real{n:02d}', ['real-01-arbol-a-taza', 'real-02-tueste'][n - 1], C['reales'][n - 1])
 def tn(n): return ('reel', f'Tendencia{n:02d}', sorted(os.path.basename(x) for x in glob.glob(V + '/tendencia-0*'))[n - 1], C['tendencias'][n - 1])
 def g(n): return ('reel', f'Regalo{n:02d}', sorted(os.path.basename(x) for x in glob.glob(V + '/regalo-0*'))[n - 1], C['regalos'][n - 1])
+def rs(n): return ('reel', f'Resumen{n:02d}', sorted(os.path.basename(x) for x in glob.glob(V + '/resumen-0*'))[n - 1], C['resumenes'][n - 1])
 def p(t): return ('pendiente', t, None, None)
 DIAS = ['1-Lun', '2-Mar', '3-Mie', '4-Jue', '5-Vie', '6-Sab', '7-Dom']
 SEM = {
@@ -22,7 +23,7 @@ SEM = {
  'Semana-1': [m(5), tn(1), k(2), e(7), r(1), tn(2), m(10)],
  'Semana-2': [e(8), tn(3), k(1), m(2), r(2), tn(4), e(5)],
  'Semana-3': [e(9), tn(5), k(10), m(7), p('REAL Cosecha'), tn(6), e(1)],
- 'Semana-4': [m(4), p('NUEVO Tónico de café'), k(7), e(4), p('REAL Empaque de un pedido'), p('NUEVO Resumen del mes'), m(1)],
+ 'Semana-4': [m(4), tn(7), k(7), e(4), p('REAL Empaque de un pedido'), rs(1), m(1)],
  # mes 2: el material de reserva, en el mismo ritmo (lunes, miércoles, jueves, domingo); martes, viernes y sábado quedan para piezas nuevas
  'Semana-5': [m(9), None, k(3), e(2), p('REAL C.A.F.E. Practices (cuando llegue el certificado)'), None, m(8)],
  'Semana-6': [e(3), None, k(5), m(6), None, None, e(6)],
@@ -31,7 +32,7 @@ SEM = {
 }
 if os.path.exists(OUT):
     for x in os.listdir(OUT):
-        if x.startswith('Semana-'): shutil.rmtree(os.path.join(OUT, x))
+        if x.startswith(('Semana-', 'Especial-')): shutil.rmtree(os.path.join(OUT, x))
 idx = ['# Orden de publicación · Entremontañas', '', 'Según el calendario del Director CMO (02-Oferta-y-Copy/PLAN-CONTENIDO-30-DIAS.md). Semanas 1–4: mes 1. Semanas 5–8: material de reserva para el mes 2.',
        'Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpetas: sube las láminas en orden (slide-01, slide-02…).', '']
 listo = pend = 0; orden = []

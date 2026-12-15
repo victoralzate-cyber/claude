@@ -52,11 +52,11 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Día | Pieza | Palabra |
 |---|---|---|
 | Lun | Reel · ¿Por qué el café de altura sabe distinto? (`1-Lun-REEL-Mito04-altura`) | CATA |
-| Mar | NUEVO Tónico de café (pendiente por producir) | — |
+| Mar | Reel · Tónico de café: la bebida fría del momento (`2-Mar-REEL-Tendencia07-tonico-cafe`) | FRIO |
 | Mie | Carrusel · Cómo leer la etiqueta de un café (`3-Mie-CARRUSEL-Carrusel07-etiqueta`) | CATA |
 | Jue | Reel · Bourbon Rosado: la joya del Huila (`4-Jue-REEL-Escuela04-bourbon-rosado`) | ORIGEN |
 | Vie | REAL Empaque de un pedido (pendiente por producir) | — |
-| Sab | NUEVO Resumen del mes (pendiente por producir) | — |
+| Sab | Reel · Un mes contándote la historia de nuestro café (`6-Sab-REEL-Resumen01-mes-uno`) | ORIGEN |
 | Dom | Reel · El agua hirviendo quema el sabor (`7-Dom-REEL-Mito01-agua-hirviendo`) | PREPARACION |
 
 ## Semana 5
@@ -92,6 +92,6 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Mie | Carrusel · Arábica vs. Robusta (`3-Mie-CARRUSEL-Carrusel04-arabica-robusta`) | CATA |
 | Dom | Carrusel · La historia del café en 6 paradas (`7-Dom-CARRUSEL-Carrusel08-historia`) | ORIGEN |
 
-**Listas: 39 piezas · Pendientes por producir: 5.**
+**Listas: 41 piezas · Pendientes por producir: 3.**
 
 Cada pieza pide la palabra de su guía (FRIO, PREPARACION, CATA, REGALO) u ORIGEN para la tienda: el bot debe aceptarlas con y sin tilde.
