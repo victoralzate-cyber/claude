@@ -11,7 +11,7 @@ Y cada vez que lo sacas, el cambio de temperatura le deja gotitas de humedad que
 ✅ En un lugar fresco, seco y lejos de la luz.
 ✅ Compra solo lo que vas a usar en pocas semanas.
 👉 Mándaselo a quien tiene el café al lado del queso.
-Y si quieres un café que valga la pena cuidar, comenta ORIGEN.
+Y si quieres la guía para cuidarlo y prepararlo, comenta PREPARACIÓN.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

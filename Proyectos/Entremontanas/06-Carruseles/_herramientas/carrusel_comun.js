@@ -53,14 +53,15 @@ function laminaMito(n, mito, verdad, ilus, oy = 900) {
   rr(90, 800, 900, 170, 36, '#b83a2e'); txt('✕ MITO', 150, 845, 30, '#f7d6cf', 900, 'Mont', 'left'); parrafo(mito, 150, 900, 790, 40, M.crema, 800, 1.15, 'left');
   rr(90, 995, 900, 220, 36, M.verde); txt('✓ VERDAD', 150, 1040, 30, '#cfe3b8', 900, 'Mont', 'left'); parrafo(verdad, 150, 1095, 790, 40, M.crema, 800, 1.15, 'left');
 }
-// cierre con ORIGEN
+// cierre con la palabra clave (PAL_CTA en fuente.js; por defecto ORIGEN)
+function tamCTA2() { return Math.min(170, Math.round(170 * 6.3 / palCTA().length)); }
 function cierre(titulo, frase) {
   fondoNoche();
   if (logo.complete) { circ(540, 250, 150, M.crema); X.drawImage(logo, 400, 110, 280, 280); }
   tituloLinea(titulo, 500, 80);
   parrafo(frase, 540, 620, 900, 42, M.crema, 600);
   pildora('Comenta la palabra', 540, 780, M.dorado, 44, 1);
-  txt('ORIGEN', 546, 930, 170, 'rgba(0,0,0,0.35)', 900); txt('ORIGEN', 540, 920, 170, M.dorado, 900);
+  txt(palCTA(), 546, 930, tamCTA2(), 'rgba(0,0,0,0.35)', 900); txt(palCTA(), 540, 920, tamCTA2(), M.dorado, 900);
   txt('Encendemos tu día sorbo a sorbo', 540, 1060, 58, M.crema, 400, 'Allura');
   BOLSAS.forEach(([c, nm], i) => bolsa(195 + i * 230, 1320, c, 0.72, nm));
 }

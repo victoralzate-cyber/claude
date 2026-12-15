@@ -12,7 +12,7 @@ Escenario: Balcón al amanecer: balanza, hervidor de cuello de cisne, V60, cron�
 4. Echa un poquito de agua y espera treinta segundos: el café se infla y suelta gases.
 5. Luego sirve el resto en círculos, despacio; en unos tres minutos está listo.
 6. Guárdalo y mándaselo a quien gasta una fortuna en café.
-7. Y si quieres un café que brille en tu V60, comenta ORIGEN.
+7. Y si quieres la guía completa para preparar café en casa, comenta PREPARACIÓN.
 
 ## Copy
 
@@ -22,7 +22,7 @@ La receta: 15 g de café, molienda media y 250 ml de agua a 92 °C.
 2️⃣ Echa un poquito de agua y espera 30 segundos: el café se infla y suelta gases.
 3️⃣ Sirve el resto en círculos, despacio. En unos 3 minutos está listo.
 📌 Guárdalo y mándaselo a quien gasta una fortuna en café.
-👉 Y si quieres un café que brille en tu V60, comenta ORIGEN.
+👉 Y si quieres la guía completa para preparar café en casa, comenta PREPARACIÓN.
 Encendemos tu día sorbo a sorbo.
 
 #V60 #PourOver #CafeEnCasa #CoffeeTok #MetodosDeCafe #CafeDeOrigen #CafeColombiano #Entremontañas #CafeDeEspecialidad

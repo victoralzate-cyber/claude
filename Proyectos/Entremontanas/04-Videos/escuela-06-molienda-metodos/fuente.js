@@ -6,9 +6,10 @@ let GUION = [
   { id:'fina', t:"Fina, como sal de mesa: para espresso y greca.", clave:['Fina','espresso','greca'] },
   { id:'extrafina', t:"Y extrafina, casi como harina: para café turco.", clave:['extrafina','harina','turco'] },
   { id:'guarda', t:"Guárdalo para cuando vayas a moler.", clave:['Guárdalo','moler'] },
-  { id:'origen', t:"Y si quieres tu café molido justo para tu método, comenta ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres la guía de cada método en casa, comenta PREPARACIÓN.", clave:['PREPARACION'] }
 ];
 /*ELEM*/
+const PAL_CTA = 'PREPARACION';
 // ---------- elementos de la barra de café de pueblo ----------
 function prensa(x, y, s, nivel = 0.7, col = '#3a1f10') { X.save(); X.translate(x, y); X.scale(s, s); rr(-110, -380, 220, 380, 20, 'rgba(220,235,240,0.55)'); rr(-104, -380 * nivel, 208, 380 * nivel - 6, 16, col); rr(-120, -400, 240, 30, 10, M.gris); rr(-10, -500, 20, 120, 8, M.gris2); circ(0, -510, 22, M.gris); X.strokeStyle = M.gris; X.lineWidth = 16; X.beginPath(); X.arc(120, -200, 70, -1.2, 1.2); X.stroke(); rr(-120, -20, 240, 24, 8, M.gris); X.restore(); }
 function vasoFrio(x, y, s) { X.save(); X.translate(x, y); X.scale(s, s); poli([[-100, -340], [100, -340], [80, 0], [-80, 0]], 'rgba(220,235,240,0.55)'); poli([[-94, -280], [94, -280], [80, -6], [-80, -6]], '#4a2414'); [[-40, -250], [30, -220], [-10, -170]].forEach(([a, b]) => { X.save(); X.translate(a, b); X.rotate(0.3); rr(-30, -30, 60, 60, 10, 'rgba(230,245,250,0.85)'); X.restore(); }); trazo([[40, -420], [10, -200]], '#c8372b', 14); X.restore(); }

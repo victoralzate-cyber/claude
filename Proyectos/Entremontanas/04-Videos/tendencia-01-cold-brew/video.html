@@ -24,7 +24,7 @@ let GUION = [
   { id:'tres', t:"Tres: tápalo y déjalo reposar en la nevera de doce a dieciocho horas.", clave:['Tres','tápalo','doce'] },
   { id:'cuela', t:"Cuélalo, sírvelo con hielo y listo: suave y menos amargo.", clave:['Cuélalo','hielo','suave','amargo'] },
   { id:'comparte', t:"Guárdalo para el fin de semana y mándaselo a quien vive pidiendo café frío.", clave:['Guárdalo','frío'] },
-  { id:'origen', t:"Y si quieres el café ideal para tu cold brew, comenta ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres la guía completa de café frío, comenta FRÍO.", clave:['FRIO'] }
 ];
 let DUR = 0;
 (function () { let t = 0.2; GUION.forEach(f => { const pal = f.t.split(/\s+/), dur = pal.length / 2.8 + 0.3, tot = pal.reduce((a, p) => a + p.length + 2, 0); let c = 0; f.pal = pal.map(p => { const a = t + 0.1 + (dur - 0.3) * c / tot; c += p.length + 2; return { p, a }; }); f.a = t; f.b = t + dur; t += dur; }); DUR = t + 1.4; })();
@@ -565,7 +565,9 @@ function tarjetaRonda(x, y, w, h, c = 'rgba(34,23,15,0.82)') { rr(x - w / 2, y -
 // cierre: compartir
 function escComparte(f, t) { degradado(M.verde, M.profundo); campesina(860, 1860, 'llama', t, 0.75, -1); }
 function hudComparte(f, t, titulo, m1, m2) { const d = cuando(f, 'quien', 0.4); telefono(430, 1050, t, (t - f.a) / 0.4, titulo, [[m1, false, d], [m2, true, d + 0.6]]); pildora('Compártelo', 430, 1560, M.dorado, 50, (t - f.b + 0.9) / 0.35); }
-// cierre: ORIGEN
+// cierre: palabra clave (PAL_CTA en fuente.js; por defecto ORIGEN)
+function palCTA() { return typeof PAL_CTA !== 'undefined' ? PAL_CTA : 'ORIGEN'; }
+function tamCTA() { return Math.min(190, Math.round(190 * 6.3 / palCTA().length)); }
 function escOrigen(f, t) {
   degradado('#1c2818', M.profundo);
   for (let i = 0; i < 50; i++) circ(hash(i) * W, hash(i + 50) * 700, 2 + hash(i + 9) * 2, `rgba(245,235,213,${0.25 + 0.5 * Math.abs(Math.sin(t * 2 + i))})`);
@@ -573,14 +575,14 @@ function escOrigen(f, t) {
   capa(1330, 90, 0.006, '#2f4422', 1); capa(1480, 60, 0.01, M.verde, 3); capa(1640, 40, 0.016, '#1a2416', 2);
   const tB = cuando(f, 'quieres', 0.3) + 0.3;
   BOLSAS.forEach(([c, nm], i) => { const k = back((t - tB - i * 0.1) / 0.4); if (t > tB + i * 0.1) bolsa(150 + i * 150, 1820 - (1 - k) * 300, c, 0.62, nm); });
-  campesina(920, 1880, t > cuando(f, 'ORIGEN', 0.7) ? 'senala' : 'llama', t, 0.6, -1);
+  campesina(920, 1880, t > cuando(f, palCTA(), 0.7) ? 'senala' : 'llama', t, 0.6, -1);
 }
 function hudOrigen(f, t) {
   const a = ease((t - f.a) / 0.5);
   if (logo.complete) { X.save(); X.globalAlpha = a; circ(540, 760, 205, M.crema); X.drawImage(logo, 540 - 190, 760 - 190, 380, 380); X.restore(); }
   pildora('Comenta la palabra', 540, 1070, M.dorado, 48, (t - f.a - 0.2) / 0.35);
-  const tO = cuando(f, 'ORIGEN', 0.7), k = back((t - tO) / 0.4);
-  if (t > tO) { X.save(); X.translate(540, 1250); X.scale(k, k); txt('ORIGEN', 6, 10, 190, 'rgba(0,0,0,0.35)', 900); txt('ORIGEN', 0, 0, 190, M.dorado, 900); X.restore(); }
+  const tO = cuando(f, palCTA(), 0.7), k = back((t - tO) / 0.4);
+  if (t > tO) { X.save(); X.translate(540, 1250); X.scale(k, k); txt(palCTA(), 6, 10, tamCTA(), 'rgba(0,0,0,0.35)', 900); txt(palCTA(), 0, 0, tamCTA(), M.dorado, 900); X.restore(); }
   txt('Encendemos tu día sorbo a sorbo', 540, 1420, 64, M.crema, 400, 'Allura');
 }
 // lista de píldoras que aparecen con su palabra: [[palabra, texto, x, y, color]]
@@ -610,6 +612,7 @@ function subtitulos(f, t) {
   });
 }
 
+const PAL_CTA = 'FRIO';
 // ---------- cocina con sol de tarde ----------
 function cocinaSol(t) {
   degradado('#f8dc9c', '#f1b56a', 0, 1400);

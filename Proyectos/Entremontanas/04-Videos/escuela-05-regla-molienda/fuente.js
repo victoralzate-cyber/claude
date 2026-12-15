@@ -7,9 +7,10 @@ let GUION = [
   { id:'grueso', t:"Si mueles muy grueso para un método rápido, sale aguado y ácido.", clave:['grueso','rápido','aguado','ácido'] },
   { id:'ajusta', t:"Ajusta la molienda y tu café cambia por completo.", clave:['Ajusta','completo'] },
   { id:'comparte', t:"Mándaselo a quien dice que su café siempre le sale amargo.", clave:['amargo'] },
-  { id:'origen', t:"Y si quieres un café que valga la pena moler bien, comenta ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres la guía completa de preparación, comenta PREPARACIÓN.", clave:['PREPARACION'] }
 ];
 /*ELEM*/
+const PAL_CTA = 'PREPARACION';
 // ---------- elementos de la cocina de la abuela ----------
 function cocinaAbuela(t) {
   pared(t); X.save(); X.globalAlpha = 0.25; X.fillStyle = '#f5ebd5'; X.fillRect(0, 0, W, H); X.restore();

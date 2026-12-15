@@ -6,9 +6,10 @@ let GUION = [
   { id:'bloom', t:"Echa un poquito de agua y espera treinta segundos: el café se infla y suelta gases.", clave:['poquito','treinta','infla'] },
   { id:'vierte', t:"Luego sirve el resto en círculos, despacio; en unos tres minutos está listo.", clave:['círculos','despacio','tres'] },
   { id:'comparte', t:"Guárdalo y mándaselo a quien gasta una fortuna en café.", clave:['Guárdalo','fortuna'] },
-  { id:'origen', t:"Y si quieres un café que brille en tu V60, comenta ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres la guía completa para preparar café en casa, comenta PREPARACIÓN.", clave:['PREPARACION'] }
 ];
 /*ELEM*/
+const PAL_CTA = 'PREPARACION';
 // ---------- balcón al amanecer ----------
 function balcon(t) {
   degradado('#9cc9e2', '#fbd9a8', 0, 1180);

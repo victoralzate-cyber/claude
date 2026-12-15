@@ -6,9 +6,10 @@ let GUION = [
   { id:'mezcla', t:"Bate la proteína con leche fría, sirve hielo y agrega el café encima.", clave:['Bate','hielo','encima'] },
   { id:'veredicto', t:"Veredicto: queda cremoso y rico, pero el sabor lo pone el café, no el polvo.", clave:['Veredicto','cremoso','sabor','polvo'] },
   { id:'comparte', t:"Guárdalo y mándaselo a tu amigo del gimnasio.", clave:['Guárdalo','gimnasio'] },
-  { id:'origen', t:"Y si quieres un café que se note hasta en tu batido, comenta ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres más recetas frías como esta, comenta FRÍO.", clave:['FRIO'] }
 ];
 /*ELEM*/
+const PAL_CTA = 'FRIO';
 // ---------- rincón de ejercicio al amanecer: ventana, tapete, pesas ----------
 function rincon(t) {
   degradado('#efe1c6', '#e2caa2', 0, 1380);

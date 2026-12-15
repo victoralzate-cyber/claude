@@ -15,7 +15,7 @@ FR = [
     ('truco', '¿El truco? Si puedes, compra en grano y muele justo antes de preparar.'),
     ('bolsa', 'Y si lo compras molido, cierra bien la bolsa y úsalo pronto.'),
     ('comparte', 'Mándaselo a quien muele el café para todo el mes.'),
-    ('origen', 'Y si quieres un café que valga la pena cuidar, comenta ORIGEN.'),
+    ('origen', 'Y si quieres la guía para prepararlo en casa, comenta PREPARACIÓN.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 
@@ -117,7 +117,7 @@ for i, e in enumerate(ESC):
     ws = CLAVES.get(e['id'], [])
     if e['id'] == 'origen':
         for k in range(4): add(fx, e['a'] + 0.5 + k * 0.1, golpe(), 0.3)
-        add(fx, cuando(e, 'ORIGEN', 0.7), ding(1568), 0.5); add(fx, e['b'] + 0.1, fanfarria(), 0.4); continue
+        add(fx, cuando(e, 'PREPARACION', 0.7), ding(1568), 0.5); add(fx, e['b'] + 0.1, fanfarria(), 0.4); continue
     if i == 0: add(fx, cuando(e, ws[-1], 0.8) + 0.1, golpe(), 0.8)
     for j, w in enumerate(ws): add(fx, cuando(e, w, 0.5), pop() if j < len(ws) - 1 or i == 0 else ding(1320 if i % 2 else 1568), 0.35)
 

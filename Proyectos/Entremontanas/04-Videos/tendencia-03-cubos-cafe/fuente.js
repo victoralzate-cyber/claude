@@ -6,9 +6,10 @@ let GUION = [
   { id:'tres', t:"Tres: pon los cubos en un vaso y sírveles leche fría encima.", clave:['Tres','cubos','leche'] },
   { id:'derrite', t:"Mientras se derriten, tu café queda más intenso, no más aguado.", clave:['derriten','intenso','aguado'] },
   { id:'comparte', t:"Guárdalo y mándaselo a quien siempre se le agua el café.", clave:['Guárdalo','agua'] },
-  { id:'origen', t:"Y si quieres cubos con sabor de verdad, comenta ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres más recetas de café frío, comenta FRÍO.", clave:['FRIO'] }
 ];
 /*ELEM*/
+const PAL_CTA = 'FRIO';
 // ---------- patio al mediodía: hamaca, materas y mesa de madera ----------
 function patio(t, noche = 0) {
   degradado(mezcla('#9fd3ea', '#2b3557', noche), mezcla('#f9e9bf', '#55507a', noche), 0, 1380);

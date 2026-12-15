@@ -17,7 +17,7 @@ FR = [
     ('tueste', 'Cuando lo tuestas, ese azúcar se vuelve caramelo y esa acidez, notas de fruta.'),
     ('esperar', 'Así que no sabe distinto por magia: sabe distinto porque la montaña lo hizo esperar.'),
     ('comparte', 'Mándaselo a ese amigo que no arranca sin su café.'),
-    ('origen', 'Y comenta ORIGEN.'),
+    ('origen', 'Y si quieres aprender a notar esa diferencia en tu taza, comenta CATA.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 
@@ -136,7 +136,7 @@ e = E['esperar']; add(fx, cuando(e, 'magia', 0.4), pop(), 0.4); add(fx, cuando(e
 e = E['comparte']; add(fx, e['a'] + 0.1, pop(), 0.5); d = cuando(e, 'amigo', 0.4); add(fx, d, clink(), 0.4); add(fx, d + 0.6, clink(), 0.4)
 e = E['origen']
 for k in range(4): add(fx, e['a'] + 0.2 + k * 0.1 + 0.3, golpe(), 0.3)
-add(fx, cuando(e, 'ORIGEN', 0.7), ding(1568), 0.5); add(fx, e['b'] + 0.1, fanfarria(), 0.4)
+add(fx, cuando(e, 'CATA', 0.7), ding(1568), 0.5); add(fx, e['b'] + 0.1, fanfarria(), 0.4)
 
 voz = None
 if len(sys.argv) > 1:

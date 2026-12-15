@@ -6,9 +6,10 @@ let GUION = [
   { id:'perfiles', t:"Unas son más dulces, otras más florales, otras más frutales.", clave:['dulces','florales','frutales'] },
   { id:'etiqueta', t:"Por eso un buen café no solo te dice de dónde viene, sino qué variedad es.", clave:['dónde','variedad'] },
   { id:'comparte', t:"Mándaselo a quien pide “un café” y ya.", clave:['ya'] },
-  { id:'origen', t:"Y si quieres saber qué variedad hay en cada bolsa, comenta ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres descubrir cómo sabe cada variedad, comenta CATA.", clave:['CATA'] }
 ];
 /*ELEM*/
+const PAL_CTA = 'CATA';
 // ---------- elementos de la plaza de mercado ----------
 function toldo(x, y, w, c1, c2) { for (let i = 0; i < 6; i++) { const ww = w / 6; poli([[x + i * ww, y], [x + (i + 1) * ww, y], [x + (i + 1) * ww, y + 90], [x + i * ww, y + 90]], i % 2 ? c1 : c2); X.fillStyle = i % 2 ? c1 : c2; X.beginPath(); X.arc(x + i * ww + ww / 2, y + 90, ww / 2, 0, Math.PI); X.fill(); } }
 function cajon(x, y, s, cer, n = 14) { X.save(); X.translate(x, y); X.scale(s, s); rr(-110, -70, 220, 90, 10, '#b5874f'); for (let i = 0; i < 3; i++) rr(-110, -62 + i * 28, 220, 6, 3, '#8f6534'); for (let i = 0; i < n; i++) circ(-90 + (i % 7) * 30, -78 - Math.floor(i / 7) * 20 + (i % 2) * 4, 15, CER[cer] || cer); X.restore(); }

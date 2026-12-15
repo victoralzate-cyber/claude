@@ -12,7 +12,7 @@ Escenario: Cocina con sol de tarde: frasco de vidrio, reloj, vaso con hielo. Cam
 4. Tres: tápalo y déjalo reposar en la nevera de doce a dieciocho horas.
 5. Cuélalo, sírvelo con hielo y listo: suave y menos amargo.
 6. Guárdalo para el fin de semana y mándaselo a quien vive pidiendo café frío.
-7. Y si quieres el café ideal para tu cold brew, comenta ORIGEN.
+7. Y si quieres la guía completa de café frío, comenta FRÍO.
 
 ## Copy
 
@@ -23,7 +23,7 @@ El cold brew se hace en casa en 3 pasos:
 3️⃣ Tápalo y déjalo reposar en la nevera de 12 a 18 horas.
 Cuélalo, sírvelo con hielo y listo: suave y menos amargo.
 📌 Guárdalo para el fin de semana y mándaselo a quien vive pidiendo café frío.
-👉 Y si quieres el café ideal para tu cold brew, comenta ORIGEN.
+👉 Y si quieres la guía completa de café frío, comenta FRÍO.
 Encendemos tu día sorbo a sorbo.
 
 #ColdBrew #CafeFrio #CoffeeTok #CafeEnCasa #CafeDeOrigen #CafeColombiano #Entremontañas #RecetaDeCafe #CafeDeEspecialidad

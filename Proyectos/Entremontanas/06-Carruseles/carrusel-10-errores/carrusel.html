@@ -557,7 +557,9 @@ function tarjetaRonda(x, y, w, h, c = 'rgba(34,23,15,0.82)') { rr(x - w / 2, y -
 // cierre: compartir
 function escComparte(f, t) { degradado(M.verde, M.profundo); campesina(860, 1860, 'llama', t, 0.75, -1); }
 function hudComparte(f, t, titulo, m1, m2) { const d = cuando(f, 'quien', 0.4); telefono(430, 1050, t, (t - f.a) / 0.4, titulo, [[m1, false, d], [m2, true, d + 0.6]]); pildora('Compártelo', 430, 1560, M.dorado, 50, (t - f.b + 0.9) / 0.35); }
-// cierre: ORIGEN
+// cierre: palabra clave (PAL_CTA en fuente.js; por defecto ORIGEN)
+function palCTA() { return typeof PAL_CTA !== 'undefined' ? PAL_CTA : 'ORIGEN'; }
+function tamCTA() { return Math.min(190, Math.round(190 * 6.3 / palCTA().length)); }
 function escOrigen(f, t) {
   degradado('#1c2818', M.profundo);
   for (let i = 0; i < 50; i++) circ(hash(i) * W, hash(i + 50) * 700, 2 + hash(i + 9) * 2, `rgba(245,235,213,${0.25 + 0.5 * Math.abs(Math.sin(t * 2 + i))})`);
@@ -565,14 +567,14 @@ function escOrigen(f, t) {
   capa(1330, 90, 0.006, '#2f4422', 1); capa(1480, 60, 0.01, M.verde, 3); capa(1640, 40, 0.016, '#1a2416', 2);
   const tB = cuando(f, 'quieres', 0.3) + 0.3;
   BOLSAS.forEach(([c, nm], i) => { const k = back((t - tB - i * 0.1) / 0.4); if (t > tB + i * 0.1) bolsa(150 + i * 150, 1820 - (1 - k) * 300, c, 0.62, nm); });
-  campesina(920, 1880, t > cuando(f, 'ORIGEN', 0.7) ? 'senala' : 'llama', t, 0.6, -1);
+  campesina(920, 1880, t > cuando(f, palCTA(), 0.7) ? 'senala' : 'llama', t, 0.6, -1);
 }
 function hudOrigen(f, t) {
   const a = ease((t - f.a) / 0.5);
   if (logo.complete) { X.save(); X.globalAlpha = a; circ(540, 760, 205, M.crema); X.drawImage(logo, 540 - 190, 760 - 190, 380, 380); X.restore(); }
   pildora('Comenta la palabra', 540, 1070, M.dorado, 48, (t - f.a - 0.2) / 0.35);
-  const tO = cuando(f, 'ORIGEN', 0.7), k = back((t - tO) / 0.4);
-  if (t > tO) { X.save(); X.translate(540, 1250); X.scale(k, k); txt('ORIGEN', 6, 10, 190, 'rgba(0,0,0,0.35)', 900); txt('ORIGEN', 0, 0, 190, M.dorado, 900); X.restore(); }
+  const tO = cuando(f, palCTA(), 0.7), k = back((t - tO) / 0.4);
+  if (t > tO) { X.save(); X.translate(540, 1250); X.scale(k, k); txt(palCTA(), 6, 10, tamCTA(), 'rgba(0,0,0,0.35)', 900); txt(palCTA(), 0, 0, tamCTA(), M.dorado, 900); X.restore(); }
   txt('Encendemos tu día sorbo a sorbo', 540, 1420, 64, M.crema, 400, 'Allura');
 }
 // lista de píldoras que aparecen con su palabra: [[palabra, texto, x, y, color]]
@@ -656,14 +658,15 @@ function laminaMito(n, mito, verdad, ilus, oy = 900) {
   rr(90, 800, 900, 170, 36, '#b83a2e'); txt('✕ MITO', 150, 845, 30, '#f7d6cf', 900, 'Mont', 'left'); parrafo(mito, 150, 900, 790, 40, M.crema, 800, 1.15, 'left');
   rr(90, 995, 900, 220, 36, M.verde); txt('✓ VERDAD', 150, 1040, 30, '#cfe3b8', 900, 'Mont', 'left'); parrafo(verdad, 150, 1095, 790, 40, M.crema, 800, 1.15, 'left');
 }
-// cierre con ORIGEN
+// cierre con la palabra clave (PAL_CTA en fuente.js; por defecto ORIGEN)
+function tamCTA2() { return Math.min(170, Math.round(170 * 6.3 / palCTA().length)); }
 function cierre(titulo, frase) {
   fondoNoche();
   if (logo.complete) { circ(540, 250, 150, M.crema); X.drawImage(logo, 400, 110, 280, 280); }
   tituloLinea(titulo, 500, 80);
   parrafo(frase, 540, 620, 900, 42, M.crema, 600);
   pildora('Comenta la palabra', 540, 780, M.dorado, 44, 1);
-  txt('ORIGEN', 546, 930, 170, 'rgba(0,0,0,0.35)', 900); txt('ORIGEN', 540, 920, 170, M.dorado, 900);
+  txt(palCTA(), 546, 930, tamCTA2(), 'rgba(0,0,0,0.35)', 900); txt(palCTA(), 540, 920, tamCTA2(), M.dorado, 900);
   txt('Encendemos tu día sorbo a sorbo', 540, 1060, 58, M.crema, 400, 'Allura');
   BOLSAS.forEach(([c, nm], i) => bolsa(195 + i * 230, 1320, c, 0.72, nm));
 }
@@ -769,6 +772,7 @@ function granosGruesos(x, y, apar) { if (apar <= 0) return; const k = back(apar)
 
 const fondoV = (c1, c2) => { const g = X.createRadialGradient(540, 700, 100, 540, 700, 900); g.addColorStop(0, c1); g.addColorStop(1, c2); X.fillStyle = g; X.fillRect(0, 0, W, H); };
 // Carrusel 10 · 5 errores que arruinan tu café en casa (7 láminas)
+const PAL_CTA = 'PREPARACION';
 // usa: tendencia-02-v60-en-casa tendencia-01-cold-brew
 function termometro(x, y, s, k) { X.save(); X.translate(x, y); X.scale(s, s); rr(-26, -260, 52, 260, 26, M.crema); circ(0, 10, 48, M.crema); rr(-12, -240 + (1 - k) * 200, 24, 240 - (1 - k) * 200, 12, '#c9452c'); circ(0, 10, 34, '#c9452c'); for (let i = 0; i < 5; i++) trazo([[30, -220 + i * 44], [52, -220 + i * 44]], M.cafe, 5); X.restore(); }
 function cucharaOjo(x, y, s) { X.save(); X.translate(x, y); X.scale(s, s); X.rotate(-0.5); rr(-12, 0, 24, 220, 12, '#b9bec6'); elip(0, -40, 60, 80, '#b9bec6'); elip(0, -46, 46, 64, '#5a341d'); for (let i = 0; i < 6; i++) elip(-24 + hash(i) * 48, -90 - hash(i + 3) * 30, 14, 10, '#4b2c18', hash(i) * 3); X.restore(); }
@@ -786,7 +790,7 @@ const SLIDES = [
     ty: 1040, texto: 'El café molido pierde aroma en pocos días. Muele justo antes de preparar.' }),
   t => lamina({ tag: 'ERROR 5', titulo: [['Cafetera', false], ['sin lavar', true]], ilus: () => { tarjeta(540, 680, 900, 520, '#3b5230'); tazaManchada(330, 770, 1.0); marcaX(330, 520, 1); [[700, 620, 40], [790, 700, 32], [700, 800, 36], [800, 840, 28]].forEach(([x, y, r]) => gota(x, y, r)); marcaV(860, 520, 1); },
     texto: 'Los aceites viejos del café se ponen rancios y amargan cada taza nueva.', nota: 'Lava tu cafetera y tu taza con agua caliente después de cada uso.' }),
-  t => cierre([['Guarda', true], ['este post', false]], 'Y si quieres un café que valga la pena cuidar,')
+  t => cierre([['Guarda', true], ['este post', false]], 'Y si quieres la guía completa de preparación,')
 ];
 
 window.n = () => SLIDES.length;

@@ -17,6 +17,9 @@ const W = 1080, H = 1920;
 const X = document.getElementById('c').getContext('2d');
 const logo = new Image(); logo.src = 'assets/logo.png';
 
+const PAL_CTA = 'CATA';
+function palCTA() { return PAL_CTA; }
+function tamCTA() { return Math.min(190, Math.round(190 * 6.3 / palCTA().length)); }
 let GUION = [
   { id:'gancho', t:"¿Por qué el mismo grano de café sabe distinto según cómo se seca?", clave:['mismo','seca'] },
   { id:'tres', t:"Puede salir limpio, dulce como miel o a fruta madura.", clave:['limpio','miel','fruta'] },
@@ -31,7 +34,7 @@ let GUION = [
   { id:'mismo', t:"No es otro café: es el mismo grano con más o menos fruta encima.", clave:['mismo','fruta'] },
   { id:'castillo', t:"Por eso nuestro Castillo Honey se seca con su miel puesta.", clave:['Castillo','Honey','miel'] },
   { id:'comparte', t:"Mándaselo a ese amigo que no arranca sin su café.", clave:['Mándaselo','café'] },
-  { id:'origen', t:"Y comenta ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres aprender a notar esa diferencia en tu taza, comenta CATA.", clave:['CATA'] }
 ];
 let DUR = 0;
 (function () { let t = 0.2; GUION.forEach(f => { const pal = f.t.split(/\s+/), dur = pal.length / 2.8 + 0.3, tot = pal.reduce((a, p) => a + p.length + 2, 0); let c = 0; f.pal = pal.map(p => { const a = t + 0.1 + (dur - 0.3) * c / tot; c += p.length + 2; return { p, a }; }); f.a = t; f.b = t + dur; t += dur; }); DUR = t + 1.4; })();
@@ -538,7 +541,7 @@ const ESC = {
     [['#283554', 'Blend de Campo'], ['#d595b0', 'Bourbon Rosado'], ['#c9a447', 'Castillo Honey'], ['#b32a2a', 'Castillo Natural']].forEach(([c, nm], i) => {
       const k = back((t - f.a - 0.2 - i * 0.1) / 0.4); if (t > f.a + 0.2 + i * 0.1) bolsa(150 + i * 150, 1820 - (1 - k) * 300, c, 0.62, nm);
     });
-    campesina(920, 1880, t > cuando(f, 'ORIGEN', 0.7) ? 'senala' : 'llama', t, 0.6, -1);
+    campesina(920, 1880, t > cuando(f, palCTA(), 0.7) ? 'senala' : 'llama', t, 0.6, -1);
   }
 };
 const HUD = {
@@ -559,8 +562,8 @@ const HUD = {
     const a = ease((t - f.a) / 0.5);
     if (logo.complete) { X.save(); X.globalAlpha = a; circ(540, 760, 205, M.crema); X.drawImage(logo, 540 - 190, 760 - 190, 380, 380); X.restore(); }
     pildora('Comenta la palabra', 540, 1070, M.dorado, 48, (t - f.a - 0.1) / 0.35);
-    const tO = cuando(f, 'ORIGEN', 0.7), k = back((t - tO) / 0.4);
-    if (t > tO) { X.save(); X.translate(540, 1250); X.scale(k, k); txt('ORIGEN', 6, 10, 190, 'rgba(0,0,0,0.35)', 900); txt('ORIGEN', 0, 0, 190, M.dorado, 900); X.restore(); }
+    const tO = cuando(f, palCTA(), 0.7), k = back((t - tO) / 0.4);
+    if (t > tO) { X.save(); X.translate(540, 1250); X.scale(k, k); txt(palCTA(), 6, 10, tamCTA(), 'rgba(0,0,0,0.35)', 900); txt(palCTA(), 0, 0, tamCTA(), M.dorado, 900); X.restore(); }
     txt('Encendemos tu día sorbo a sorbo', 540, 1420, 64, M.crema, 400, 'Allura');
   }
 };

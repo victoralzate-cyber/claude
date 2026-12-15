@@ -19,7 +19,7 @@ FR = [
     ('mismo', 'No es otro café: es el mismo grano con más o menos fruta encima.'),
     ('castillo', 'Por eso nuestro Castillo Honey se seca con su miel puesta.'),
     ('comparte', 'Mándaselo a ese amigo que no arranca sin su café.'),
-    ('origen', 'Y comenta ORIGEN.'),
+    ('origen', 'Y si quieres aprender a notar esa diferencia en tu taza, comenta CATA.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 
@@ -140,7 +140,7 @@ e = E['castillo']; add(fx, e['a'] + 0.1, golpe(), 0.5); add(fx, cuando(e, 'miel'
 e = E['comparte']; add(fx, e['a'] + 0.1, pop(), 0.5); d = cuando(e, 'amigo', 0.4); add(fx, d, clink(), 0.4); add(fx, d + 0.6, clink(), 0.4)
 e = E['origen']
 for k in range(4): add(fx, e['a'] + 0.2 + k * 0.1 + 0.3, golpe(), 0.3)
-add(fx, cuando(e, 'ORIGEN', 0.7), ding(1568), 0.5); add(fx, e['b'] + 0.1, fanfarria(), 0.4)
+add(fx, cuando(e, 'CATA', 0.7), ding(1568), 0.5); add(fx, e['b'] + 0.1, fanfarria(), 0.4)
 
 voz = None
 if len(sys.argv) > 1:

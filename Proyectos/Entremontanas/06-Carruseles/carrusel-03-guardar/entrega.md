@@ -10,7 +10,7 @@ Sus 4 enemigos: aire, humedad, luz y calor.
 ✅ Lejos de la luz
 ✅ Compra para pocas semanas y, si puedes, en grano
 📌 Guarda este post.
-Y si quieres un café que valga la pena cuidar, comenta ORIGEN.
+Y si quieres la guía para prepararlo y cuidarlo, comenta PREPARACION.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

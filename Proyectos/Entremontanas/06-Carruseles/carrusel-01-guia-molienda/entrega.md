@@ -11,7 +11,7 @@ La regla de oro: entre más tiempo esté el agua en contacto con el café, más 
 🔸 Extrafina: café turco
 📌 Guarda esta guía para la próxima vez que vayas a moler.
 👉 Mándasela a quien siempre dice que su café le sale amargo.
-Y si quieres un café que valga la pena moler bien, comenta ORIGEN.
+Y si quieres la guía completa de preparación, comenta PREPARACION.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

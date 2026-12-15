@@ -12,7 +12,7 @@ Una buena etiqueta te cuenta:
 5. Tueste
 6. Fecha de tueste
 📌 Guárdalo para tu próxima compra.
-Y si quieres un café que te cuente su historia, comenta ORIGEN.
+Y si quieres aprender a catar lo que dice la etiqueta, comenta CATA.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags

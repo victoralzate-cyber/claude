@@ -1,4 +1,5 @@
 // usa: escuela-05-regla-molienda escuela-06-molienda-metodos
+const PAL_CTA = 'PREPARACION';
 // Carrusel 01 · Guía de molienda (8 láminas, 1080x1350)
 function fondoCrema() { fondoV('#f7eedb', '#dcc59d'); }
 function fondoVerde() { degradado(M.verde, M.profundo); }
@@ -51,9 +52,9 @@ const SLIDES = [
     for (let i = 0; i < 50; i++) circ(hash(i) * W, hash(i + 50) * 500, 2 + hash(i + 9) * 2, 'rgba(245,235,213,0.4)');
     if (logo.complete) { circ(540, 250, 150, M.crema); X.drawImage(logo, 400, 110, 280, 280); }
     tituloLinea([['Guarda', true], ['esta guía', false]], 500, 84);
-    parrafo('Y si quieres un café que valga la pena moler bien,', 540, 620, 900, 42, M.crema, 600);
+    parrafo('Y si quieres la guía completa de preparación,', 540, 620, 900, 42, M.crema, 600);
     pildora('Comenta la palabra', 540, 770, M.dorado, 44, 1);
-    txt('ORIGEN', 546, 920, 170, 'rgba(0,0,0,0.35)', 900); txt('ORIGEN', 540, 910, 170, M.dorado, 900);
+    txt(palCTA(), 546, 920, tamCTA2(), 'rgba(0,0,0,0.35)', 900); txt(palCTA(), 540, 910, tamCTA2(), M.dorado, 900);
     txt('Encendemos tu día sorbo a sorbo', 540, 1050, 58, M.crema, 400, 'Allura');
     BOLSAS.forEach(([c, nm], i) => bolsa(195 + i * 230, 1320, c, 0.72, nm));
   }

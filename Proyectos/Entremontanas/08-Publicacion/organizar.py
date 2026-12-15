@@ -33,12 +33,12 @@ idx = ['# Orden de publicación · Entremontañas', '', 'Según el calendario de
        'Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpetas: sube las láminas en orden (slide-01, slide-02…).', '']
 listo = pend = 0; orden = []
 for sem, dias in SEM.items():
-    os.makedirs(os.path.join(OUT, sem)); idx += [f'## {sem.replace("-", " ")}', '', '| Día | Pieza | Estado |', '|---|---|---|']
+    os.makedirs(os.path.join(OUT, sem)); idx += [f'## {sem.replace("-", " ")}', '', '| Día | Pieza | Palabra |', '|---|---|---|']
     for dia, it in zip(DIAS, dias):
         if it is None: continue
         tipo, nom, carp, cp = it; dn = dia.split('-')[1]
         if tipo == 'pendiente':
-            idx.append(f'| {dn} | {nom} | Pendiente por producir |'); pend += 1; orden.append({'semana': sem, 'dia': dn, 'tipo': 'Pendiente', 'titulo': nom, 'archivo': '', 'texto': [], 'hashtags': ''}); continue
+            idx.append(f'| {dn} | {nom} (pendiente por producir) | — |'); pend += 1; orden.append({'semana': sem, 'dia': dn, 'tipo': 'Pendiente', 'titulo': nom, 'archivo': '', 'texto': [], 'hashtags': ''}); continue
         slug = 'cafe-oscuro' if carp == 'mito-05-flat' else carp.split('-', 2)[2]
         base = f'{dia}-{tipo.upper()}-{nom}-{slug}'; dst = os.path.join(OUT, sem, base)
         if tipo == 'reel':
@@ -47,10 +47,10 @@ for sem, dias in SEM.items():
             shutil.copytree(os.path.join(K, carp, 'slides'), dst)
         txt = '\n'.join(cp['texto']) + '\n\n' + cp['hashtags'] + '\n'
         open(dst + '.txt', 'w').write(txt)
-        orden.append({'semana': sem, 'dia': dn, 'tipo': tipo.capitalize(), 'titulo': cp['titulo'], 'archivo': f'{sem}/{base}' + ('.mp4' if tipo == 'reel' else '/'), 'texto': cp['texto'], 'hashtags': cp['hashtags']})
-        idx.append(f'| {dn} | {tipo.capitalize()} · {cp["titulo"]} (`{base}`) | Listo |'); listo += 1
+        orden.append({'semana': sem, 'dia': dn, 'tipo': tipo.capitalize(), 'titulo': cp['titulo'], 'archivo': f'{sem}/{base}' + ('.mp4' if tipo == 'reel' else '/'), 'texto': cp['texto'], 'hashtags': cp['hashtags'], 'palabra': cp.get('palabra', 'ORIGEN')})
+        idx.append(f'| {dn} | {tipo.capitalize()} · {cp["titulo"]} (`{base}`) | {cp.get("palabra", "ORIGEN")} |'); listo += 1
     idx.append('')
-idx += [f'**Listas: {listo} piezas · Pendientes por producir: {pend}.**', '', 'Todas cierran con "Comenta ORIGEN": activa la respuesta automática por DM antes de publicar.']
+idx += [f'**Listas: {listo} piezas · Pendientes por producir: {pend}.**', '', 'Cada pieza pide la palabra de su guía (FRIO, PREPARACION, CATA) u ORIGEN para la tienda: el bot debe aceptarlas con y sin tilde.']
 open(os.path.join(OUT, 'ORDEN-DE-PUBLICACION.md'), 'w').write('\n'.join(idx) + '\n')
 json.dump(orden, open(os.path.join(OUT, 'orden.json'), 'w'), ensure_ascii=False, indent=1)
 print('listo', listo, 'pendientes', pend)

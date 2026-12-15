@@ -1,4 +1,5 @@
 // Carrusel 02 · 5 mitos del café que casi todos creen (7 láminas)
+const PAL_CTA = 'CATA';
 const SLIDES = [
   t => portada('MITOS Y VERDADES', [[['5 mitos', true], ['del café', false]], [['que casi', false], ['todos creen', false]]], '(el 4 te va a sorprender)', () => {
     elip(540, 1380, 700, 260, '#2f4422'); taza(330, 1180, 1.15, '#2a170c', 1, 1); campesina(790, 1320, 'sorpresa', 1, 0.78, -1); }, 100),
@@ -11,5 +12,5 @@ const SLIDES = [
   t => laminaMito(4, 'La nevera conserva mejor el café.', 'Ahí absorbe humedad y olores, y pierde aroma cada vez que lo sacas.', () => { apartamento(1); neveraC(540, 1640, 1, 1, 1.05); }, 820),
   t => laminaMito(5, 'Molido dura igual que en grano.', 'Molido, su aroma se escapa mucho más rápido. En grano dura más.', () => {
     fondoV('#f3e4c4', '#d8bf93'); frascoHermetico(320, 1460, 1.15); bolsaMolido(770, 1460, 1.4, 0); aromaLineas(770, 1080, 3, 180, 1, 1); }),
-  t => cierre([['¿Creías', false], ['alguno?', true]], 'Mándaselo a quien todavía lo cree. Y si quieres un café que valga la pena,')
+  t => cierre([['¿Creías', false], ['alguno?', true]], 'Mándaselo a quien todavía lo cree. Y si quieres aprender a catar en casa,')
 ];

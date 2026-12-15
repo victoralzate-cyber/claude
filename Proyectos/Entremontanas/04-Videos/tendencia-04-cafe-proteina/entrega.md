@@ -12,7 +12,7 @@ Escenario: Rincón de ejercicio al amanecer: ventana, tablero de metas, pesas y 
 4. Bate la proteína con leche fría, sirve hielo y agrega el café encima.
 5. Veredicto: queda cremoso y rico, pero el sabor lo pone el café, no el polvo.
 6. Guárdalo y mándaselo a tu amigo del gimnasio.
-7. Y si quieres un café que se note hasta en tu batido, comenta ORIGEN.
+7. Y si quieres más recetas frías como esta, comenta FRÍO.
 
 ## Copy
 
@@ -22,7 +22,7 @@ Se volvió viral el café con proteína. Lo probamos. 💪☕
 2️⃣ Bate la proteína con leche fría, sirve hielo y agrega el café encima.
 Veredicto: queda cremoso y rico, pero el sabor lo pone el café, no el polvo.
 📌 Guárdalo y mándaselo a tu amigo del gimnasio.
-👉 Y si quieres un café que se note hasta en tu batido, comenta ORIGEN.
+👉 Y si quieres más recetas frías como esta, comenta FRÍO.
 Encendemos tu día sorbo a sorbo.
 
 #Proffee #CafeConProteina #CoffeeTok #CafeEnCasa #Fitness #CafeDeOrigen #CafeColombiano #Entremontañas #CafeDeEspecialidad

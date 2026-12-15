@@ -1,4 +1,5 @@
 // usa: escuela-02-variedades
+const PAL_CTA = 'CATA';
 // Carrusel 07 · Cómo leer la etiqueta (8 láminas)
 function lupa(x, y, s) { X.save(); X.translate(x, y); X.scale(s, s); X.strokeStyle = M.cafe; X.lineWidth = 22; X.beginPath(); X.arc(0, 0, 90, 0, 7); X.stroke(); X.fillStyle = 'rgba(220,235,240,0.45)'; X.fill(); trazo([[64, 64], [170, 170]], M.cafe, 34); X.restore(); }
 function dato(n, nombre, que, porque, ilus, oy) {
@@ -15,5 +16,5 @@ const SLIDES = [
   t => dato(4, 'Altura', 'En metros sobre el nivel del mar (msnm).', 'En la altura el grano madura más lento y gana sabor.', () => { montanaCorte(1); }, 520),
   t => dato(5, 'Tueste', 'Claro, medio u oscuro.', 'Te ayuda a elegir según cómo te gusta tu taza.', () => { [0.9, 1.8, 2.6].forEach((k, i) => granoGrande(250 + i * 290, 560, k, 1, 0.3, 0, 0.3)); barraTueste(2, 800, 1); }),
   t => dato(6, 'Fecha de tueste', 'El día en que se tostó, no solo el vencimiento.', 'El café se disfruta más en las semanas después del tueste.', () => { calendario(540, 700, 1, [3]); }),
-  t => cierre([['Revisa', false], ['tu bolsa', true]], 'Y si quieres un café que te cuente su historia,')
+  t => cierre([['Revisa', false], ['tu bolsa', true]], 'Y si quieres aprender a catar lo que dice la etiqueta,')
 ];

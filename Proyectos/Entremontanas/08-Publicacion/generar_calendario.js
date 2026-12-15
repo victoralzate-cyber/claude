@@ -10,7 +10,7 @@ P.push(new Paragraph({ children: [new TextRun({ text: 'Orden del Director CMO, c
 P.push(new Paragraph({ children: [new TextRun({ text: 'Encendemos tu día sorbo a sorbo', italics: true, color: DORADO, size: 24 })], spacing: { after: 240 } }));
 [['Semanas 1 a 4: ', 'mes 1', '. Semanas 5 a 8: material de reserva para el mes 2.'],
  ['Horario de prueba: ', '12:00–13:00 o 19:00–21:00', '. Cada reel también va a TikTok, Facebook Reels y YouTube Shorts.'],
- ['Todas las piezas cierran con ', '“Comenta ORIGEN”', ': activa la respuesta automática por DM antes de publicar.'],
+ ['Cada pieza pide la palabra de su guía: ', 'FRIO, PREPARACION, CATA u ORIGEN (tienda)', '. El bot debe aceptarlas con y sin tilde.'],
  ['Los archivos están en la carpeta ', '08-Publicacion', ', una carpeta por semana y con el día en el nombre.']]
   .forEach(ps => P.push(new Paragraph({ numbering: { reference: 'v', level: 0 }, children: ps.map((t, i) => new TextRun({ text: t, bold: i % 2 === 1 })), spacing: { after: 80 } })));
 const listas = O.filter(x => x.tipo !== 'Pendiente').length;
@@ -25,7 +25,7 @@ O.forEach(x => {
   const pend = x.tipo === 'Pendiente';
   P.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: `${DIA[x.dia]} · `, color: DORADO }), new TextRun(pend ? x.titulo : `${x.tipo} · ${x.titulo}`)] }));
   if (pend) { P.push(new Paragraph({ spacing: { after: 240 }, children: [new TextRun({ text: 'Pendiente por producir.', italics: true, color: ROJO })] })); return; }
-  P.push(new Paragraph({ keepNext: true, spacing: { after: 120 }, children: [new TextRun({ text: 'Archivo: ', bold: true, size: 18, color: GRIS }), new TextRun({ text: x.archivo, size: 18, color: GRIS })] }));
+  P.push(new Paragraph({ keepNext: true, spacing: { after: 120 }, children: [new TextRun({ text: 'Archivo: ', bold: true, size: 18, color: GRIS }), new TextRun({ text: x.archivo, size: 18, color: GRIS }), new TextRun({ text: '   ·   Palabra: ', bold: true, size: 18, color: GRIS }), new TextRun({ text: x.palabra || 'ORIGEN', bold: true, size: 18, color: ROJO })] }));
   x.texto.forEach(l => P.push(new Paragraph({ keepNext: true, spacing: { after: 40 }, children: [new TextRun({ text: l })] })));
   P.push(new Paragraph({ spacing: { before: 100, after: 260 }, border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: 'D9C9A3', space: 10 } }, children: [new TextRun({ text: x.hashtags, color: ROJO })] }));
 });

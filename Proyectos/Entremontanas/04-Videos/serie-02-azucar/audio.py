@@ -15,7 +15,7 @@ FR = [
     ('poquito', 'Después, si quieres, agrega poquito a poquito hasta encontrar tu punto.'),
     ('mucha', 'Y si un café solo se puede tomar con mucha azúcar, a lo mejor no es azúcar lo que le falta.'),
     ('comparte', 'Mándaselo a quien endulza el café antes de probarlo.'),
-    ('origen', 'Y si quieres un café que valga la pena cuidar, comenta ORIGEN.'),
+    ('origen', 'Y si quieres aprender a saborearlo de verdad, comenta CATA.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 
@@ -132,7 +132,7 @@ add(fx, cuando(e, 'falta', 0.85), ding(1568), 0.5)
 e = E['comparte']; add(fx, e['a'] + 0.1, pop(), 0.5); d = cuando(e, 'endulza', 0.4); add(fx, d, clink(), 0.4); add(fx, d + 0.6, clink(), 0.4)
 e = E['origen']; tb = cuando(e, 'cuidar', 0.5)
 for k in range(4): add(fx, tb + k * 0.1 + 0.3, golpe(), 0.3)
-add(fx, cuando(e, 'ORIGEN', 0.7), ding(1568), 0.5); add(fx, e['b'] + 0.1, fanfarria(), 0.4)
+add(fx, cuando(e, 'CATA', 0.7), ding(1568), 0.5); add(fx, e['b'] + 0.1, fanfarria(), 0.4)
 
 voz = None
 if len(sys.argv) > 1:

@@ -1,4 +1,5 @@
 // Carrusel 10 · 5 errores que arruinan tu café en casa (7 láminas)
+const PAL_CTA = 'PREPARACION';
 // usa: tendencia-02-v60-en-casa tendencia-01-cold-brew
 function termometro(x, y, s, k) { X.save(); X.translate(x, y); X.scale(s, s); rr(-26, -260, 52, 260, 26, M.crema); circ(0, 10, 48, M.crema); rr(-12, -240 + (1 - k) * 200, 24, 240 - (1 - k) * 200, 12, '#c9452c'); circ(0, 10, 34, '#c9452c'); for (let i = 0; i < 5; i++) trazo([[30, -220 + i * 44], [52, -220 + i * 44]], M.cafe, 5); X.restore(); }
 function cucharaOjo(x, y, s) { X.save(); X.translate(x, y); X.scale(s, s); X.rotate(-0.5); rr(-12, 0, 24, 220, 12, '#b9bec6'); elip(0, -40, 60, 80, '#b9bec6'); elip(0, -46, 46, 64, '#5a341d'); for (let i = 0; i < 6; i++) elip(-24 + hash(i) * 48, -90 - hash(i + 3) * 30, 14, 10, '#4b2c18', hash(i) * 3); X.restore(); }
@@ -16,5 +17,5 @@ const SLIDES = [
     ty: 1040, texto: 'El café molido pierde aroma en pocos días. Muele justo antes de preparar.' }),
   t => lamina({ tag: 'ERROR 5', titulo: [['Cafetera', false], ['sin lavar', true]], ilus: () => { tarjeta(540, 680, 900, 520, '#3b5230'); tazaManchada(330, 770, 1.0); marcaX(330, 520, 1); [[700, 620, 40], [790, 700, 32], [700, 800, 36], [800, 840, 28]].forEach(([x, y, r]) => gota(x, y, r)); marcaV(860, 520, 1); },
     texto: 'Los aceites viejos del café se ponen rancios y amargan cada taza nueva.', nota: 'Lava tu cafetera y tu taza con agua caliente después de cada uso.' }),
-  t => cierre([['Guarda', true], ['este post', false]], 'Y si quieres un café que valga la pena cuidar,')
+  t => cierre([['Guarda', true], ['este post', false]], 'Y si quieres la guía completa de preparación,')
 ];

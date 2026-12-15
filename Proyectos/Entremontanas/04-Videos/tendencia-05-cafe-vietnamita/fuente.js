@@ -6,9 +6,10 @@ let GUION = [
   { id:'tres', t:"Tres: mira cómo quedan las dos capas, una encima de la otra.", clave:['Tres','capas'] },
   { id:'mezcla', t:"Revuelve, agrega hielo y listo: dulce, cremoso y con mucho cuerpo.", clave:['Revuelve','hielo','dulce','cuerpo'] },
   { id:'comparte', t:"Guárdalo y mándaselo a quien ama el café dulce.", clave:['Guárdalo','dulce'] },
-  { id:'origen', t:"Y si quieres un café con carácter para esta receta, comenta ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres la guía de café frío en casa, comenta FRÍO.", clave:['FRIO'] }
 ];
 /*ELEM*/
+const PAL_CTA = 'FRIO';
 // ---------- mesa junto a la ventana, tarde de lluvia ----------
 function ventanaLluvia(t) {
   degradado('#c9b79a', '#a8916f', 0, 1380);

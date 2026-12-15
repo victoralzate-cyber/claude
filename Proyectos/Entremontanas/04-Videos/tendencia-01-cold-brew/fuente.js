@@ -6,9 +6,10 @@ let GUION = [
   { id:'tres', t:"Tres: tápalo y déjalo reposar en la nevera de doce a dieciocho horas.", clave:['Tres','tápalo','doce'] },
   { id:'cuela', t:"Cuélalo, sírvelo con hielo y listo: suave y menos amargo.", clave:['Cuélalo','hielo','suave','amargo'] },
   { id:'comparte', t:"Guárdalo para el fin de semana y mándaselo a quien vive pidiendo café frío.", clave:['Guárdalo','frío'] },
-  { id:'origen', t:"Y si quieres el café ideal para tu cold brew, comenta ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres la guía completa de café frío, comenta FRÍO.", clave:['FRIO'] }
 ];
 /*ELEM*/
+const PAL_CTA = 'FRIO';
 // ---------- cocina con sol de tarde ----------
 function cocinaSol(t) {
   degradado('#f8dc9c', '#f1b56a', 0, 1400);

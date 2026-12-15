@@ -11,7 +11,7 @@ Reemplaza al carrusel "4 cosas que revisa la verificación": ese queda en espera
 ❌ 4. Moler por adelantado: muele justo antes de preparar.
 ❌ 5. Cafetera sin lavar: los aceites viejos amargan cada taza nueva.
 📌 Guarda este post.
-Y si quieres un café que valga la pena cuidar, comenta ORIGEN.
+Y si quieres la guía completa de preparación, comenta PREPARACION.
 Encendemos tu día sorbo a sorbo.
 
 ## Hashtags

@@ -15,7 +15,7 @@ FR = [
     ('cafeina', 'Y ojo: no tiene más cafeína.'),
     ('cuchara', 'La fuerza está en cuánto café usas, no en el color.'),
     ('paciencia', 'En Entremontañas lo tostamos con paciencia, para que lo sientas todo.'),
-    ('origen', '¿Quieres probarlo? Comenta ORIGEN.'),
+    ('origen', '¿Quieres aprender a probarlo? Comenta CATA.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 
@@ -127,7 +127,7 @@ for k in range(3): add(fx, e['a'] + k * 0.85 + 0.85 * 0.6, clink(), 0.6)
 e = E['paciencia']; add(fx, e['a'], rebobina(), 0.45); te = cuando(e, 'Entremontañas', 0.2)
 for k in range(4): add(fx, te + k * 0.12 + 0.3, golpe(), 0.35)
 add(fx, cuando(e, 'todo', 0.85), fanfarria(), 0.35)
-e = E['origen']; add(fx, cuando(e, 'ORIGEN', 0.7), ding(1568), 0.5); add(fx, e['b'] + 0.1, fanfarria(), 0.4)
+e = E['origen']; add(fx, cuando(e, 'CATA', 0.7), ding(1568), 0.5); add(fx, e['b'] + 0.1, fanfarria(), 0.4)
 
 voz = None
 if len(sys.argv) > 1:

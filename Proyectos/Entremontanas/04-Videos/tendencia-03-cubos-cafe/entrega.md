@@ -12,7 +12,7 @@ Escenario: Patio al mediodía con hamaca, materas y arcos encalados; de noche pa
 4. Tres: pon los cubos en un vaso y sírveles leche fría encima.
 5. Mientras se derriten, tu café queda más intenso, no más aguado.
 6. Guárdalo y mándaselo a quien siempre se le agua el café.
-7. Y si quieres cubos con sabor de verdad, comenta ORIGEN.
+7. Y si quieres más recetas de café frío, comenta FRÍO.
 
 ## Copy
 
@@ -22,7 +22,7 @@ Escenario: Patio al mediodía con hamaca, materas y arcos encalados; de noche pa
 3️⃣ Pon los cubos en un vaso y sírveles leche fría encima.
 Mientras se derriten, tu café queda más intenso, no más aguado.
 📌 Guárdalo y mándaselo a quien siempre se le agua el café.
-👉 Y si quieres cubos con sabor de verdad, comenta ORIGEN.
+👉 Y si quieres más recetas de café frío, comenta FRÍO.
 Encendemos tu día sorbo a sorbo.
 
 #CafeHelado #IcedCoffee #TrucosDeCafe #CafeEnCasa #CoffeeTok #CafeDeOrigen #CafeColombiano #Entremontañas #CafeDeEspecialidad

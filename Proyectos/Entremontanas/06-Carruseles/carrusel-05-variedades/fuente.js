@@ -1,4 +1,5 @@
 // usa: escuela-02-variedades
+const PAL_CTA = 'CATA';
 // Carrusel 05 · Variedades de café (8 láminas)
 function ramaVar(col) { tarjeta(540, 640, 900, 400); trazo([[120, 600], [960, 560]], M.madera2, 22); for (let i = 0; i < 5; i++) { const x = 180 + i * 180; hojaR(x, 596 - i * 8, -0.9, 120); hojaR(x + 40, 600 - i * 8, 0.75, 110); }
   for (let i = 0; i < 4; i++) { const x = 230 + i * 190, y = 650 - i * 9; cereza(x, y, 40, col); cereza(x + 46, y + 22, 34, col); } }
@@ -16,5 +17,5 @@ const SLIDES = [
   t => ficha(4, 'Castillo', 'roja', 'Creada por Cenicafé en Colombia, resistente a la roya.', 'Dulce, balanceada y con cuerpo.'),
   t => ficha(5, 'Geisha', 'roja', 'Viene de Etiopía y se hizo famosa en Panamá.', 'Floral, con notas a jazmín y té.'),
   t => ficha(6, 'Bourbon Rosado', 'rosada', 'Se encontró en fincas del Huila; sus cerezas maduran rosadas.', 'Floral, frutal y muy dulce.'),
-  t => cierre([['¿Cuál', false], ['quieres', false], ['probar?', true]], 'Y si quieres saber qué variedad hay en cada bolsa,')
+  t => cierre([['¿Cuál', false], ['quieres', false], ['probar?', true]], 'Y si quieres descubrir cómo sabe cada variedad,')
 ];

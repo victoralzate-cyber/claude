@@ -1,4 +1,5 @@
 // Carrusel 03 · Cómo guardar tu café (7 láminas)
+const PAL_CTA = 'PREPARACION';
 function enemigo(x, y, nom, dib) { tarjeta(x, y, 400, 270); dib(x, y - 30); txt(nom, x, y + 90, 40, M.tinta, 900); }
 const SLIDES = [
   t => portada('GUÍA PARA GUARDAR', [[['Estás', false], ['guardando', false]], [['mal', true], ['tu café', false]]], 'Y por eso pierde aroma', () => {
@@ -22,5 +23,5 @@ const SLIDES = [
     texto: 'La luz directa lo envejece. Mejor un frasco opaco o un lugar oscuro.' }),
   t => lamina({ tag: 'PASO 4', titulo: [['Compra', false], ['para pocas', false], ['semanas', true]], tam: 76, ilus: () => { tarjeta(540, 680, 900, 520); calendario(540, 700, 1, [0, 7, 14]); },
     texto: 'Compra lo que vas a usar pronto y, si puedes, en grano: guarda su aroma por más tiempo.' }),
-  t => cierre([['Guarda', true], ['este post', false]], 'Y si quieres un café que valga la pena cuidar,')
+  t => cierre([['Guarda', true], ['este post', false]], 'Y si quieres la guía para prepararlo y cuidarlo,')
 ];

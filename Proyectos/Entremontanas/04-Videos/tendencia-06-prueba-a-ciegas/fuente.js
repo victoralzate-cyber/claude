@@ -6,9 +6,10 @@ let GUION = [
   { id:'revela', t:"La A es nuestro Castillo Honey. La B, nuestro Castillo Natural.", clave:['Honey','Natural'] },
   { id:'porque', t:"Misma variedad; lo que cambia es cómo se seca el grano después de la cosecha.", clave:['variedad','seca','cosecha'] },
   { id:'comparte', t:"Hazla en casa con tus amigos y cuéntanos cuál ganó.", clave:['amigos','ganó'] },
-  { id:'origen', t:"Y si quieres las dos para tu prueba a ciegas, comenta ORIGEN.", clave:['ORIGEN'] }
+  { id:'origen', t:"Y si quieres la guía para hacer esta cata en casa, comenta CATA.", clave:['CATA'] }
 ];
 /*ELEM*/
+const PAL_CTA = 'CATA';
 // ---------- sala de cata: mesa blanca, pizarra y estante de bolsas ----------
 function salaCata(t) {
   degradado('#e9e1cf', '#d5c8ac', 0, 1380);

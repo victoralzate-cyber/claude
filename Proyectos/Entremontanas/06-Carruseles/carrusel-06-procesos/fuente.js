@@ -1,4 +1,5 @@
 // Carrusel 06 · Lavado, Honey o Natural (7 láminas)
+const PAL_CTA = 'CATA';
 function procesoIlus(k, extra) { tarjeta(540, 680, 900, 520); extra && extra(); }
 const SLIDES = [
   t => portada('PROCESOS', [[['El mismo', false], ['grano,', false]], [['3 sabores', true]], [['distintos', false]]], 'Lavado, Honey o Natural', () => {
@@ -13,5 +14,5 @@ const SLIDES = [
     texto: 'Se seca la cereza entera, con toda su fruta, y después se le retira.', nota: 'En taza: frutal, intenso y con mucho cuerpo.' }),
   t => lamina({ tag: 'EN ENTREMONTAÑAS', titulo: [['Misma', false], ['variedad,', false]], tam: 84, ilus: () => { tituloLinea([['2 tazas distintas', true]], 410, 70, M.tinta); tarjeta(540, 760, 900, 500); bolsa(330, 970, '#c9a447', 1.3, 'Castillo Honey'); bolsa(750, 970, '#b32a2a', 1.3, 'Castillo Natural'); },
     ty: 1070, texto: 'Nuestro Castillo Honey y Castillo Natural: la misma variedad, dos procesos.' }),
-  t => cierre([['¿Cuál', false], ['va', false], ['contigo?', true]], 'Si quieres probar la diferencia,')
+  t => cierre([['¿Cuál', false], ['va', false], ['contigo?', true]], 'Si quieres la guía para notar la diferencia,')
 ];

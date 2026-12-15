@@ -557,7 +557,9 @@ function tarjetaRonda(x, y, w, h, c = 'rgba(34,23,15,0.82)') { rr(x - w / 2, y -
 // cierre: compartir
 function escComparte(f, t) { degradado(M.verde, M.profundo); campesina(860, 1860, 'llama', t, 0.75, -1); }
 function hudComparte(f, t, titulo, m1, m2) { const d = cuando(f, 'quien', 0.4); telefono(430, 1050, t, (t - f.a) / 0.4, titulo, [[m1, false, d], [m2, true, d + 0.6]]); pildora('Compártelo', 430, 1560, M.dorado, 50, (t - f.b + 0.9) / 0.35); }
-// cierre: ORIGEN
+// cierre: palabra clave (PAL_CTA en fuente.js; por defecto ORIGEN)
+function palCTA() { return typeof PAL_CTA !== 'undefined' ? PAL_CTA : 'ORIGEN'; }
+function tamCTA() { return Math.min(190, Math.round(190 * 6.3 / palCTA().length)); }
 function escOrigen(f, t) {
   degradado('#1c2818', M.profundo);
   for (let i = 0; i < 50; i++) circ(hash(i) * W, hash(i + 50) * 700, 2 + hash(i + 9) * 2, `rgba(245,235,213,${0.25 + 0.5 * Math.abs(Math.sin(t * 2 + i))})`);
@@ -565,14 +567,14 @@ function escOrigen(f, t) {
   capa(1330, 90, 0.006, '#2f4422', 1); capa(1480, 60, 0.01, M.verde, 3); capa(1640, 40, 0.016, '#1a2416', 2);
   const tB = cuando(f, 'quieres', 0.3) + 0.3;
   BOLSAS.forEach(([c, nm], i) => { const k = back((t - tB - i * 0.1) / 0.4); if (t > tB + i * 0.1) bolsa(150 + i * 150, 1820 - (1 - k) * 300, c, 0.62, nm); });
-  campesina(920, 1880, t > cuando(f, 'ORIGEN', 0.7) ? 'senala' : 'llama', t, 0.6, -1);
+  campesina(920, 1880, t > cuando(f, palCTA(), 0.7) ? 'senala' : 'llama', t, 0.6, -1);
 }
 function hudOrigen(f, t) {
   const a = ease((t - f.a) / 0.5);
   if (logo.complete) { X.save(); X.globalAlpha = a; circ(540, 760, 205, M.crema); X.drawImage(logo, 540 - 190, 760 - 190, 380, 380); X.restore(); }
   pildora('Comenta la palabra', 540, 1070, M.dorado, 48, (t - f.a - 0.2) / 0.35);
-  const tO = cuando(f, 'ORIGEN', 0.7), k = back((t - tO) / 0.4);
-  if (t > tO) { X.save(); X.translate(540, 1250); X.scale(k, k); txt('ORIGEN', 6, 10, 190, 'rgba(0,0,0,0.35)', 900); txt('ORIGEN', 0, 0, 190, M.dorado, 900); X.restore(); }
+  const tO = cuando(f, palCTA(), 0.7), k = back((t - tO) / 0.4);
+  if (t > tO) { X.save(); X.translate(540, 1250); X.scale(k, k); txt(palCTA(), 6, 10, tamCTA(), 'rgba(0,0,0,0.35)', 900); txt(palCTA(), 0, 0, tamCTA(), M.dorado, 900); X.restore(); }
   txt('Encendemos tu día sorbo a sorbo', 540, 1420, 64, M.crema, 400, 'Allura');
 }
 // lista de píldoras que aparecen con su palabra: [[palabra, texto, x, y, color]]
@@ -656,14 +658,15 @@ function laminaMito(n, mito, verdad, ilus, oy = 900) {
   rr(90, 800, 900, 170, 36, '#b83a2e'); txt('✕ MITO', 150, 845, 30, '#f7d6cf', 900, 'Mont', 'left'); parrafo(mito, 150, 900, 790, 40, M.crema, 800, 1.15, 'left');
   rr(90, 995, 900, 220, 36, M.verde); txt('✓ VERDAD', 150, 1040, 30, '#cfe3b8', 900, 'Mont', 'left'); parrafo(verdad, 150, 1095, 790, 40, M.crema, 800, 1.15, 'left');
 }
-// cierre con ORIGEN
+// cierre con la palabra clave (PAL_CTA en fuente.js; por defecto ORIGEN)
+function tamCTA2() { return Math.min(170, Math.round(170 * 6.3 / palCTA().length)); }
 function cierre(titulo, frase) {
   fondoNoche();
   if (logo.complete) { circ(540, 250, 150, M.crema); X.drawImage(logo, 400, 110, 280, 280); }
   tituloLinea(titulo, 500, 80);
   parrafo(frase, 540, 620, 900, 42, M.crema, 600);
   pildora('Comenta la palabra', 540, 780, M.dorado, 44, 1);
-  txt('ORIGEN', 546, 930, 170, 'rgba(0,0,0,0.35)', 900); txt('ORIGEN', 540, 920, 170, M.dorado, 900);
+  txt(palCTA(), 546, 930, tamCTA2(), 'rgba(0,0,0,0.35)', 900); txt(palCTA(), 540, 920, tamCTA2(), M.dorado, 900);
   txt('Encendemos tu día sorbo a sorbo', 540, 1060, 58, M.crema, 400, 'Allura');
   BOLSAS.forEach(([c, nm], i) => bolsa(195 + i * 230, 1320, c, 0.72, nm));
 }
@@ -680,6 +683,7 @@ function versus(o) {
 
 const fondoV = (c1, c2) => { const g = X.createRadialGradient(540, 700, 100, 540, 700, 900); g.addColorStop(0, c1); g.addColorStop(1, c2); X.fillStyle = g; X.fillRect(0, 0, W, H); };
 // Carrusel 06 · Lavado, Honey o Natural (7 láminas)
+const PAL_CTA = 'CATA';
 function procesoIlus(k, extra) { tarjeta(540, 680, 900, 520); extra && extra(); }
 const SLIDES = [
   t => portada('PROCESOS', [[['El mismo', false], ['grano,', false]], [['3 sabores', true]], [['distintos', false]]], 'Lavado, Honey o Natural', () => {
@@ -694,7 +698,7 @@ const SLIDES = [
     texto: 'Se seca la cereza entera, con toda su fruta, y después se le retira.', nota: 'En taza: frutal, intenso y con mucho cuerpo.' }),
   t => lamina({ tag: 'EN ENTREMONTAÑAS', titulo: [['Misma', false], ['variedad,', false]], tam: 84, ilus: () => { tituloLinea([['2 tazas distintas', true]], 410, 70, M.tinta); tarjeta(540, 760, 900, 500); bolsa(330, 970, '#c9a447', 1.3, 'Castillo Honey'); bolsa(750, 970, '#b32a2a', 1.3, 'Castillo Natural'); },
     ty: 1070, texto: 'Nuestro Castillo Honey y Castillo Natural: la misma variedad, dos procesos.' }),
-  t => cierre([['¿Cuál', false], ['va', false], ['contigo?', true]], 'Si quieres probar la diferencia,')
+  t => cierre([['¿Cuál', false], ['va', false], ['contigo?', true]], 'Si quieres la guía para notar la diferencia,')
 ];
 
 window.n = () => SLIDES.length;

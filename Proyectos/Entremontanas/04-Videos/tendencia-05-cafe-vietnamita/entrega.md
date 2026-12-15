@@ -12,7 +12,7 @@ Escenario: Mesa junto a la ventana en una tarde de lluvia; filtro vietnamita got
 4. Tres: mira cómo quedan las dos capas, una encima de la otra.
 5. Revuelve, agrega hielo y listo: dulce, cremoso y con mucho cuerpo.
 6. Guárdalo y mándaselo a quien ama el café dulce.
-7. Y si quieres un café con carácter para esta receta, comenta ORIGEN.
+7. Y si quieres la guía de café frío en casa, comenta FRÍO.
 
 ## Copy
 
@@ -22,7 +22,7 @@ El café vietnamita se volvió viral. Lo hicimos con café colombiano. 🇻🇳�
 3️⃣ Mira cómo quedan las dos capas.
 Revuelve, agrega hielo y listo: dulce, cremoso y con mucho cuerpo.
 📌 Guárdalo y mándaselo a quien ama el café dulce.
-👉 Y si quieres un café con carácter para esta receta, comenta ORIGEN.
+👉 Y si quieres la guía de café frío en casa, comenta FRÍO.
 Encendemos tu día sorbo a sorbo.
 
 #CafeVietnamita #VietnameseCoffee #CafeConLecheCondensada #CoffeeTok #CafeEnCasa #CafeDeOrigen #CafeColombiano #Entremontañas

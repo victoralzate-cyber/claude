@@ -10,7 +10,7 @@ El truco:
 ✅ Si puedes, compra en grano y muele justo antes de preparar.
 ✅ Si lo compras molido, cierra bien la bolsa y úsalo pronto.
 👉 Mándaselo a quien muele el café para todo el mes.
-Y si quieres un café que valga la pena cuidar, comenta ORIGEN.
+Y si quieres la guía para prepararlo en casa, comenta PREPARACIÓN.
 Encendemos tu día, sorbo a sorbo.
 
 ## Hashtags
