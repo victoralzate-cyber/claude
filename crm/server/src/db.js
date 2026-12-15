@@ -358,6 +358,10 @@ const MIGRATIONS = [
   CREATE UNIQUE INDEX webinar_regs_once ON webinar_regs (webinar, event_start, loan_id);
   CREATE INDEX webinar_regs_event ON webinar_regs (webinar, event_start);
   `,
+  // 18: landing copies made in the website panel ("Duplicar embudo"): pages built from the original at serve time
+  `
+  CREATE TABLE site_clones (key TEXT PRIMARY KEY, name TEXT NOT NULL, base TEXT NOT NULL, source TEXT NOT NULL, created_by_name TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+  `,
 ];
 
 function migrate() {

@@ -4,8 +4,9 @@ import { requirePanel } from '../panelauth.js';
 import { bookingProvider } from './public.js';
 import { aiStatus } from '../ai.js';
 import { config } from '../config.js';
-import { sitePages, pageTexts, PAGE_LABELS, LANGS, CONTACT_FIELDS, sanitizeHtml, plainText, invalidateSite, siteImages, sniffImage, saveImage, removeImage, pageSections, pageLinks, siteLayout, siteAnnounce, validHref, LANDINGS } from '../site.js';
-import { webinarsOverview, saveWebinar, WEBINAR_TZ } from '../webinars.js';
+import { sitePages, pageTexts, LANGS, CONTACT_FIELDS, sanitizeHtml, plainText, invalidateSite, siteImages, sniffImage, saveImage, removeImage, pageSections, pageLinks, siteLayout, siteAnnounce, validHref, allLandings, labelOf, imageOverride, baseImage } from '../site.js';
+import fs from 'node:fs';
+import { webinarsOverview, saveWebinar, webinarConfig, getWebinar, WEBINAR_TZ } from '../webinars.js';
 
 const EDITORS = requirePanel();
 const by = (req) => req.panelUser.name || req.panelUser.username;
@@ -21,7 +22,7 @@ export default async function siteRoutes(app) {
     const pages = sitePages().map((p) => {
       const f = 'web-' + p; const e = edits.get(p);
       const v30 = visits.get(f, since(30)).n; const l30 = leads.get(f, '-30 days').n;
-      return { page: p, label: PAGE_LABELS[p] || p, url: p === 'inicio' ? '/web' : `/web/${p}`, visits7: visits.get(f, since(7)).n, visits30: v30, leads30: l30, conv30: v30 ? Math.round((l30 / v30) * 1000) / 10 : 0, edits: e.n, last_edit: e.last, texts: (pageTexts(p) || []).length, clicks: clicks[f] || {} };
+      return { page: p, label: labelOf(p), url: p === 'inicio' ? '/web' : `/web/${p}`, visits7: visits.get(f, since(7)).n, visits30: v30, leads30: l30, conv30: v30 ? Math.round((l30 / v30) * 1000) / 10 : 0, edits: e.n, last_edit: e.last, texts: (pageTexts(p) || []).length, clicks: clicks[f] || {} };
     });
     const daily = db.prepare("SELECT day, SUM(visits) visits FROM funnel_stats WHERE funnel LIKE 'web-%' AND day >= ? GROUP BY day ORDER BY day").all(since(30));
     const dailyLeads = db.prepare("SELECT substr(created_at,1,10) day, COUNT(*) n FROM loans WHERE funnel LIKE 'web-%' AND created_at >= datetime('now','-30 days') GROUP BY day").all();
@@ -40,7 +41,7 @@ export default async function siteRoutes(app) {
   app.get('/api/site/pages/:page', { preHandler: EDITORS }, async (req, reply) => {
     const items = pageTexts(req.params.page);
     if (!items) return reply.code(404).send({ error: 'Página no encontrada' });
-    return { page: req.params.page, label: PAGE_LABELS[req.params.page] || req.params.page, items };
+    return { page: req.params.page, label: labelOf(req.params.page), items };
   });
 
   app.put('/api/site/pages/:page/texts', { preHandler: EDITORS }, async (req, reply) => {
@@ -160,15 +161,15 @@ export default async function siteRoutes(app) {
     const leads = db.prepare("SELECT COUNT(*) n FROM loans WHERE funnel = ? AND created_at >= datetime('now', '-30 days')");
     const off = String(getSettings().landings_off || '').split(',');
     return {
-      landings: LANDINGS.map((l) => ({
+      landings: allLandings().map((l) => ({
         ...l, on: !off.includes(l.key),
-        pages: l.pages.map((p) => ({ page: p, label: (PAGE_LABELS[p] || p).split(' · ').pop(), url: `/web/${p}`, visits30: visits.get('web-' + p, since).n, leads30: leads.get('web-' + p).n })),
+        pages: l.pages.map((p) => ({ page: p, label: labelOf(p).split(' · ').pop(), url: `/web/${p}`, visits30: visits.get('web-' + p, since).n, leads30: leads.get('web-' + p).n })),
       })),
       webinars: webinarsOverview(), tz: WEBINAR_TZ,
     };
   });
   app.put('/api/site/landings/:key', { preHandler: EDITORS }, async (req, reply) => {
-    const l = LANDINGS.find((x) => x.key === req.params.key);
+    const l = allLandings().find((x) => x.key === req.params.key);
     if (!l) return reply.code(404).send({ error: 'No existe' });
     const off = new Set(String(getSettings().landings_off || '').split(',').filter(Boolean));
     if (req.body?.on) off.delete(l.key); else off.add(l.key);
@@ -176,6 +177,54 @@ export default async function siteRoutes(app) {
     audit(req, 'update', 'site_landing', null, { landing: l.key, on: !!req.body?.on, by: by(req) });
     return { ok: true };
   });
+  // "Duplicar embudo": a copy with its own address, texts, images, leads and (webinars) its own event. It starts switched off.
+  const setSetting = (k, v) => db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(k, v);
+  const offList = () => new Set(String(getSettings().landings_off || '').split(',').filter(Boolean));
+  app.post('/api/site/landings/:key/duplicate', { preHandler: EDITORS }, async (req, reply) => {
+    const src = allLandings().find((x) => x.key === req.params.key);
+    if (!src) return reply.code(404).send({ error: 'No existe' });
+    const name = String(req.body?.name || '').replace(/[<>]/g, '').trim().slice(0, 60);
+    const key = String(req.body?.slug || '').trim().toLowerCase();
+    if (name.length < 3) return reply.code(400).send({ error: 'Escribe un nombre para la copia.' });
+    if (!/^[a-z](?:[a-z-]{0,18}[a-z])$/.test(key) || key.includes('--')) return reply.code(400).send({ error: 'La dirección debe tener de 2 a 20 letras minúsculas sin acentos, y guiones en medio (ej.: test-itin).' });
+    const base = src.clone ? src.base : src.key;
+    const roles = allLandings().find((l) => l.key === base).roles;
+    const pages = roles.map((r) => key + r); const taken = new Set([...sitePages(), 'panel', 'admin', 'assets', 'agendar']);
+    if (pages.some((p) => taken.has(p)) || getWebinar(key) || db.prepare('SELECT 1 FROM site_clones WHERE key = ?').get(key)) return reply.code(400).send({ error: 'Esa dirección ya está en uso. Elige otra.' });
+    db.transaction(() => {
+      db.prepare('INSERT INTO site_clones (key, name, base, source, created_by_name) VALUES (?,?,?,?,?)').run(key, name, base, src.key, by(req));
+      const copy = db.prepare('INSERT INTO site_content (page, key, lang, value, updated_by_name, updated_at) SELECT ?, key, lang, value, ?, datetime(\'now\') FROM site_content WHERE page = ?');
+      src.pages.forEach((p, i) => copy.run(pages[i], by(req), p));
+      const lay = siteLayout(); let changed = false;
+      src.pages.forEach((p, i) => { if (lay[p]) { lay[pages[i]] = JSON.parse(JSON.stringify(lay[p])); changed = true; } });
+      if (changed) setSetting('site_layout', JSON.stringify(lay));
+      const off = offList(); off.add(key); setSetting('landings_off', [...off].join(','));
+      if (src.webinar) { const c = webinarConfig(src.webinar); setSetting('webinar_' + key, JSON.stringify({ ...c, zoom: '', replay: '' })); }
+    })();
+    invalidateSite();
+    // Images the original had replaced: the copy starts with the same ones (and can change them on its own).
+    for (const img of siteImages().filter((i) => i.replaced && i.pages.some((p) => src.pages.includes(p)))) {
+      const o = imageOverride(img.name); if (o) saveImage(`c-${key}--${baseImage(img.name)}`, fs.readFileSync(o.file), o.mime, by(req));
+    }
+    audit(req, 'create', 'site_landing', null, { key, name, from: src.key, by: by(req) });
+    return { ok: true, key, pages };
+  });
+  app.delete('/api/site/landings/:key', { preHandler: EDITORS }, async (req, reply) => {
+    const l = allLandings().find((x) => x.key === req.params.key && x.clone);
+    if (!l) return reply.code(404).send({ error: 'Solo se pueden eliminar las copias.' });
+    db.transaction(() => {
+      db.prepare('DELETE FROM site_clones WHERE key = ?').run(l.key);
+      for (const p of l.pages) db.prepare('DELETE FROM site_content WHERE page = ?').run(p);
+      const lay = siteLayout(); for (const p of l.pages) delete lay[p]; setSetting('site_layout', JSON.stringify(lay));
+      const off = offList(); off.delete(l.key); setSetting('landings_off', [...off].join(','));
+      db.prepare('DELETE FROM settings WHERE key = ?').run('webinar_' + l.key);
+    })();
+    for (const r of db.prepare("SELECT name FROM site_images WHERE name LIKE ?").all(`c-${l.key}--%`)) removeImage(r.name);
+    invalidateSite();
+    audit(req, 'delete', 'site_landing', null, { key: l.key, name: l.name, by: by(req) });
+    return { ok: true };
+  });
+
   app.put('/api/site/webinars/:key', { preHandler: EDITORS }, async (req, reply) => {
     const r = saveWebinar(req.params.key, req.body || {});
     if (r.error) return reply.code(400).send({ error: r.error });

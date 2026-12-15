@@ -32,13 +32,12 @@ import aiRoutes from './routes/ai.js';
 import opsRoutes from './routes/ops.js';
 import { startBackupScheduler } from './backup.js';
 import { startGrowthScheduler } from './growth.js';
-import { SITE_DIR, renderPage, renderScript, imageOverride, sitePages, landingOff } from './site.js';
+import { SITE_DIR, renderPage, renderScript, imageOverride, sitePages, landingOff, baseImage } from './site.js';
 import { getSettings } from './db.js';
 
 export async function build() {
   // Own domain (WEB_HOST=tonyvaldesloans.com): the website is served at the root of that host;
   // the CRM keeps working on its own domain (PUBLIC_URL).
-  const sitePageSet = new Set(fs.existsSync(SITE_DIR) ? sitePages() : []);
   const app = Fastify({
     logger: { level: config.production ? 'info' : 'warn', redact: ['req.headers.cookie', 'req.headers.authorization'] },
     trustProxy: true,
@@ -49,7 +48,7 @@ export async function build() {
       const [p, q] = req.url.split('?');
       if (p === '/' || p === '/index.html') return '/web' + (q ? '?' + q : '');
       const name = p.slice(1).replace(/\.html$/, '');
-      return sitePageSet.has(name) ? `/web/${name}${q ? '?' + q : ''}` : req.url;
+      return fs.existsSync(SITE_DIR) && sitePages().includes(name) ? `/web/${name}${q ? '?' + q : ''}` : req.url;
     },
     bodyLimit: 2 * 1024 * 1024,
   });
@@ -131,7 +130,7 @@ export async function build() {
     app.get('/web/assets/img/:file', async (req, reply) => {
       const o = imageOverride(req.params.file);
       if (o) return reply.header('Cache-Control', 'public, max-age=86400').type(o.mime).send(fs.createReadStream(o.file));
-      const f = path.join(SITE_DIR, 'assets/img', req.params.file);
+      const f = path.join(SITE_DIR, 'assets/img', baseImage(req.params.file));
       if (!/^[\w-]+\.(png|jpe?g|webp|svg|gif)$/.test(req.params.file) || !fs.existsSync(f)) return reply.code(404).send('');
       const ext = path.extname(f).slice(1);
       return reply.header('Cache-Control', 'public, max-age=86400').type(ext === 'svg' ? 'image/svg+xml' : `image/${ext === 'jpg' ? 'jpeg' : ext}`).send(fs.createReadStream(f));

@@ -7,7 +7,7 @@ import { logActivity } from './loans.js';
 import { config } from './config.js';
 import { loanContext, sendMessage, channelsAvailable } from './notify.js';
 
-export const WEBINARS = {
+const BUILTIN = {
   compradores: {
     name: 'Webinar Primeros Compradores', title: { es: 'Tu primera casa en USA', en: 'Your first home in the USA' },
     pages: { registro: 'webinar-compradores', confirmado: 'webinar-compradores-confirmado', sala: 'webinar-compradores-sala' },
@@ -20,12 +20,23 @@ export const WEBINARS = {
   },
 };
 export const WEBINAR_TZ = { 'America/New_York': 'hora del Este (Atlanta, Miami)', 'America/Chicago': 'hora del Centro', 'America/Denver': 'hora de la Montaña', 'America/Los_Angeles': 'hora del Pacífico' };
-export const webinarOfPage = (page) => Object.keys(WEBINARS).find((k) => Object.values(WEBINARS[k].pages).includes(page)) || null;
+// Copies of a webinar landing ("Duplicar embudo") are webinars of their own: own date, Zoom, registrants and follow-up.
+const WEBINAR_LANDING = { masterclass: 'masterclass', 'webinar-compradores': 'compradores' };
+export function allWebinars() {
+  const out = { ...BUILTIN };
+  for (const c of db.prepare('SELECT key, name, base FROM site_clones').all()) {
+    const b = BUILTIN[WEBINAR_LANDING[c.base]]; if (!b) continue;
+    out[c.key] = { ...b, name: c.name, title: { es: c.name, en: c.name }, pages: { registro: c.key, confirmado: `${c.key}-confirmado`, sala: `${c.key}-sala` }, clone: true };
+  }
+  return out;
+}
+export const getWebinar = (key) => (Object.hasOwn(BUILTIN, key) ? BUILTIN[key] : allWebinars()[key]) || null;
+export const webinarOfPage = (page) => { const all = allWebinars(); return Object.keys(all).find((k) => Object.values(all[k].pages).includes(page)) || null; };
 
 // ---------- configuration (settings key webinar_<key>) ----------
 const json = (v) => { try { return v ? JSON.parse(v) : {}; } catch { return {}; } };
 export function webinarConfig(key) {
-  const w = WEBINARS[key];
+  const w = getWebinar(key);
   return { ...w.defaults, zoom: '', replay: '', whatsapp_group: '', ...json(getSettings()['webinar_' + key]) };
 }
 function tzOffsetMin(tz, ms) {
@@ -59,7 +70,7 @@ export function publicEvent(key) {
 const ok = (v, re) => !v || re.test(v);
 /** Validates and stores the panel's changes. Registrations of an edition not yet held follow a new date. */
 export function saveWebinar(key, body) {
-  if (!WEBINARS[key]) return { error: 'Webinar no existe' };
+  if (!getWebinar(key)) return { error: 'Webinar no existe' };
   const cur = webinarConfig(key);
   const c = {
     start: String(body.start ?? cur.start).trim(), tz: String(body.tz ?? cur.tz), minutes: Math.round(Number(body.minutes ?? cur.minutes)),
@@ -114,7 +125,7 @@ const T = {
   },
 };
 const tr = (lang) => (lang === 'en' ? T.en : T.es);
-const salaLink = (key, token) => `${config.publicUrl}/web/${WEBINARS[key].pages.sala}?t=${token}`;
+const salaLink = (key, token) => `${config.publicUrl}/web/${getWebinar(key).pages.sala}?t=${token}`;
 function whenText(key, lang) {
   const c = webinarConfig(key); const ms = startMs(c); if (ms == null) return '';
   const loc = lang === 'en' ? 'en-US' : 'es-US';
@@ -140,14 +151,14 @@ async function deliver(reg, { subject, body, sms }) {
 /** A registration from the webinar form: one per person and edition; returns the personal token. */
 export function registerWebinar(key, loanId, { firstName, consent, lang, question }) {
   const iso = startIso(webinarConfig(key));
-  if (!WEBINARS[key] || !iso || !loanId) return null;
+  if (!getWebinar(key) || !iso || !loanId) return null;
   const had = db.prepare('SELECT * FROM webinar_regs WHERE webinar = ? AND event_start = ? AND loan_id = ?').get(key, iso, loanId);
   if (had) return had.token;
   const token = crypto.randomBytes(16).toString('base64url');
   const lng = lang === 'en' ? 'en' : lang === 'pt' ? 'pt' : 'es';
   db.prepare('INSERT INTO webinar_regs (webinar, event_start, loan_id, first_name, token, consent, lang, question) VALUES (?,?,?,?,?,?,?,?)')
     .run(key, iso, loanId, String(firstName || '').slice(0, 80), token, consent ? 1 : 0, lng, question ? String(question).slice(0, 500) : null);
-  const w = WEBINARS[key]; const t = tr(lng); const title = w.title[lng === 'en' ? 'en' : 'es'];
+  const w = getWebinar(key); const t = tr(lng); const title = w.title[lng === 'en' ? 'en' : 'es'];
   const wt = whenText(key, lng); const when = t.when(wt.d, wt.h, wt.tz); const link = salaLink(key, token);
   logActivity(loanId, 'portal', `🎟️ Se registró al webinar "${w.name}" (${wt.d} · ${wt.h})${question ? `\nPregunta para el webinar: ${String(question).slice(0, 300)}` : ''}`, { actor: 'Webinar' });
   const reg = db.prepare('SELECT * FROM webinar_regs WHERE token = ?').get(token);
@@ -158,7 +169,7 @@ export function registerWebinar(key, loanId, { firstName, consent, lang, questio
 
 /** The "sala" asks for the Zoom link: only registrants of this edition, from 15 minutes before until 30 after it ends. */
 export function joinWebinar(key, token) {
-  if (!WEBINARS[key] || !/^[\w-]{10,60}$/.test(String(token || ''))) return { zoom: null };
+  if (!getWebinar(key) || !/^[\w-]{10,60}$/.test(String(token || ''))) return { zoom: null };
   const reg = db.prepare('SELECT * FROM webinar_regs WHERE webinar = ? AND token = ?').get(key, token);
   if (!reg) return { zoom: null };
   const c = webinarConfig(key); const ms = startMs(c);
@@ -167,14 +178,14 @@ export function joinWebinar(key, token) {
   if (now < ms - 15 * 6e4 || now > end + 30 * 6e4) return { zoom: null, status: now < ms ? 'antes' : 'terminado' };
   if (!reg.joined_at) {
     db.prepare("UPDATE webinar_regs SET joined_at = datetime('now') WHERE id = ?").run(reg.id);
-    if (reg.loan_id) logActivity(reg.loan_id, 'portal', `🎓 Entró en vivo al webinar "${WEBINARS[key].name}"`, { actor: 'Webinar' });
+    if (reg.loan_id) logActivity(reg.loan_id, 'portal', `🎓 Entró en vivo al webinar "${getWebinar(key).name}"`, { actor: 'Webinar' });
   }
   return { zoom: c.zoom || null, status: 'vivo' };
 }
 
 /** Panel summary: per webinar, its configuration and how the current edition is going (no personal data beyond first names). */
 export function webinarsOverview() {
-  return Object.entries(WEBINARS).map(([key, w]) => {
+  return Object.entries(allWebinars()).map(([key, w]) => {
     const c = webinarConfig(key); const iso = startIso(c); const ms = startMs(c);
     const regs = db.prepare('SELECT r.id, r.first_name, r.joined_at, r.created_at, r.consent, r.reminders, b.last_name FROM webinar_regs r LEFT JOIN loans l ON l.id = r.loan_id LEFT JOIN borrowers b ON b.id = l.borrower_id WHERE r.webinar = ? AND r.event_start = ? ORDER BY r.id DESC').all(key, iso);
     const past = db.prepare('SELECT event_start, COUNT(*) regs, SUM(joined_at IS NOT NULL) joined FROM webinar_regs WHERE webinar = ? AND event_start <> ? GROUP BY event_start ORDER BY event_start DESC LIMIT 6').all(key, iso);
@@ -192,7 +203,7 @@ const QUIET = (tz) => { const h = Number(new Intl.DateTimeFormat('en-US', { time
 const sqlMs = (t) => new Date(String(t).replace(' ', 'T') + 'Z').getTime();
 export async function runWebinars(now = Date.now()) {
   const done = [];
-  for (const [key, w] of Object.entries(WEBINARS)) {
+  for (const [key, w] of Object.entries(allWebinars())) {
     const c = webinarConfig(key); const ms = startMs(c); if (ms == null) continue;
     const iso = startIso(c); const end = ms + (Number(c.minutes) || 60) * 6e4;
     const regs = db.prepare('SELECT * FROM webinar_regs WHERE webinar = ? AND event_start = ?').all(key, iso);

@@ -1,14 +1,14 @@
 // Website panel: landing funnels (on/off, pages, results) and webinar setup (date, Zoom, replay, group, registrations).
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, CalendarClock, Copy, ExternalLink, PlayCircle, Save, Users, Video } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Copy, CopyPlus, ExternalLink, PlayCircle, Save, Trash2, Users, Video } from 'lucide-react';
 import { api } from '../lib/api';
 import { fdatetime } from '../lib/format';
-import { Badge, Button, Card, CardHeader, Empty, Field, Input, PageLoader, Select, Switch, copyText, useConfirm, useToast } from '../components/ui';
+import { Badge, Button, Card, CardHeader, Empty, Field, Input, Modal, PageLoader, Select, Switch, copyText, useConfirm, useToast } from '../components/ui';
 import { Hint } from './extras';
 
 type LPage = { page: string; label: string; url: string; visits30: number; leads30: number };
-type Landing = { key: string; name: string; desc: string; webinar?: string; on: boolean; pages: LPage[] };
+type Landing = { key: string; name: string; desc: string; webinar?: string; on: boolean; pages: LPage[]; clone?: boolean; roles?: string[]; base?: string; created_by?: string };
 type WConfig = { start: string; tz: string; minutes: number; zoom: string; replay: string; whatsapp_group: string };
 type Webinar = {
   key: string; name: string; pages: { registro: string; confirmado: string; sala: string }; config: WConfig; start_iso: string; past_date: boolean;
@@ -20,7 +20,13 @@ type Data = { landings: Landing[]; webinars: Webinar[]; tz: Record<string, strin
 export function LandingsPage() {
   const { data, refetch } = useQuery({ queryKey: ['site-landings'], queryFn: () => api.get<Data>('/api/site/landings') });
   const toast = useToast(); const confirm = useConfirm();
+  const [dup, setDup] = useState<Landing | null>(null);
   if (!data) return <PageLoader />;
+  async function remove(l: Landing) {
+    if (!(await confirm({ title: `¿Eliminar la copia "${l.name}"?`, text: 'Sus páginas dejarán de existir y sus textos e imágenes propios se borran. Los leads y registros que ya llegaron se quedan en el CRM.', confirm: 'Eliminar', danger: true }))) return;
+    try { await api.del(`/api/site/landings/${l.key}`); toast('Copia eliminada'); refetch(); } catch (e: any) { toast(e.message, 'error'); }
+  }
+  const rolesOf = (l: Landing) => (l.clone ? data.landings.find((x) => x.key === l.base)?.roles : l.roles) || [];
   async function toggle(l: Landing, on: boolean) {
     if (!on && !(await confirm({ title: `¿Apagar "${l.name}"?`, text: 'Sus páginas llevarán a la página de inicio y sus formularios dejarán de recibir registros. Puedes volver a encenderla cuando quieras.', confirm: 'Apagar', danger: true }))) return;
     try { await api.put(`/api/site/landings/${l.key}`, { on }); toast(on ? 'Landing encendida ✓' : 'Landing apagada'); refetch(); } catch (e: any) { toast(e.message, 'error'); }
@@ -32,7 +38,7 @@ export function LandingsPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         {data.landings.map((l) => (
           <Card key={l.key} className={l.on ? '' : 'opacity-75'}>
-            <CardHeader title={l.name} subtitle={l.desc} action={<Switch on={l.on} onChange={(v) => toggle(l, v)} />} />
+            <CardHeader title={<span className="flex flex-wrap items-center gap-2">{l.name}{l.clone && <Badge tone="violet">Copia</Badge>}</span>} subtitle={l.desc} action={<Switch on={l.on} onChange={(v) => toggle(l, v)} />} />
             <div className="divide-y divide-stone-100 border-t border-stone-100">
               {l.pages.map((p, i) => (
                 <div key={p.page} className="flex items-center gap-3 px-5 py-2.5 text-sm">
@@ -47,13 +53,61 @@ export function LandingsPage() {
                 </div>
               ))}
             </div>
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-stone-100 px-5 py-3">
+              {l.clone && <Button size="sm" variant="ghost" icon={<Trash2 className="size-4" />} onClick={() => remove(l)}>Eliminar copia</Button>}
+              <Button size="sm" icon={<CopyPlus className="size-4" />} onClick={() => setDup(l)}>Duplicar embudo</Button>
+            </div>
           </Card>
         ))}
       </div>
+      {dup && <DuplicateModal src={dup} roles={rolesOf(dup)} taken={new Set(data.landings.flatMap((l) => [l.key, ...l.pages.map((p) => p.page)]))} onClose={() => setDup(null)} onDone={() => { setDup(null); refetch(); }} />}
       <h2 className="pt-2 font-display text-lg font-bold text-ink-950">Webinars</h2>
       {data.webinars.map((w) => <WebinarCard key={w.key} w={w} tz={data.tz} onSaved={refetch} />)}
       <p className="text-xs text-stone-500">Los textos, imágenes y secciones de estas páginas se editan igual que el resto del sitio, en “Textos y SEO”, “Imágenes” y “Secciones”.</p>
     </div>
+  );
+}
+
+const slugify = (t: string, taken: Set<string>) => {
+  const w = t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\(copia\)/g, '').split(/[^a-z]+/).filter(Boolean);
+  // Si pasa de 20 letras, quita primero las palabras del medio más largas (conserva la primera y la última).
+  while (w.join('-').length > 20 && w.length > 2) {
+    const mid = w.slice(1, -1); const i = 1 + mid.indexOf(mid.reduce((a, b) => (b.length > a.length ? b : a)));
+    w.splice(i, 1);
+  }
+  let f = w.join('-').slice(0, 20).replace(/-+$/, '');
+  if (f.length < 2) return '';
+  for (const x of ['', '-b', '-c', '-d', '-e']) {
+    const c = (f.slice(0, 20 - x.length).replace(/-+$/, '') + x);
+    if (!taken.has(c) && ![...taken].some((p) => p.startsWith(c + '-'))) return c;
+  }
+  return f;
+};
+function DuplicateModal({ src, roles, taken, onClose, onDone }: { src: Landing; roles: string[]; taken: Set<string>; onClose: () => void; onDone: () => void }) {
+  const toast = useToast();
+  const [name, setName] = useState(`${src.name} (copia)`);
+  const [slug, setSlug] = useState('');
+  const [touched, setTouched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const s = touched ? slug : slugify(name, taken);
+  async function go() {
+    setBusy(true);
+    try { await api.post(`/api/site/landings/${src.key}/duplicate`, { name, slug: s }); toast('Copia creada ✓ Está apagada: edítala y enciéndela cuando esté lista.'); onDone(); }
+    catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
+  }
+  return (
+    <Modal open onClose={onClose} title={`Duplicar “${src.name}”`}
+      footer={<><Button onClick={onClose}>Cancelar</Button><Button variant="primary" icon={<CopyPlus className="size-4" />} loading={busy} onClick={go}>Crear copia</Button></>}>
+      <div className="space-y-4">
+        <p className="text-sm text-stone-600">Se copian todas sus páginas con sus textos, secciones, botones e imágenes actuales. {src.webinar ? 'Al ser un webinar, la copia tiene su propia fecha, Zoom, registrados y recordatorios. ' : ''}La copia queda <b>apagada</b> hasta que la revises y la enciendas.</p>
+        <Field label="Nombre (lo ves en el panel y en el CRM)"><Input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Ej.: Test compradores ITIN" /></Field>
+        <Field label="Dirección web" hint="Solo minúsculas sin acentos y guiones, de 2 a 20 letras."><div className="flex items-center gap-1.5"><span className="text-sm text-stone-500">/web/</span><Input value={s} maxLength={20} onChange={(e) => { setTouched(true); setSlug(e.target.value.toLowerCase().replace(/[^a-z-]/g, '')); }} /></div></Field>
+        <div className="rounded-xl bg-stone-50 p-3 text-xs text-stone-600 ring-1 ring-stone-200">
+          <div className="mb-1 font-semibold text-stone-700">Así quedarán sus páginas:</div>
+          {roles.map((r) => <div key={r} className="font-mono">/web/{s || '…'}{r}</div>)}
+        </div>
+      </div>
+    </Modal>
   );
 }
 

@@ -26,13 +26,51 @@ export const PAGE_LABELS = {
 };
 // Landing funnels (imported from GHL with tools/importar_landings.py): each one is switched on or off as a whole.
 export const LANDINGS = [
-  { key: 'inversion', name: 'Inversionistas y empresarios', desc: 'Landing con calculadora DSCR → diagnóstico de 2 minutos → plan recomendado → cita.', pages: ['inversion-empresarios', 'inversion-diagnostico', 'inversion-plan', 'inversion-cita'] },
-  { key: 'masterclass', name: 'Masterclass inversionistas y empresarios', desc: 'Webinar: registro → lugar reservado → sala (en vivo y repetición).', webinar: 'masterclass', pages: ['masterclass', 'masterclass-confirmado', 'masterclass-sala'] },
-  { key: 'test-compradores', name: 'Test primeros compradores', desc: 'Test de preparación (10 puntos) → resultado con plan → guía → cita.', pages: ['test-compradores', 'test-compradores-resultado', 'compradores-guia', 'compradores-cita'] },
-  { key: 'webinar-compradores', name: 'Webinar primeros compradores', desc: 'Webinar: registro → lugar reservado → sala (en vivo y repetición).', webinar: 'compradores', pages: ['webinar-compradores', 'webinar-compradores-confirmado', 'webinar-compradores-sala'] },
+  { key: 'inversion', name: 'Inversionistas y empresarios', desc: 'Landing con calculadora DSCR → diagnóstico de 2 minutos → plan recomendado → cita.', pages: ['inversion-empresarios', 'inversion-diagnostico', 'inversion-plan', 'inversion-cita'], roles: ['', '-diagnostico', '-plan', '-cita'] },
+  { key: 'masterclass', name: 'Masterclass inversionistas y empresarios', desc: 'Webinar: registro → lugar reservado → sala (en vivo y repetición).', webinar: 'masterclass', pages: ['masterclass', 'masterclass-confirmado', 'masterclass-sala'], roles: ['', '-confirmado', '-sala'] },
+  { key: 'test-compradores', name: 'Test primeros compradores', desc: 'Test de preparación (10 puntos) → resultado con plan → guía → cita.', pages: ['test-compradores', 'test-compradores-resultado', 'compradores-guia', 'compradores-cita'], roles: ['', '-resultado', '-guia', '-cita'] },
+  { key: 'webinar-compradores', name: 'Webinar primeros compradores', desc: 'Webinar: registro → lugar reservado → sala (en vivo y repetición).', webinar: 'compradores', pages: ['webinar-compradores', 'webinar-compradores-confirmado', 'webinar-compradores-sala'], roles: ['', '-confirmado', '-sala'] },
 ];
 const landingsOff = () => String(getSettings().landings_off || '').split(',').filter(Boolean);
-export const landingOf = (page) => LANDINGS.find((l) => l.pages.includes(page)) || null;
+
+// ---------- landing copies ("Duplicar embudo" in the panel) ----------
+// A copy has its own address, texts, sections, buttons, images, leads and (for webinars) its own event.
+// Its pages are built from the original files when served, so they get every fix made to the original.
+const cloneRows = () => db.prepare('SELECT * FROM site_clones ORDER BY created_at').all();
+export function cloneLanding(c) {
+  const b = LANDINGS.find((l) => l.key === c.base); if (!b) return null;
+  return { key: c.key, name: c.name, desc: `Copia de “${b.name}”.`, base: b.key, clone: true, webinar: b.webinar ? c.key : undefined, baseWebinar: b.webinar,
+    pages: b.roles.map((r) => c.key + r), basePages: b.pages, created_at: c.created_at, created_by: c.created_by_name };
+}
+export const allLandings = () => [...LANDINGS, ...cloneRows().map(cloneLanding).filter(Boolean)];
+export const labelOf = (page) => {
+  if (PAGE_LABELS[page]) return PAGE_LABELS[page];
+  const l = allLandings().find((x) => x.clone && x.pages.includes(page));
+  return l ? `${l.name} · ${PAGE_LABELS[l.basePages[l.pages.indexOf(page)]].split(' · ').pop()}` : page;
+};
+/** The original page a copy was made from (the page itself for originals). */
+export const basePage = (page) => { const l = allLandings().find((x) => x.clone && x.pages.includes(page)); return l ? l.basePages[l.pages.indexOf(page)] : page; };
+/** Copies use their own image names (c-<copy>--<original>) so replacing one never touches the original. */
+export const baseImage = (name) => String(name).replace(/^c-[a-z-]+--/, '');
+const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function cloneText(text, l) {
+  const pairs = l.basePages.map((p, i) => [p, l.pages[i]]).sort((a, b) => b[0].length - a[0].length);
+  for (const [from, to] of pairs) text = text.replace(new RegExp(`(\\/web\\/|web-|next=|assets\\/js\\/)${reEsc(from)}(?![a-z-])`, 'g'), `$1${to}`);
+  if (l.baseWebinar) text = text.replace(new RegExp(`(TVLCRM\\.webinar(?:Token|Join)\\(')${reEsc(l.baseWebinar)}'`, 'g'), `$1${l.key}'`);
+  return text.replace(/\/web\/assets\/img\/([\w.-]+)/g, (all, n) => `/web/assets/img/c-${l.key}--${baseImage(n)}`);
+}
+function withClones(b) {
+  const pages = new Map(b.pages); const js = new Map(b.js);
+  for (const l of allLandings().filter((x) => x.clone)) {
+    l.pages.forEach((p, i) => {
+      const src = l.basePages[i];
+      if (b.pages.has(src)) pages.set(p, cloneText(b.pages.get(src), l));
+      if (b.js.has(src + '.js')) js.set(p + '.js', cloneText(b.js.get(src + '.js'), l));
+    });
+  }
+  return { pages, js };
+}
+export const landingOf = (page) => allLandings().find((l) => l.pages.includes(page)) || null;
 /** A landing switched off in the panel: its pages send visitors to the home page and its forms are closed. */
 export const landingOff = (page) => { const l = landingOf(page); return !!l && landingsOff().includes(l.key); };
 
@@ -51,8 +89,12 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').repl
 const fmtPhone = (d) => `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
 
 // ---------- base files ----------
-let base = null;
+let base = null; let full = null;
 function loadBase() {
+  if (!full) full = withClones(loadFiles());
+  return full;
+}
+function loadFiles() {
   if (base) return base;
   base = { pages: new Map(), js: new Map() };
   if (!fs.existsSync(SITE_DIR)) return base;
@@ -61,7 +103,8 @@ function loadBase() {
   for (const f of fs.existsSync(jsDir) ? fs.readdirSync(jsDir) : []) if (f.endsWith('.js')) base.js.set(f, fs.readFileSync(path.join(jsDir, f), 'utf8'));
   return base;
 }
-export const sitePages = () => [...loadBase().pages.keys()].sort((a, b) => Object.keys(PAGE_LABELS).indexOf(a) - Object.keys(PAGE_LABELS).indexOf(b));
+const pageOrder = (p) => { const i = Object.keys(PAGE_LABELS).indexOf(p); return i < 0 ? 1000 : i; };
+export const sitePages = () => [...loadBase().pages.keys()].sort((a, b) => pageOrder(a) - pageOrder(b));
 
 /** Elements carrying data-i18n, with the exact range of their inner HTML. */
 function scanI18n(html, attr = 'data-i18n') {
@@ -141,7 +184,7 @@ export function pageTexts(page) {
 
 // ---------- overrides ----------
 const cache = new Map();
-export const invalidateSite = () => cache.clear();
+export const invalidateSite = () => { cache.clear(); full = null; };
 function overrides(page) {
   const o = { es: {}, en: {}, pt: {} };
   for (const r of db.prepare('SELECT key, lang, value FROM site_content WHERE page = ?').all(page)) if (o[r.lang]) o[r.lang][r.key] = r.value;
@@ -221,7 +264,7 @@ export function renderScript(file) {
   let js = loadBase().js.get(file);
   if (js == null) return null;
   const page = file.replace(/\.js$/, '');
-  if (PAGE_LABELS[page]) {
+  if (labelOf(page) !== page) {
     const o = overrides(page);
     const merge = { es: Object.fromEntries(Object.entries(o.es).filter(([k]) => k.startsWith('_'))), en: o.en, pt: o.pt };
     if (Object.values(merge).some((x) => Object.keys(x).length)) {
@@ -304,7 +347,7 @@ export function siteImages() {
   }
   const rows = new Map(db.prepare('SELECT i.*, COALESCE(i.updated_by_name, u.name) AS by_name FROM site_images i LEFT JOIN users u ON u.id = i.updated_by').all().map((r) => [r.name, r]));
   return [...use.entries()].map(([name, pages]) => {
-    const f = path.join(SITE_DIR, 'assets/img', name); const r = rows.get(name);
+    const f = path.join(SITE_DIR, 'assets/img', baseImage(name)); const r = rows.get(name);
     return { name, pages: [...pages], size: fs.existsSync(f) ? fs.statSync(f).size : 0, replaced: !!r, replaced_size: r?.size, updated_at: r?.updated_at, by: r?.by_name, url: `/web/assets/img/${name}${r ? '?v=' + r.updated_at.replace(/\D/g, '') : ''}` };
   });
 }
