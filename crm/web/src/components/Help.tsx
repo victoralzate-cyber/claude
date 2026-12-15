@@ -1,90 +1,258 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, X, ArrowRight, HelpCircle } from 'lucide-react';
+import clsx from 'clsx';
+import { Search, X, ArrowRight, HelpCircle, ChevronDown, Lightbulb } from 'lucide-react';
 
-export type HelpTopic = { id: string; title: string; where: string; to?: string; steps: string[]; tags: string };
+export type HelpTopic = {
+  id: string; group: string; icon: string; title: string;
+  what: string;            // ¿Para qué sirve?
+  when?: string;           // ¿Cuándo usarlo?
+  where: string;           // ¿Dónde está?
+  steps: string[];         // Paso a paso
+  tips?: string[];         // Consejos
+  to?: string; tags: string;
+};
+
+export const HELP_GROUPS = ['Empieza aquí', 'Tu día a día', 'Préstamos', 'Conseguir clientes', 'Realtors y aliados', 'Control y reportes', 'Configuración'];
 
 export const HELP: HelpTopic[] = [
-  { id: 'carta', title: 'Carta de pre-aprobación', where: 'Pipeline → abre el préstamo → botón dorado "Carta pre-aprobación"', to: '/pipeline',
-    steps: ['Abre el préstamo del cliente (desde Pipeline, Clientes o el buscador).', 'Arriba a la derecha presiona el botón dorado "Carta pre-aprobación".', 'Ajusta nombres, precio, monto, programa y fecha de vencimiento. Elige español o inglés.', 'Presiona Imprimir / Guardar PDF. Queda anotado en el historial del préstamo.'],
-    tags: 'carta preaprobacion pre-aprobacion letter pdf imprimir realtor oferta' },
-  { id: 'buscar', title: 'Buscador', where: 'Barra superior · atajo Ctrl K o la tecla /', steps: ['Escribe nombre, teléfono, correo, # de préstamo, dirección o LLC.', 'También encuentra funciones del CRM: escribe "carta", "guías", "alarmas"…', 'Usa ↑ ↓ y Enter para abrir.'], tags: 'buscar search encontrar cliente' },
-  { id: 'nuevo', title: 'Crear un préstamo / lead nuevo', where: 'Botón dorado "Nuevo préstamo" (menú izquierdo)', to: '/pipeline',
-    steps: ['Presiona "Nuevo préstamo".', 'Llena el cliente, programa, propósito y monto.', 'Entra en la etapa Nuevo lead y se activan sus automatizaciones y seguimiento.'], tags: 'nuevo lead prestamo crear cliente agregar' },
-  { id: 'dashboard', title: 'Dashboard', where: 'Menú → Dashboard', to: '/', steps: ['Resumen del día: préstamos activos, volumen, tareas vencidas, próximos cierres y actividad reciente.'], tags: 'inicio resumen metricas' },
-  { id: 'pipeline', title: 'Pipeline (etapas del préstamo)', where: 'Menú → Pipeline', to: '/pipeline',
-    steps: ['Arrastra cada préstamo de etapa: Nuevo lead → Contactado → Pre-calificación → Aplicación → Pre-aprobado → Bajo contrato → Processing → Underwriting → Aprobación condicional → Clear to Close → Cerrado.', 'Cada cambio de etapa dispara tareas, mensajes y avisos al Realtor.', 'Puedes crear pipelines propios (Realtors, inversionistas, etc.) desde "Crear y configurar" en el Pipeline.'], tags: 'etapas kanban tablero mover arrastrar' },
-  { id: 'etapas', title: 'Editar etapas de Hipotecas y otros pipelines', where: 'Pipeline → "Crear y configurar" → 🏠 Hipotecas', to: '/pipelines/ajustes',
-    steps: ['Renombra, reordena, oculta o agrega etapas propias.', 'Las etapas base no se borran; las propias sí (mueves sus préstamos a otra).', 'Cada etapa tiene sus propias automatizaciones.'], tags: 'pipeline modificar eliminar etapa ajustes automatizaciones' },
-  { id: 'prestamo', title: 'Ficha del préstamo', where: 'Abre cualquier préstamo', to: '/pipeline',
-    steps: ['Llamar, WhatsApp, link del portal del cliente, carta de pre-aprobación, revisión con IA y export MISMO.', 'Pestañas: actividad, documentos, condiciones, costos, fechas TRID, firma digital y comisiones.'], tags: 'detalle documentos condiciones portal firma mismo' },
-  { id: 'portal', title: 'Portal del cliente', where: 'Préstamo → "Link del portal"', steps: ['Copia el link y envíalo al cliente.', 'El cliente ve su etapa, sube documentos y firma.'], tags: 'portal cliente documentos subir firmar link' },
-  { id: 'inbox', title: 'Conversaciones (SMS, WhatsApp, email)', where: 'Menú → Conversaciones', to: '/inbox',
-    steps: ['Todos los mensajes en una bandeja.', 'Escribe / para usar plantillas, programa mensajes y usa "Sugerir respuesta" con IA.', 'Respuestas automáticas en Ajustes → Respuestas automáticas.'], tags: 'mensajes whatsapp sms correo chat bandeja plantillas programar' },
-  { id: 'tareas', title: 'Tareas', where: 'Menú → Tareas', to: '/tasks', steps: ['Tareas del día y vencidas (el número en el menú).', 'Muchas se crean solas al mover etapas o por los embudos.'], tags: 'pendientes to do vencidas' },
-  { id: 'agenda', title: 'Agenda y citas', where: 'Menú → Agenda', to: '/agenda', steps: ['Citas y llamadas programadas.', 'Las citas de /agendar entran aquí.'], tags: 'citas calendario llamadas reuniones' },
-  { id: 'alarmas', title: 'Alarmas y notificaciones', where: 'Campana arriba a la derecha', steps: ['Avisa citas, llamadas, tareas vencidas, mensajes sin responder, vencimientos de pre-aprobación, rate lock y fechas de cierre.', 'Activa las notificaciones del celular desde la campana.'], tags: 'alarma alerta campana notificacion recordatorio celular push' },
-  { id: 'clientes', title: 'Clientes', where: 'Menú → Clientes', to: '/contacts', steps: ['Lista de todos los clientes con sus préstamos, historial y fechas especiales.'], tags: 'contactos borrowers base de datos' },
-  { id: 'embudos', title: 'Embudos y seguimiento automático', where: 'Menú → Embudos', to: '/funnels',
-    steps: ['Mapa del lead: cómo avanza desde que entra hasta el cierre.', 'Seguimiento automático: secuencias de SMS, email y tareas.', 'Páginas de captación con link para anuncios.'], tags: 'funnel secuencias nutricion landing captacion' },
-  { id: 'crecimiento', title: 'Crecimiento (refi, referidos, guías, reseñas)', where: 'Menú → Crecimiento', to: '/crecimiento',
-    steps: ['Refinanciamiento: clientes a los que les conviene refinanciar.', 'Referidos: link para que tus clientes te recomienden.', 'Guías: 27 guías gratis que capturan leads; botón "Copiar post para redes".', 'Reseñas, fechas especiales y newsletter.'], tags: 'guias referidos resenas refinanciar newsletter cumpleanos leads' },
-  { id: 'aliados', title: 'Aliados (Realtors)', where: 'Menú → Aliados', to: '/partners', steps: ['Cada Realtor tiene su portal, reporte en PDF y flyer con tu marca.', 'Solo ve el primer nombre e inicial del cliente.'], tags: 'realtor agentes partners flyer reporte' },
-  { id: 'control', title: 'Control', where: 'Menú → Control', to: '/control', steps: ['Reparto de leads y avisos, duplicados, vencimientos, condiciones, comisiones, encuestas y costo por fuente.'], tags: 'comisiones duplicados vencimientos encuestas nps costo' },
-  { id: 'reportes', title: 'Reportes', where: 'Menú → Reportes', to: '/reports', steps: ['Volumen, cierres, conversión por fuente y por etapa.'], tags: 'graficas estadisticas produccion' },
-  { id: 'calc', title: 'Calculadoras', where: 'Menú → Calculadoras', to: '/calculators', steps: ['Pago mensual, ¿cuánto califico?, refinanciamiento, DSCR, Fix & Flip y comparar programas.', 'La calculadora pública para clientes está en /calculadora.'], tags: 'calcular pago dscr flip refi comparar' },
-  { id: 'ajustes', title: 'Ajustes', where: 'Menú → Ajustes', to: '/settings',
-    steps: ['Mi perfil, empresa, usuarios, seguridad (2FA), plantillas, respuestas automáticas, automatizaciones, formulario web, IA y respaldos, auditoría.'], tags: 'configuracion usuarios seguridad plantillas perfil' },
-  { id: 'links', title: 'Links públicos para clientes', where: 'Compártelos en anuncios, bio y videos',
-    steps: ['/apply: aplicación.', '/calculadora: calculadora.', '/agendar: agendar cita.', '/guia: guías gratis.', '/alerta-tasa: alerta de tasa.', '/web: sitio web (admin en /web/panel).'], tags: 'links publicos apply calculadora agendar guia web pagina' },
+  // ───────── Empieza aquí
+  { id: 'intro', group: 'Empieza aquí', icon: '👋', title: '¿Qué es este CRM y cómo funciona?',
+    what: 'Es el centro de operaciones de Tony Valdes Loans. Aquí entra cada persona interesada en un préstamo (lead), se le da seguimiento automático, se trabaja su préstamo etapa por etapa hasta el cierre y, después, se mantiene la relación para conseguir refinanciamientos y referidos. Todo queda registrado: llamadas, mensajes, documentos, tareas y fechas.',
+    when: 'Úsalo todo el día: es donde ves a quién llamar, qué falta en cada préstamo y qué mensajes debes responder.',
+    where: 'Menú de la izquierda (en celular, el botón ☰ arriba a la izquierda).',
+    steps: [
+      'Empieza en Dashboard: te dice qué necesita tu atención hoy.',
+      'Revisa la campana 🔔 (alarmas) y Tareas: son tus pendientes.',
+      'Responde en Conversaciones los mensajes de SMS, WhatsApp y correo.',
+      'Mueve los préstamos en Pipeline a medida que avanzan.',
+      'Si no sabes dónde está algo, usa el buscador de arriba o este botón de Ayuda.',
+    ],
+    tips: ['Regla de oro: todo lead nuevo se contacta en menos de 5 minutos. El CRM te avisa.', 'No guardes información en tu libreta o en tu celular: si no está en el CRM, el equipo no la ve.'],
+    to: '/', tags: 'inicio empezar como funciona basico nuevo usuario tutorial' },
+  { id: 'recorrido', group: 'Empieza aquí', icon: '🧭', title: 'El recorrido del lead: desde que entra hasta que cierra',
+    what: 'Explica el camino completo de un cliente dentro del CRM, para que entiendas en qué momento estás y qué sigue.',
+    where: 'Pipeline (etapas) + Embudos (seguimiento automático).',
+    steps: [
+      'ENTRA: llega por la web, una guía gratis, la calculadora, un embudo, un anuncio, un Realtor o lo creas tú con "Nuevo préstamo". Queda en la etapa "Nuevo lead".',
+      'RESPUESTA INMEDIATA: el CRM le envía un mensaje de bienvenida, te crea la tarea de llamar y te avisa en la campana.',
+      'CONTACTADO / PRE-CALIFICACIÓN: hablas con el cliente, revisas ingresos, deudas y crédito, y le recomiendas un programa.',
+      'APLICACIÓN: el cliente aplica y sube documentos desde su portal.',
+      'PRE-APROBADO: generas la carta de pre-aprobación y el cliente sale a buscar casa con su Realtor. El CRM le da seguimiento y te avisa antes de que venza.',
+      'BAJO CONTRATO: el cliente firmó la compra. Se activan las fechas clave (avalúo, contingencias, lock, cierre) y los avisos al Realtor.',
+      'PROCESSING → UNDERWRITING → APROBACIÓN CONDICIONAL: se reúnen y se resuelven las condiciones del lender.',
+      'CLEAR TO CLOSE → CERRADO: se firma y se fondea. 🎉',
+      'DESPUÉS DEL CIERRE: el CRM sigue en contacto por 2 años (aniversarios, reseña, referidos) y te avisa si le conviene refinanciar.',
+      'SI NO AVANZA: si no responde o se pierde, pasa a nutrición de largo plazo o reactivación, para recuperarlo más adelante.',
+    ],
+    tips: ['Cada vez que mueves un préstamo de etapa se crean tareas y mensajes automáticos. Por eso es importante mantener el Pipeline al día.'],
+    to: '/pipeline', tags: 'proceso recorrido etapas lead cierre flujo camino' },
+  { id: 'buscar', group: 'Empieza aquí', icon: '🔍', title: 'Buscador',
+    what: 'Encuentra en segundos a cualquier cliente, préstamo o aliado, y también te dice dónde está cualquier función del CRM.',
+    where: 'Barra de arriba. Atajos: Ctrl K o la tecla /.',
+    steps: ['Haz clic en el buscador de arriba.', 'Escribe nombre, teléfono, correo, número de préstamo, dirección o LLC. O escribe una función, por ejemplo "carta", "guías" o "comisiones".', 'Usa las flechas ↑ ↓ y Enter, o haz clic en el resultado.'],
+    tags: 'buscar search encontrar cliente donde esta' },
+  { id: 'alarmas', group: 'Empieza aquí', icon: '🔔', title: 'Alarmas y notificaciones (campana)',
+    what: 'Te avisa de todo lo que no se puede quedar suelto: citas, llamadas programadas, tareas vencidas, mensajes sin responder, leads nuevos sin contactar, locks y pre-aprobaciones por vencer y fechas de cierre.',
+    when: 'Revísala varias veces al día. El número rojo indica cuántos avisos tienes.',
+    where: 'Campana 🔔 arriba a la derecha.',
+    steps: ['Toca la campana para ver los avisos.', 'Haz clic en un aviso para ir directo al cliente o al préstamo.', 'Activa las notificaciones del celular desde la campana para recibirlas aunque no tengas el CRM abierto.'],
+    tips: ['En iPhone, primero agrega el CRM a la pantalla de inicio (Compartir → Agregar a inicio) y luego activa las notificaciones.'],
+    tags: 'alarma alerta campana notificacion recordatorio celular push avisos' },
+
+  // ───────── Tu día a día
+  { id: 'dashboard', group: 'Tu día a día', icon: '📊', title: 'Dashboard',
+    what: 'Es tu pantalla de inicio. Muestra el volumen en proceso, cerrados del mes, tu meta, el pronóstico de cierres, lo que requiere tu atención, las tareas de hoy y de dónde vienen tus leads.',
+    when: 'Al empezar el día y cuando quieras ver cómo va el negocio.',
+    where: 'Menú → Dashboard.',
+    steps: ['Mira primero "Requiere tu atención": locks por vencer, cierres próximos, leads sin contactar y préstamos estancados.', 'Completa las "Tareas de hoy".', 'Usa "Todo el equipo" o "Mis préstamos" para cambiar la vista.'],
+    to: '/', tags: 'inicio resumen metricas meta pronostico' },
+  { id: 'inbox', group: 'Tu día a día', icon: '💬', title: 'Conversaciones (SMS, WhatsApp y correo)',
+    what: 'Junta en una sola bandeja todos los mensajes con clientes y aliados, para que ninguno se quede sin respuesta. Cada conversación queda guardada en el historial del cliente.',
+    when: 'Cada vez que veas el número verde en el menú: son mensajes sin leer.',
+    where: 'Menú → Conversaciones.',
+    steps: ['Abre la conversación de la izquierda.', 'Escribe tu respuesta y elige el canal (SMS, WhatsApp o correo).', 'Escribe / para insertar una plantilla rápida.', 'Usa "Programar" para que el mensaje salga más tarde.', 'Usa "Sugerir con IA" para que la IA te proponga un texto (tú lo revisas antes de enviar).'],
+    tips: ['Solo envía SMS o WhatsApp a personas que dieron su consentimiento. Si alguien responde STOP, el CRM deja de escribirle.'],
+    to: '/inbox', tags: 'mensajes whatsapp sms correo email chat bandeja plantillas programar responder' },
+  { id: 'tareas', group: 'Tu día a día', icon: '✅', title: 'Tareas',
+    what: 'Es tu lista de pendientes: llamadas, documentos por pedir, seguimientos. Muchas se crean solas cuando entra un lead o cambia una etapa.',
+    where: 'Menú → Tareas (el número amarillo son las vencidas y las de hoy).',
+    steps: ['Elige "Mías" o "Equipo".', 'Marca la casilla cuando termines una tarea.', 'Crea tareas nuevas desde la ficha del préstamo o del cliente.'],
+    tips: ['Una tarea vencida también aparece en la campana. Mantén la lista en cero al final del día.'],
+    to: '/tasks', tags: 'pendientes to do vencidas recordatorio' },
+  { id: 'agenda', group: 'Tu día a día', icon: '📅', title: 'Agenda y citas',
+    what: 'Muestra tus citas y las fechas clave de cada préstamo (cierres, avalúos, locks y contingencias). Al cliente le llega un recordatorio el día antes de su cita.',
+    where: 'Menú → Agenda.',
+    steps: ['Presiona el botón para crear una cita (llamada, reunión o videollamada).', 'Elige el cliente, la fecha y la hora.', 'Las citas que los clientes reservan en el link /agendar entran aquí solas.'],
+    to: '/agenda', tags: 'citas calendario llamadas reuniones agendar' },
+
+  // ───────── Préstamos
+  { id: 'nuevo', group: 'Préstamos', icon: '➕', title: 'Crear un préstamo o lead nuevo',
+    what: 'Registra a una persona interesada en un préstamo cuando te llega por llamada, referido o en persona (los que llegan por la web se crean solos).',
+    where: 'Botón dorado "Nuevo préstamo" en el menú izquierdo (en celular: "Nuevo" arriba).',
+    steps: ['Presiona "Nuevo préstamo".', 'Escribe los datos del cliente (o elige uno existente).', 'Elige el programa (FHA, Convencional, VA, DSCR, ITIN…), el propósito (compra o refinanciamiento) y el monto aproximado.', 'Guarda. Queda en "Nuevo lead" y empieza su seguimiento automático.'],
+    tips: ['Si se crea un cliente repetido, aparece en Control → Duplicados para unirlo.'],
+    to: '/pipeline', tags: 'nuevo lead prestamo crear cliente agregar registrar' },
+  { id: 'pipeline', group: 'Préstamos', icon: '🗂️', title: 'Pipeline (etapas del préstamo)',
+    what: 'Es el tablero donde ves todos los préstamos ordenados por etapa. Te dice en un vistazo cuántos préstamos tienes, cuánto volumen y dónde se están atascando.',
+    when: 'Cada vez que un préstamo avanza, muévelo de etapa.',
+    where: 'Menú → Pipeline.',
+    steps: ['Las etapas son: Nuevo lead → Contactado → Pre-calificación → Aplicación → Pre-aprobado → Bajo contrato → Processing → Underwriting → Aprobación condicional → Clear to Close → Cerrado.', 'Arrastra la tarjeta del préstamo a la siguiente etapa (o cámbiala dentro del préstamo).', 'Haz clic en una tarjeta para abrir el préstamo.', 'Arriba puedes cambiar a otros pipelines (por ejemplo, Realtors).'],
+    tips: ['Cada cambio de etapa dispara automáticamente tareas, mensajes al cliente y avisos al Realtor.'],
+    to: '/pipeline', tags: 'etapas kanban tablero mover arrastrar' },
+  { id: 'prestamo', group: 'Préstamos', icon: '📁', title: 'Ficha del préstamo',
+    what: 'Es el expediente completo de un préstamo: datos del cliente, programa, montos, documentos, tareas, mensajes y todo el historial.',
+    where: 'Haz clic en cualquier préstamo (desde Pipeline, Clientes o el buscador).',
+    steps: ['Arriba: botones para Llamar, WhatsApp, Link del portal, Carta pre-aprobación, revisión con IA y export MISMO.', 'Pestaña Resumen: lo más importante y la actividad.', 'Detalles del préstamo: montos, tasa, propiedad y fechas.', 'Documentos: lo que falta, lo recibido y lo aprobado.', 'Tareas y Conversación: los pendientes y mensajes de ese cliente.'],
+    to: '/pipeline', tags: 'detalle documentos condiciones portal firma mismo expediente' },
+  { id: 'carta', group: 'Préstamos', icon: '📄', title: 'Carta de pre-aprobación',
+    what: 'Genera la carta oficial con tu membrete para que el cliente y su Realtor puedan hacer ofertas por una casa.',
+    when: 'Cuando el cliente ya está pre-aprobado o cuando necesita una carta ajustada al precio de una oferta.',
+    where: 'Pipeline → abre el préstamo → botón dorado "Carta pre-aprobación" (arriba a la derecha).',
+    steps: ['Abre el préstamo del cliente.', 'Presiona el botón dorado "Carta pre-aprobación".', 'Revisa nombres, precio de compra, monto del préstamo, programa y fecha de vencimiento.', 'Elige español o inglés.', 'Presiona Imprimir / Guardar PDF y envíala. Queda anotado en el historial.'],
+    tips: ['Ajusta el precio a la oferta exacta: no muestres al vendedor el máximo que califica el cliente.'],
+    to: '/pipeline', tags: 'carta preaprobacion pre-aprobacion letter pdf imprimir realtor oferta' },
+  { id: 'portal', group: 'Préstamos', icon: '🔗', title: 'Portal del cliente',
+    what: 'Es una página privada para cada cliente donde ve en qué etapa va su préstamo, sube sus documentos y firma digitalmente. Te ahorra llamadas de "¿cómo va lo mío?".',
+    where: 'Ficha del préstamo → botón "Link del portal".',
+    steps: ['Presiona "Link del portal" para copiarlo.', 'Envíalo al cliente por WhatsApp o correo.', 'Cuando el cliente sube un documento, te llega un aviso.'],
+    tags: 'portal cliente documentos subir firmar link firma digital' },
+  { id: 'clientes', group: 'Préstamos', icon: '👥', title: 'Clientes',
+    what: 'Es tu base de datos de compradores, inversionistas y sus empresas (LLC). Cada cliente tiene su historial, préstamos, fechas especiales y consentimientos.',
+    where: 'Menú → Clientes.',
+    steps: ['Busca o filtra al cliente.', 'Ábrelo para ver todos sus préstamos y su historial.', 'Usa "Nuevo cliente" para registrar a alguien sin crear un préstamo todavía.'],
+    to: '/contacts', tags: 'contactos borrowers base de datos llc inversionistas' },
+  { id: 'calc', group: 'Préstamos', icon: '🧮', title: 'Calculadoras',
+    what: 'Te ayudan durante las llamadas a dar números al cliente: pago mensual, cuánto puede comprar, si le conviene refinanciar, análisis DSCR y Fix & Flip, y comparación de programas.',
+    where: 'Menú → Calculadoras.',
+    steps: ['Elige la calculadora de arriba.', 'Llena los datos.', 'Puedes imprimir el resultado para el cliente.'],
+    tips: ['Los resultados son estimados. Para clientes existe la calculadora pública en el link /calculadora.'],
+    to: '/calculators', tags: 'calcular pago dscr flip refi comparar programas cuanto califico' },
+
+  // ───────── Conseguir clientes
+  { id: 'embudos', group: 'Conseguir clientes', icon: '🎯', title: 'Embudos (captación y seguimiento automático)',
+    what: 'Los embudos captan leads y les dan seguimiento solos, por SMS, correo y tareas para ti, desde el primer minuto hasta años después del cierre. Así ningún lead se enfría.',
+    where: 'Menú → Embudos.',
+    steps: ['"Mapa del lead": ve en qué paso del proceso está cada grupo de clientes.', '"Seguimiento automático": las secuencias (respuesta inmediata 14 días, nutrición 12 meses, plan de crédito 90 días, pre-aprobado, bajo contrato, post-cierre 2 años y reactivación).', '"Páginas de captación": links listos para tus anuncios de Facebook, Instagram y TikTok.'],
+    tips: ['Las secuencias se detienen solas cuando el cliente responde, para que hables tú con él.'],
+    to: '/funnels', tags: 'funnel secuencias nutricion landing captacion anuncios seguimiento' },
+  { id: 'crecimiento', group: 'Conseguir clientes', icon: '🌱', title: 'Crecimiento',
+    what: 'Te genera más negocio con los clientes que ya tienes y con contenido de valor.',
+    where: 'Menú → Crecimiento.',
+    steps: ['Refinanciamiento: te muestra clientes a los que les podría convenir refinanciar según la tasa del mercado.', 'Referidos: cada cliente tiene un link para recomendarte.', 'Guías: 27 guías gratis (comprar, crédito, refinanciar, invertir). Quien la descarga entra como lead. Usa "Copiar post para redes".', 'Reseñas: pide reseñas a clientes felices.', 'Fechas especiales: cumpleaños y aniversarios de compra.', 'Newsletter: correos masivos a tu base de datos.'],
+    to: '/crecimiento', tags: 'guias referidos resenas refinanciar newsletter cumpleanos leads crecer' },
+  { id: 'links', group: 'Conseguir clientes', icon: '🌐', title: 'Links públicos para clientes',
+    what: 'Son páginas con tu marca que puedes compartir en anuncios, la bio de Instagram, videos y WhatsApp. Todo lo que llega por ahí entra solo al CRM.',
+    where: 'Comparte estos links (después de tu dominio):',
+    steps: ['/web → tu sitio web (se administra en /web/panel).', '/apply → aplicación para préstamo.', '/calculadora → calculadora de hipoteca.', '/agendar → el cliente reserva una cita contigo.', '/guia → todas las guías gratis.', '/alerta-tasa → el cliente pide que le avises cuando baje la tasa.'],
+    tags: 'links publicos apply calculadora agendar guia web pagina compartir bio' },
+
+  // ───────── Realtors y aliados
+  { id: 'aliados', group: 'Realtors y aliados', icon: '🤝', title: 'Aliados (Realtors y otros)',
+    what: 'Aquí manejas a los Realtors, compañías de título, seguros, CPAs y builders que te refieren negocio. Ves cuántos clientes te mandó cada uno y cuántos cerraron.',
+    where: 'Menú → Aliados.',
+    steps: ['Usa "Nuevo aliado" para registrarlo.', 'Abre al aliado para ver sus clientes y enviarle su link del portal de aliado.', 'Genera su reporte en PDF y su flyer con tu marca.'],
+    tips: ['El Realtor solo ve el primer nombre y la inicial del apellido del cliente, para proteger su privacidad.', 'No se pagan comisiones por referidos a Realtors (RESPA).'],
+    to: '/partners', tags: 'realtor agentes partners flyer reporte aliado' },
+
+  // ───────── Control y reportes
+  { id: 'control', group: 'Control y reportes', icon: '🛡️', title: 'Control',
+    what: 'Protege tu licencia y tu negocio: aquí vigilas las fechas de cumplimiento y lo que no puede fallar.',
+    where: 'Menú → Control.',
+    steps: ['Vencimientos: fechas legales (TRID), locks, pre-aprobaciones y contingencias.', 'Condiciones: lo que pide el lender para aprobar.', 'Duplicados: clientes repetidos para unirlos.', 'Comisiones y Costo por fuente (solo administradores).', 'Encuestas: satisfacción de los clientes.', 'Reparto y avisos: a quién se le asigna cada lead nuevo.'],
+    to: '/control', tags: 'comisiones duplicados vencimientos encuestas nps costo trid condiciones reparto' },
+  { id: 'reportes', group: 'Control y reportes', icon: '📈', title: 'Reportes',
+    what: 'Te dice qué fuentes, programas y aliados generan tu negocio, para que inviertas tu tiempo y tu dinero donde funciona.',
+    where: 'Menú → Reportes.',
+    steps: ['Elige el rango de fechas.', 'Revisa leads, cerrados y conversión por fuente, programa y aliado.', 'Usa "Exportar" para descargar los datos en CSV (Excel).'],
+    to: '/reports', tags: 'graficas estadisticas produccion fuentes conversion' },
+
+  // ───────── Configuración
+  { id: 'etapas', group: 'Configuración', icon: '⚙️', title: 'Editar etapas y crear pipelines',
+    what: 'Te deja adaptar el Pipeline a tu forma de trabajar: renombrar, ordenar, ocultar o agregar etapas, y crear pipelines propios (por ejemplo, para Realtors o inversionistas), cada uno con sus automatizaciones.',
+    where: 'Pipeline → "Crear y configurar" → 🏠 Hipotecas u otro pipeline.',
+    steps: ['Elige el pipeline que quieres editar.', 'Cambia nombres, orden o visibilidad de las etapas.', 'Agrega etapas propias o elimínalas (sus préstamos se mueven a otra etapa).', 'Define qué pasa automáticamente al entrar a cada etapa.'],
+    tips: ['Las etapas base no se pueden borrar, solo renombrar u ocultar.'],
+    to: '/pipelines/ajustes', tags: 'pipeline modificar eliminar etapa ajustes automatizaciones configurar' },
+  { id: 'ajustes', group: 'Configuración', icon: '🔧', title: 'Ajustes',
+    what: 'Aquí se configura el CRM.',
+    where: 'Menú → Ajustes.',
+    steps: ['Mi perfil: tu nombre, teléfono, NMLS y firma.', 'Seguridad: contraseña y verificación en dos pasos (2FA).', 'Empresa: datos de la compañía (solo administradores).', 'Usuarios: crear cuentas para tu equipo (solo administradores).', 'Plantillas: mensajes rápidos que usas con /.', 'Automatizaciones: qué pasa en cada etapa.', 'Respuestas automáticas: respuesta cuando escribe un cliente fuera de horario.', 'Formulario web: el formulario para tu sitio.', 'IA y respaldos / Auditoría: solo administradores.'],
+    to: '/settings', tags: 'configuracion usuarios seguridad plantillas perfil contrasena 2fa' },
 ];
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 export function searchHelp(q: string) {
   const words = norm(q).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
-  return HELP.filter((t) => { const hay = norm(`${t.title} ${t.where} ${t.tags}`); return words.every((w) => hay.includes(w)); });
+  return HELP.filter((t) => { const hay = norm(`${t.title} ${t.where} ${t.tags} ${t.what}`); return words.every((w) => hay.includes(w)); });
+}
+
+function Topic({ t, open, onToggle, onGo }: { t: HelpTopic; open: boolean; onToggle: () => void; onGo: (to: string) => void }) {
+  return (
+    <div className={clsx('rounded-xl border bg-white', open ? 'border-gold-300 shadow-sm' : 'border-stone-200')}>
+      <button onClick={onToggle} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+        <span className="text-xl">{t.icon}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold text-ink-900">{t.title}</span>
+          {!open && <span className="line-clamp-1 block text-xs text-stone-500">{t.what}</span>}
+        </span>
+        <ChevronDown className={clsx('size-4 shrink-0 text-stone-400 transition', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <div className="space-y-3 border-t border-stone-100 px-4 pt-3 pb-4 text-sm text-stone-700">
+          <div><p className="text-xs font-bold tracking-wide text-gold-700 uppercase">¿Para qué sirve?</p><p className="mt-1 leading-relaxed">{t.what}</p></div>
+          {t.when && <div><p className="text-xs font-bold tracking-wide text-gold-700 uppercase">¿Cuándo usarlo?</p><p className="mt-1 leading-relaxed">{t.when}</p></div>}
+          <div><p className="text-xs font-bold tracking-wide text-gold-700 uppercase">¿Dónde está?</p><p className="mt-1">📍 {t.where}</p></div>
+          <div><p className="text-xs font-bold tracking-wide text-gold-700 uppercase">Paso a paso</p>
+            <ol className="mt-1 list-decimal space-y-1.5 pl-5 leading-relaxed">{t.steps.map((s, i) => <li key={i}>{s}</li>)}</ol></div>
+          {t.tips?.length ? <div className="rounded-lg bg-gold-50 p-3">{t.tips.map((s, i) => <p key={i} className="flex gap-2"><Lightbulb className="mt-0.5 size-4 shrink-0 text-gold-600" /><span>{s}</span></p>)}</div> : null}
+          {t.to && <button onClick={() => onGo(t.to!)} className="inline-flex items-center gap-1 rounded-lg bg-ink-900 px-3 py-2 text-sm font-semibold text-white hover:bg-ink-800">Ir ahora <ArrowRight className="size-4" /></button>}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function HelpPanel({ onClose, initial }: { onClose: () => void; initial?: string }) {
   const [q, setQ] = useState('');
-  const [open, setOpen] = useState<string | null>(initial ?? null);
+  const [group, setGroup] = useState<string>(initial ? HELP.find((t) => t.id === initial)?.group || HELP_GROUPS[0] : HELP_GROUPS[0]);
+  const [open, setOpen] = useState<string | null>(initial ?? 'intro');
   const nav = useNavigate();
-  const list = useMemo(() => (q.trim() ? searchHelp(q) : HELP), [q]);
+  const searching = q.trim() !== '';
+  const list = useMemo(() => (searching ? searchHelp(q) : HELP.filter((t) => t.group === group)), [q, group, searching]);
+  const go = (to: string) => { nav(to); onClose(); };
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-ink-950/50 backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="anim-slide flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
-          <div className="flex items-center gap-2"><HelpCircle className="size-5 text-gold-600" /><h2 className="font-display text-lg font-extrabold">Ayuda del CRM</h2></div>
+      <div className="anim-slide flex h-full w-full max-w-2xl flex-col bg-canvas shadow-2xl">
+        <div className="flex items-center justify-between border-b border-stone-200 bg-white px-5 py-4">
+          <div>
+            <div className="flex items-center gap-2"><HelpCircle className="size-5 text-gold-600" /><h2 className="font-display text-lg font-extrabold">Ayuda del CRM</h2></div>
+            <p className="text-xs text-stone-500">Para qué sirve cada parte y cómo usarla, paso a paso.</p>
+          </div>
           <button onClick={onClose} className="rounded p-1 text-stone-400 hover:bg-stone-100" aria-label="Cerrar"><X className="size-5" /></button>
         </div>
-        <div className="border-b border-stone-200 p-4">
+        <div className="space-y-3 border-b border-stone-200 bg-white px-5 py-3">
           <div className="flex h-10 items-center gap-2 rounded-lg border border-stone-300 px-3">
             <Search className="size-4 text-stone-400" />
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="¿Qué necesitas? Ej: carta, guías, alarmas…" className="flex-1 bg-transparent text-[15px] outline-none" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="¿Qué necesitas? Ej: carta, guías, alarmas, portal…" className="flex-1 bg-transparent text-[15px] outline-none" />
+            {searching && <button onClick={() => setQ('')} className="text-stone-400" aria-label="Limpiar"><X className="size-4" /></button>}
           </div>
+          {!searching && (
+            <div className="flex flex-wrap gap-1.5">
+              {HELP_GROUPS.map((g) => (
+                <button key={g} onClick={() => { setGroup(g); setOpen(HELP.find((t) => t.group === g)?.id ?? null); }}
+                  className={clsx('rounded-full px-3 py-1 text-[13px] font-medium', g === group ? 'bg-ink-900 text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200')}>{g}</button>
+              ))}
+            </div>
+          )}
         </div>
-        <div className="flex-1 space-y-2 overflow-y-auto p-4">
-          {!list.length && <p className="py-6 text-center text-sm text-stone-500">Sin resultados. Prueba otra palabra.</p>}
-          {list.map((t) => {
-            const isOpen = open === t.id || (q.trim() !== '' && list.length <= 3);
-            return (
-              <div key={t.id} className="rounded-xl border border-stone-200">
-                <button onClick={() => setOpen(open === t.id ? null : t.id)} className="w-full px-4 py-3 text-left">
-                  <span className="block font-semibold text-ink-900">{t.title}</span>
-                  <span className="block text-xs text-stone-500">📍 {t.where}</span>
-                </button>
-                {isOpen && (
-                  <div className="border-t border-stone-100 px-4 pt-2 pb-3">
-                    <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-700">{t.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
-                    {t.to && <button onClick={() => { nav(t.to!); onClose(); }} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-gold-700 hover:underline">Ir ahora <ArrowRight className="size-4" /></button>}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+        <div className="flex-1 space-y-2 overflow-y-auto p-5">
+          {searching && <p className="text-xs text-stone-500">{list.length} resultado{list.length === 1 ? '' : 's'}</p>}
+          {!list.length && <p className="py-6 text-center text-sm text-stone-500">Sin resultados. Prueba otra palabra o revisa las categorías.</p>}
+          {list.map((t) => <Topic key={t.id} t={t} open={open === t.id || (searching && list.length === 1)} onToggle={() => setOpen(open === t.id ? null : t.id)} onGo={go} />)}
         </div>
-        <p className="border-t border-stone-200 px-5 py-3 text-xs text-stone-500">Consejo: el buscador de arriba (Ctrl K) también encuentra estas funciones.</p>
+        <p className="border-t border-stone-200 bg-white px-5 py-3 text-xs text-stone-500">Consejo: el buscador de arriba (Ctrl K) también encuentra estas funciones.</p>
       </div>
     </div>
   );

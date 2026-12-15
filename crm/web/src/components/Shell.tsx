@@ -45,6 +45,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   const due = (tasks || []).filter((x: any) => x.due_date && x.due_date <= t).length;
 
   useEffect(() => setMobile(false), [loc.pathname]);
+  useEffect(() => { if (!webOnly && !localStorage.getItem('help_seen')) { localStorage.setItem('help_seen', '1'); setHelp('intro'); } }, []);
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (webOnly) return;
