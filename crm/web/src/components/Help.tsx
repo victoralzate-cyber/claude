@@ -169,6 +169,13 @@ export const HELP: HelpTopic[] = [
     tips: ['El Realtor solo ve el primer nombre y la inicial del apellido del cliente, para proteger su privacidad.', 'No se pagan comisiones por referidos a Realtors (RESPA).'],
     to: '/partners', tags: 'realtor agentes partners flyer reporte aliado' },
 
+  { id: 'landings', group: 'Conseguir clientes', icon: '🚀', title: 'Landings y webinars (inversionistas, primeros compradores, masterclass)',
+    what: 'Tus 4 embudos de GHL ahora viven en tu web: Inversionistas y empresarios (landing → diagnóstico → plan → cita), Test primeros compradores (test → resultado → guía → cita), Webinar primeros compradores y Masterclass inversionistas (registro → lugar reservado → sala). Cada formulario crea el lead en el Pipeline con su embudo, programa, puntaje y respuestas.',
+    when: 'Para tus campañas de anuncios, redes y webinars: comparte el enlace de cada landing.',
+    where: 'Panel de la página web (/web/panel) → "Landings y webinars". Los leads llegan al Pipeline con el embudo "web-…".',
+    steps: ['En el panel, enciende o apaga cada landing y copia sus enlaces.', 'Webinars: pon la fecha, la hora, la duración y el enlace de Zoom (privado). Agrega la repetición cuando la tengas.', 'Cada registrado recibe su enlace personal a la sala y recordatorios 1 día, 1 hora y 10 minutos antes (SMS solo con su consentimiento).', 'Después del evento el CRM te deja una tarea para llamar a cada registrado: con prioridad alta a quien asistió.'],
+    tips: ['El enlace de Zoom nunca aparece en la página: la sala lo muestra solo a los registrados, 15 minutos antes y durante el evento.', 'Al agendar desde una landing, el cliente ve la página de "cita confirmada" de su embudo.', 'Los textos, imágenes y secciones de estas páginas se editan como el resto del sitio.'],
+    to: '/', tags: 'landing landings webinar masterclass zoom repeticion registro sala embudo ghl test primeros compradores inversionistas empresarios diagnostico' },
   { id: 'tvre', group: 'Realtors y aliados', icon: '🏠', title: 'TVRE · Real Estate (compradores, vendedores e inversionistas)',
     what: 'El pipeline de bienes raíces de Tony Valdes Real Estate. Un solo tablero para compradores, vendedores e inversionistas (el tipo es un campo). Sus etapas: Nuevo Lead RE → Consulta Agendada → Calificación → Acuerdo Firmado → Activo en Mercado → Oferta/Negociación → Bajo Contrato → Financiamiento/Clear to Close → Cerrado. Comparte la entrada (Lead to Loan) y la salida (post-cierre) con la parte de préstamos.',
     when: 'Cada vez que alguien quiere comprar, vender o invertir con el equipo de Real Estate.',

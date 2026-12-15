@@ -4,7 +4,8 @@ import { requirePanel } from '../panelauth.js';
 import { bookingProvider } from './public.js';
 import { aiStatus } from '../ai.js';
 import { config } from '../config.js';
-import { sitePages, pageTexts, PAGE_LABELS, LANGS, CONTACT_FIELDS, sanitizeHtml, plainText, invalidateSite, siteImages, sniffImage, saveImage, removeImage, pageSections, pageLinks, siteLayout, siteAnnounce, validHref } from '../site.js';
+import { sitePages, pageTexts, PAGE_LABELS, LANGS, CONTACT_FIELDS, sanitizeHtml, plainText, invalidateSite, siteImages, sniffImage, saveImage, removeImage, pageSections, pageLinks, siteLayout, siteAnnounce, validHref, LANDINGS } from '../site.js';
+import { webinarsOverview, saveWebinar, WEBINAR_TZ } from '../webinars.js';
 
 const EDITORS = requirePanel();
 const by = (req) => req.panelUser.name || req.panelUser.username;
@@ -150,6 +151,37 @@ export default async function siteRoutes(app) {
     invalidateSite();
     audit(req, 'update', 'site_layout', null, { page, fields: Object.keys(b) });
     return { ok: true, sections: pageSections(page), links: pageLinks(page) };
+  });
+
+  // ---------- landing funnels and webinars ----------
+  app.get('/api/site/landings', { preHandler: EDITORS }, async () => {
+    const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+    const visits = db.prepare('SELECT COALESCE(SUM(visits),0) n FROM funnel_stats WHERE funnel = ? AND day >= ?');
+    const leads = db.prepare("SELECT COUNT(*) n FROM loans WHERE funnel = ? AND created_at >= datetime('now', '-30 days')");
+    const off = String(getSettings().landings_off || '').split(',');
+    return {
+      landings: LANDINGS.map((l) => ({
+        ...l, on: !off.includes(l.key),
+        pages: l.pages.map((p) => ({ page: p, label: (PAGE_LABELS[p] || p).split(' · ').pop(), url: `/web/${p}`, visits30: visits.get('web-' + p, since).n, leads30: leads.get('web-' + p).n })),
+      })),
+      webinars: webinarsOverview(), tz: WEBINAR_TZ,
+    };
+  });
+  app.put('/api/site/landings/:key', { preHandler: EDITORS }, async (req, reply) => {
+    const l = LANDINGS.find((x) => x.key === req.params.key);
+    if (!l) return reply.code(404).send({ error: 'No existe' });
+    const off = new Set(String(getSettings().landings_off || '').split(',').filter(Boolean));
+    if (req.body?.on) off.delete(l.key); else off.add(l.key);
+    db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run('landings_off', [...off].join(','));
+    audit(req, 'update', 'site_landing', null, { landing: l.key, on: !!req.body?.on, by: by(req) });
+    return { ok: true };
+  });
+  app.put('/api/site/webinars/:key', { preHandler: EDITORS }, async (req, reply) => {
+    const r = saveWebinar(req.params.key, req.body || {});
+    if (r.error) return reply.code(400).send({ error: r.error });
+    invalidateSite();
+    audit(req, 'update', 'site_webinar', null, { webinar: req.params.key, start: r.config.start, by: by(req) });
+    return { ok: true };
   });
 
   // ---------- announcement bar, custom CSS, reviews ----------

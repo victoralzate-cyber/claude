@@ -34,7 +34,10 @@ export default function Agendar() {
   const from = /^[a-z0-9-]{2,40}$/.test(rawFrom) ? rawFrom : 'web-agendar';
   const webPage = /^web-[a-z-]{2,30}$/.test(from) ? from : 'web-agendar';
   const backHref = from.startsWith('web-') ? (from === 'web-inicio' || from === 'web-agendar' ? '/web' : `/web/${from.slice(4)}`) : from === 'apply' ? '/apply' : `/f/${from}`;
-  const [lang, setLang] = useState<Lang>(() => { try { const l = localStorage.getItem('tvl-lang'); return l === 'en' || l === 'pt' ? l : 'es'; } catch { return 'es'; } });
+  // From a landing: ?next=<page> shows that funnel's "cita confirmada" page after booking; ?embed=1 is the calendar inside the page.
+  const next = /^[a-z-]{2,30}$/.test(params.get('next') || '') ? `/web/${params.get('next')}` : null;
+  const embed = params.get('embed') === '1';
+  const [lang, setLang] = useState<Lang>(() => { const q = params.get('lang'); if (q === 'es' || q === 'en' || q === 'pt') return q; try { const l = localStorage.getItem('tvl-lang'); return l === 'en' || l === 'pt' ? l : 'es'; } catch { return 'es'; } });
   const t = T[lang];
   const { data: cfg } = useQuery({ queryKey: ['booking'], queryFn: () => api.get<Booking>('/api/public/booking') });
   const [lead, setLead] = useState<Ref | null>(() => { try { return JSON.parse(sessionStorage.getItem('tvl-ref') || 'null'); } catch { return null; } });
@@ -55,6 +58,12 @@ export default function Agendar() {
     window.addEventListener('message', h);
     return () => window.removeEventListener('message', h);
   }, [lead]);
+
+  useEffect(() => {
+    if (!done || !next) return;
+    const t = setTimeout(() => { (window.top || window).location.href = `${next}?lang=${lang}`; }, 2500);
+    return () => clearTimeout(t);
+  }, [done, next, lang]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setErr('');
@@ -91,8 +100,8 @@ export default function Agendar() {
   const inp = 'h-12 w-full rounded-xl border border-stone-300 bg-white px-4 text-[16px] outline-none focus:border-gold-500 focus:ring-3 focus:ring-gold-200/60';
 
   return (
-    <div className="min-h-full bg-canvas">
-      <header className="border-b-[3px] border-gold-500 bg-brand-navy text-white">
+    <div className={clsx('min-h-full', embed ? 'bg-white' : 'bg-canvas')}>
+      {!embed && <header className="border-b-[3px] border-gold-500 bg-brand-navy text-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-5 pt-6">
           <a href={backHref} aria-label={t.back}><Logo size="sm" sub={null} /></a>
           <div className="flex rounded-lg bg-ink-800 p-0.5 text-xs">{(['es', 'en', 'pt'] as const).map((k) => <button key={k} onClick={() => setLang(k)} aria-pressed={lang === k} className={clsx('rounded-md px-2.5 py-1 font-semibold uppercase', lang === k ? 'bg-gold-400 text-ink-950' : 'text-stone-400')}>{k}</button>)}</div>
@@ -108,15 +117,15 @@ export default function Agendar() {
               </li>); })}
           </ol>
         </div>
-      </header>
-      <main className="mx-auto -mt-16 max-w-5xl px-5 pb-14">
-        <div className="rounded-2xl bg-white p-6 shadow-lg ring-1 ring-stone-200 sm:p-8">
+      </header>}
+      <main className={embed ? 'px-2 py-3' : 'mx-auto -mt-16 max-w-5xl px-5 pb-14'}>
+        <div className={embed ? '' : 'rounded-2xl bg-white p-6 shadow-lg ring-1 ring-stone-200 sm:p-8'}>
           {done || (lead && cfg && !cfg.provider) ? (
             <div className="py-8 text-center">
               <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-gold-100 text-gold-700"><PartyPopper className="size-7" /></div>
               <h2 className="text-2xl font-extrabold">{done ? t.doneT : t.noCal}</h2>
               <p className="mx-auto mt-2 max-w-md text-stone-600">{done ? t.doneD : t.noCalD}</p>
-              <a href={backHref} className="mt-6 inline-flex h-12 items-center gap-2 rounded-xl bg-ink-950 px-6 font-semibold text-white hover:bg-ink-800"><ArrowLeft className="size-4" />{t.back}</a>
+              <a href={done && next ? `${next}?lang=${lang}` : backHref} target={embed ? '_top' : undefined} className="mt-6 inline-flex h-12 items-center gap-2 rounded-xl bg-ink-950 px-6 font-semibold text-white hover:bg-ink-800"><ArrowLeft className="size-4" />{t.back}</a>
             </div>
           ) : !lead ? (
             <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2" noValidate>
@@ -137,17 +146,17 @@ export default function Agendar() {
           ) : (
             <div>
               <h2 className="mb-4 text-xl font-extrabold">{t.step2}</h2>
-              {calUrl ? <iframe title={t.step2} src={calUrl} className="h-[720px] w-full rounded-xl border border-stone-200" />
+              {calUrl ? <iframe title={t.step2} src={calUrl} className={clsx(embed ? "h-[600px]" : "h-[720px]", "w-full rounded-xl border border-stone-200")} />
                 : cfg?.url ? <a href={cfg.url} target="_blank" rel="noopener" className="inline-flex h-12 items-center gap-2 rounded-xl bg-brand-gold px-6 font-bold text-ink-950"><ExternalLink className="size-4" />{t.open}</a> : <Loader2 className="size-6 animate-spin text-stone-400" />}
               {cfg?.provider !== 'calendly' && cfg?.url && <div className="mt-4"><button onClick={selfReported} className="inline-flex h-11 items-center gap-2 rounded-xl bg-ink-950 px-5 font-semibold text-white hover:bg-ink-800"><Check className="size-4" />{t.booked}</button></div>}
             </div>
           )}
         </div>
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-sm">
+        {!embed && <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-sm">
           <span className="font-semibold text-stone-600">{t.prefer}</span>
           <a href={`tel:+1${phone}`} onClick={() => track('call')} className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-4 font-semibold ring-1 ring-stone-300 hover:ring-stone-400"><Phone className="size-4" />{t.call} {fmt(phone)}</a>
           <a href={`https://wa.me/1${wa}`} onClick={() => track('whatsapp')} target="_blank" rel="noopener" className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-600 px-4 font-semibold text-white hover:bg-emerald-700"><MessageCircle className="size-4" />{t.wa} {fmt(wa)}</a>
-        </div>
+        </div>}
       </main>
     </div>
   );

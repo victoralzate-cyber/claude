@@ -3,17 +3,19 @@ import { createContext, useContext, useEffect, useState, type FormEvent } from '
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { LayoutDashboard, Type, LayoutList, Link2, Image, Megaphone, Star, Phone, Paintbrush, UserCog, ExternalLink, LogOut, Menu, Lock, User, ShieldCheck } from 'lucide-react';
+import { LayoutDashboard, Rocket, Type, LayoutList, Link2, Image, Megaphone, Star, Phone, Paintbrush, UserCog, ExternalLink, LogOut, Menu, Lock, User, ShieldCheck } from 'lucide-react';
 import { api } from '../lib/api';
 import { Avatar, Button, Field, Input, PageLoader } from '../components/ui';
 import { Logo, Mark } from '../components/Brand';
 import { ForgotForm } from '../public/ResetPassword';
 import { OverviewTab, TextsTab, ContactTab, ImagesTab, type Overview } from './sections';
 import { SectionsPage, LinksPage, AnnouncePage, ReviewsPage, StylesPage, AccountPage } from './extras';
+import { LandingsPage } from './landings';
 
 const BASE = '/web/panel';
 const NAV = [
   { to: '', label: 'Resumen', icon: LayoutDashboard, end: true, title: 'Resumen', sub: 'Visitas, leads y cambios de tu página web.' },
+  { to: 'landings', label: 'Landings y webinars', icon: Rocket, title: 'Landings y webinars', sub: 'Tus embudos de inversionistas, primeros compradores y webinars: encender, compartir y programar.' },
   { to: 'textos', label: 'Textos y SEO', icon: Type, title: 'Textos y SEO', sub: 'Cambia cualquier texto de cada página en español, inglés y portugués, y cómo aparece en Google.' },
   { to: 'secciones', label: 'Secciones', icon: LayoutList, title: 'Secciones', sub: 'Muestra, oculta y cambia el orden de los bloques de cada página.' },
   { to: 'botones', label: 'Botones y enlaces', icon: Link2, title: 'Botones y enlaces', sub: 'Elige a dónde lleva cada botón y cada enlace de la página.' },
@@ -155,6 +157,7 @@ function PanelShell() {
           {!site.data ? <PageLoader /> : (
             <Routes>
               <Route index element={<OverviewRoute data={site.data} />} />
+              <Route path="landings" element={<LandingsPage />} />
               <Route path="textos" element={<TextsRoute data={site.data} refetch={site.refetch} />} />
               <Route path="secciones" element={<SectionsPage pages={site.data.pages} />} />
               <Route path="botones" element={<LinksPage pages={site.data.pages} />} />

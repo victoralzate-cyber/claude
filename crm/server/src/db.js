@@ -347,6 +347,17 @@ const MIGRATIONS = [
   ALTER TABLE deals ADD COLUMN loan_id INTEGER REFERENCES loans(id) ON DELETE SET NULL;
   CREATE TABLE deal_flags (deal_id INTEGER NOT NULL REFERENCES deals(id) ON DELETE CASCADE, kind TEXT NOT NULL, ref TEXT NOT NULL DEFAULT '', at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (deal_id, kind, ref));
   `,
+  // 17: webinar registrations (landing pages): personal link, reminders sent, attendance and follow-up
+  `
+  CREATE TABLE webinar_regs (
+    id INTEGER PRIMARY KEY, webinar TEXT NOT NULL, event_start TEXT NOT NULL, loan_id INTEGER REFERENCES loans(id) ON DELETE SET NULL,
+    first_name TEXT, token TEXT NOT NULL UNIQUE, consent INTEGER NOT NULL DEFAULT 0, lang TEXT NOT NULL DEFAULT 'es', question TEXT,
+    reminders TEXT NOT NULL DEFAULT '', joined_at TEXT, followup_at TEXT, replay_sent INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE UNIQUE INDEX webinar_regs_once ON webinar_regs (webinar, event_start, loan_id);
+  CREATE INDEX webinar_regs_event ON webinar_regs (webinar, event_start);
+  `,
 ];
 
 function migrate() {

@@ -78,28 +78,14 @@ def wire_form(js):
     return js, n
 
 
-def main(path):
-    text = open(path, encoding='utf-8').read().replace('\r\n', '\n')
-    img_dir, js_dir = os.path.join(ROOT, 'assets', 'img'), os.path.join(ROOT, 'assets', 'js')
-    os.makedirs(img_dir, exist_ok=True)
-    os.makedirs(js_dir, exist_ok=True)
-    report = []
-    for name, src in split_pages(text):
-        src = re.sub(r'^<!-- ===== TONY VALDES LOANS[^\n]*-->\n', '', src)
-        src = extract_images(src, img_dir)
-        src = rewrite_links(src)
-        scripts = re.findall(r'<script>(.*?)</script>', src, flags=re.S)
-        js = '\n;\n'.join(s.strip() for s in scripts)
-        js, wired = wire_form(js)
-        src = re.sub(r'\s*<script>.*?</script>', '', src, flags=re.S)
-        with open(os.path.join(js_dir, f'{name}.js'), 'w', encoding='utf-8') as f:
-            f.write(f'/* Generado por site/tools/importar.py desde la página "{name}". */\n{js}\n')
-        m = re.search(r'"es"\s*:\s*\{.*?"_title"\s*:\s*"((?:[^"\\]|\\.)*)".*?"_desc"\s*:\s*"((?:[^"\\]|\\.)*)"', js, flags=re.S)
-        title = json.loads(f'"{m.group(1)}"') if m else {'terminos': 'Términos y Condiciones', 'privacidad': 'Política de Privacidad'}.get(name, 'Tony Valdes Loans')
-        if 'Tony Valdes' not in title:
-            title += ' | Tony Valdes Loans'
-        desc = json.loads(f'"{m.group(2)}"') if m else 'Tony Valdes Loans: préstamos hipotecarios para comprar, refinanciar e invertir en Estados Unidos.'
-        doc = f'''<!DOCTYPE html>
+def write_page(name, src, js):
+    """Wraps a page fragment in a complete HTML document and writes site/<name>.html. Returns its size."""
+    m = re.search(r'"es"\s*:\s*\{.*?"_title"\s*:\s*"((?:[^"\\]|\\.)*)".*?"_desc"\s*:\s*"((?:[^"\\]|\\.)*)"', js, flags=re.S)
+    title = json.loads(f'"{m.group(1)}"') if m else {'terminos': 'Términos y Condiciones', 'privacidad': 'Política de Privacidad'}.get(name, 'Tony Valdes Loans')
+    if 'Tony Valdes' not in title:
+        title += ' | Tony Valdes Loans'
+    desc = json.loads(f'"{m.group(2)}"') if m else 'Tony Valdes Loans: préstamos hipotecarios para comprar, refinanciar e invertir en Estados Unidos.'
+    doc = f'''<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -122,9 +108,29 @@ def main(path):
 </body>
 </html>
 '''
-        with open(os.path.join(ROOT, f'{name}.html'), 'w', encoding='utf-8') as f:
-            f.write(doc)
-        report.append((name, len(doc), len(scripts), wired))
+    with open(os.path.join(ROOT, f'{name}.html'), 'w', encoding='utf-8') as f:
+        f.write(doc)
+    return len(doc)
+
+
+def main(path):
+    text = open(path, encoding='utf-8').read().replace('\r\n', '\n')
+    img_dir, js_dir = os.path.join(ROOT, 'assets', 'img'), os.path.join(ROOT, 'assets', 'js')
+    os.makedirs(img_dir, exist_ok=True)
+    os.makedirs(js_dir, exist_ok=True)
+    report = []
+    for name, src in split_pages(text):
+        src = re.sub(r'^<!-- ===== TONY VALDES LOANS[^\n]*-->\n', '', src)
+        src = extract_images(src, img_dir)
+        src = rewrite_links(src)
+        scripts = re.findall(r'<script>(.*?)</script>', src, flags=re.S)
+        js = '\n;\n'.join(s.strip() for s in scripts)
+        js, wired = wire_form(js)
+        src = re.sub(r'\s*<script>.*?</script>', '', src, flags=re.S)
+        with open(os.path.join(js_dir, f'{name}.js'), 'w', encoding='utf-8') as f:
+            f.write(f'/* Generado por site/tools/importar.py desde la página "{name}". */\n{js}\n')
+        size = write_page(name, src, js)
+        report.append((name, size, len(scripts), wired))
     print('Páginas generadas:')
     for name, size, n_js, wired in report:
         print(f'  {name:22} {size/1024:7.1f} KB · {n_js} script(s) · formulario conectado: {"sí" if wired else "—"}')

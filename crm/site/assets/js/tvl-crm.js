@@ -180,7 +180,7 @@
         .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'error'); return j; }); })
         .then(function (j) {
           try { if (j && j.ref) sessionStorage.setItem('tvl-ref', JSON.stringify({ ref: j.ref, name: body.nombre || '', email: body.email || '', phone: body.telefono || '' })); } catch (e) {}
-          onOk();
+          onOk(j);
           conversion('form');
           if (j && j.ref) offerBooking();
         })
@@ -190,6 +190,21 @@
           var box = document.getElementById('consentErr');
           if (box) box.textContent = txt; else alert(txt);
         });
+    },
+    // Webinars: the registrant's personal link (?t=) is kept on this device for the "sala".
+    webinarToken: function (key) {
+      var t = null;
+      try { t = new URLSearchParams(location.search).get('t'); if (t && /^[\w-]{10,60}$/.test(t)) localStorage.setItem('tvl-wt-' + key, t); else t = localStorage.getItem('tvl-wt-' + key); } catch (e) {}
+      return t && /^[\w-]{10,60}$/.test(t) ? t : null;
+    },
+    // The Zoom link is never in the page: the CRM gives it to registrants while the event is live.
+    webinarJoin: function (key, onLink) {
+      var t = this.webinarToken(key);
+      if (!t) return;
+      fetch('/api/public/webinar/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ webinar: key, t: t }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { if (j && j.zoom && /^https:\/\//.test(j.zoom)) onLink(j.zoom); })
+        .catch(function () {});
     }
   };
 })();

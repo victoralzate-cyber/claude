@@ -11,6 +11,8 @@ import { newLead } from '../meta.js';
 import { assignLead, announceLead } from '../pro.js';
 import { funnelBySlug, publicFunnel, trackVisit, scoreLead, scoreLabel, enroll, stopEnrollments, isOff } from '../funnels.js';
 import { token, checkRef } from '../crypto.js';
+import { registerWebinar, joinWebinar, webinarOfPage, WEBINARS } from '../webinars.js';
+import { landingOff } from '../site.js';
 import { referrerByCode, creditReferral, ensureRefCode, referralUrl } from '../growth.js';
 
 const ALLOWED_MIME = /^(application\/pdf|image\/(jpeg|png|heic|heif|webp)|application\/(msword|vnd\.openxmlformats-officedocument\.[\w.]+|vnd\.ms-excel)|text\/csv)$/;
@@ -222,13 +224,26 @@ export default async function publicRoutes(app) {
     [/primera casa|comprar/i, { program: 'fha', first_time: 'Sí' }],
   ];
   const WEB_KNOWN = new Set(['nombre', 'first_name', 'last_name', 'telefono', 'email', 'objetivo', 'plazo', 'idioma', 'consentimiento_tcpa', 'consentimiento_fecha', 'consent', 'origen', 'pagina', 'brokerage', 'estado', 'website', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content']);
-  const PLAZO = { '0-3 meses': '1–3 meses', '3-6 meses': '3–6 meses', '6-12 meses': 'Solo explorando', 'Más de 1 año': 'Solo explorando' };
+  const PLAZO = { 'Próximos 30 días': 'Lo antes posible', '1-3 meses': '1–3 meses', '0-3 meses': '1–3 meses', '3-6 meses': '3–6 meses', '6-12 meses': 'Solo explorando', 'Más de 1 año': 'Solo explorando' };
+  // Landing funnels: first-time buyers (test and webinar) and investors / business owners (diagnosis, landing, masterclass).
+  const INVEST_PAGE = /^web-(inversion-|masterclass)/;
+  const landingGoal = (page, goal, perfil) => {
+    if (/^web-(test-compradores|webinar-compradores)/.test(page)) return { program: 'fha', first_time: 'Sí' };
+    if (!INVEST_PAGE.test(page)) return null;
+    if (/comercial|local u oficina/i.test(goal)) return { program: 'commercial', occupancy: 'investment' };
+    if (/^Empresario:/i.test(goal) && /ganancias/i.test(goal)) return { program: 'dscr', occupancy: 'investment' };
+    if (/^Empresario:/i.test(goal) || (/^Webinar/i.test(goal) && /empresario/i.test(perfil))) return { program: 'bankstatement', employment: 'Self-employed / negocio propio' };
+    if (/rentar|explorando|^Webinar/i.test(goal)) return { program: 'dscr', occupancy: 'investment' };
+    return null;
+  };
   app.post('/api/public/web-lead', { config: { rateLimit: { max: 6, timeWindow: '10 minutes' } }, bodyLimit: 16 * 1024 }, async (req, reply) => {
     const d = req.body || {};
     if (d.website) return { ok: true };
     const page = /^web-[a-z-]{2,30}$/.test(d.origen || '') ? d.origen : 'web-inicio';
+    if (landingOff(page.slice(4))) return reply.code(404).send({ error: 'Esta página no está disponible.' });
     const goal = String(d.objetivo || '').slice(0, 120);
-    const map = (WEB_GOALS.find(([re]) => re.test(goal)) || [null, { program: 'conventional' }])[1];
+    const invest = INVEST_PAGE.test(page);
+    const map = landingGoal(page, goal, String(d.perfil || '')) || (WEB_GOALS.find(([re]) => re.test(goal)) || [null, invest ? { program: 'dscr', occupancy: 'investment' } : { program: 'conventional' }])[1];
     const full = String(d.nombre || '').trim().replace(/\s+/g, ' ').slice(0, 120);
     const [first, ...rest] = full.split(' ');
     const consent = d.consentimiento_tcpa === 'si' || d.consent === true;
@@ -265,14 +280,21 @@ export default async function publicRoutes(app) {
       first_name: first, last_name: rest.join(' '), email: d.email, phone: d.telefono, consent,
       language: d.idioma === 'en' ? 'en' : 'es', funnel: page, goal_text: goal, page: d.pagina,
       program: map.program, purpose: map.purpose || 'purchase', occupancy: map.occupancy || 'primary',
-      employment: map.employment, first_time: map.first_time, timeline: PLAZO[d.plazo] || d.plazo || undefined, ...utm,
-      message: Object.entries(d).filter(([k, v]) => !WEB_KNOWN.has(k) && v != null && v !== '' && typeof v !== 'object').slice(0, 10)
+      employment: map.employment || (d.tipo_ingreso ? String(d.tipo_ingreso).slice(0, 60) : undefined), first_time: map.first_time, timeline: PLAZO[d.plazo] || d.plazo || undefined, ...utm,
+      credit_range: (String(d.credito || '').match(/\d{3}/) || [])[0] || (d.credito ? String(d.credito).slice(0, 40) : undefined),
+      message: Object.entries(d).filter(([k, v]) => !WEB_KNOWN.has(k) && v != null && v !== '' && typeof v !== 'object').slice(0, 14)
         .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${String(v).slice(0, 120)}`).join('\n') || undefined,
     }, req.ip);
     if (r.code) return reply.code(r.code).send({ error: r.error });
     if (map.sequence && r.id && !r.existing) { stopEnrollments(r.id, 'pidió ayuda con su crédito', (x) => x.key === 'nuevo_lead'); enroll(r.id, map.sequence); }
-    return { ok: true, ref: bookingRef(r.id) };
+    const webinar = webinarOfPage(page.slice(4));
+    const wt = webinar && r.id && WEBINARS[webinar].pages.registro === page.slice(4)
+      ? registerWebinar(webinar, r.id, { firstName: first, consent, lang: d.idioma, question: d.pregunta }) : null;
+    return { ok: true, ref: r.id ? bookingRef(r.id) : undefined, ...(wt ? { wt } : {}) };
   });
+
+  // ---------- webinars: the "sala" gets the Zoom link with the registrant's personal link ----------
+  app.post('/api/public/webinar/join', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } }, bodyLimit: 1024 }, async (req) => joinWebinar(String(req.body?.webinar || ''), String(req.body?.t || '')));
 
   // ---------- website: clicks on call / WhatsApp / booking / tools ----------
   const EVENT_TYPES = new Set(['call', 'whatsapp', 'email', 'booking', 'apply', 'calculator', 'program', 'guide', 'alert', 'review', 'chat']);

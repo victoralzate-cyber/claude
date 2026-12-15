@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tu resultado y tu plan | Tony Valdes Loans</title>
+<meta name="description" content="Tu nivel de preparación para comprar tu primera casa y los siguientes pasos.">
+<meta property="og:title" content="Tu resultado y tu plan | Tony Valdes Loans">
+<meta property="og:description" content="Tu nivel de preparación para comprar tu primera casa y los siguientes pasos.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="/brand/logo.png">
+<meta name="theme-color" content="#03002E">
+<link rel="icon" type="image/png" href="/brand/favicon-64.png">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<style>html,body{margin:0;padding:0}</style>
+</head>
+<body data-page="web-test-compradores-resultado">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* ============ EMBUDOS · BASE COMPARTIDA (Brandbook Tony Valdes Loans) ============ */#tvl{
+  --blue:#03002E; --blue-2:#0A0745; --blue-3:#14105C;
+  --gold:#B07908; --gold-d:#8A5E05; --jasmine:#F4E478;
+  --gold-grad:linear-gradient(90deg,#B07908 0%,#D9B23F 50%,#F4E478 100%);
+  --cobalt:#083FB0; --cornflower:#7888F4;
+  --white:#FFFFFF; --cream:#FBF6EA; --cream-2:#F4ECD8;
+  --ink:#03002E; --ink-soft:#4A4866;
+  --font:"Montserrat",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --max:1160px; --radius:18px;
+  --shadow:0 20px 50px rgba(3,0,46,.16);
+}
+#tvl *,#tvl *::before,#tvl *::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+#tvl{margin:0;overflow-x:clip;font-family:var(--font);color:var(--ink);background:var(--white);line-height:1.6;-webkit-font-smoothing:antialiased}
+#tvl img{max-width:100%;display:block}
+#tvl a{color:inherit}
+#tvl h1,#tvl h2,#tvl h3,#tvl h4{line-height:1.12;margin:0 0 .5em;font-weight:800}
+#tvl p{margin:0 0 1em}
+#tvl .container{width:100%;max-width:var(--max);margin:0 auto;padding:0 20px}
+#tvl :focus-visible{outline:3px solid var(--cobalt);outline-offset:3px;border-radius:6px}
+#tvl .gold-text{background:var(--gold-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+#tvl .eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:.76rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-d);margin-bottom:12px}
+#tvl .eyebrow::before{content:"";width:30px;height:2px;background:var(--gold-grad)}
+#tvl .dark .eyebrow{color:var(--jasmine)}
+/* Botones */#tvl .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:16px 30px;border-radius:999px;font-weight:800;font-size:1rem;text-decoration:none;border:2px solid transparent;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease,background .2s ease;position:relative;overflow:hidden;font-family:inherit;line-height:1.2;text-align:center}
+#tvl .btn-gold{background:var(--gold-grad);color:var(--blue);box-shadow:0 12px 30px rgba(176,121,8,.35)}
+#tvl .btn-gold:hover{transform:translateY(-2px);box-shadow:0 18px 40px rgba(176,121,8,.5)}
+#tvl .btn-gold::after{content:"";position:absolute;top:0;left:-120%;width:60%;height:100%;background:linear-gradient(120deg,transparent,rgba(255,255,255,.6),transparent);animation:shine 3.8s ease-in-out infinite}
+@keyframes shine{0%,60%{left:-120%}100%{left:140%}}
+#tvl .btn-blue{background:var(--blue);color:var(--white)}
+#tvl .btn-blue:hover{background:var(--blue-3);transform:translateY(-2px)}
+#tvl .btn-ghost{border-color:currentColor;background:transparent}
+#tvl .btn-ghost:hover{transform:translateY(-2px)}
+#tvl .btn-wa{background:#1FAF55;color:#fff}
+#tvl .btn-wa:hover{background:#18964A;transform:translateY(-2px)}
+#tvl .btn[disabled]{opacity:.6;cursor:wait}
+#tvl .btn svg{width:20px;height:20px;flex:none;fill:currentColor}
+/* Header del embudo (sin menú: el lead no se sale del embudo) */#tvl .fh{position:sticky;top:0;z-index:50;background:rgba(3,0,46,.96);backdrop-filter:blur(8px);color:#fff;border-bottom:1px solid rgba(244,228,120,.18)}
+#tvl .fh .container{display:flex;align-items:center;justify-content:space-between;gap:14px;height:68px}
+#tvl .fh-logo img{height:44px;width:auto}
+#tvl .fh-right{display:flex;align-items:center;gap:14px}
+#tvl .fh-phone{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:.9rem;text-decoration:none;color:#fff}
+#tvl .fh-phone svg{width:16px;height:16px;fill:var(--jasmine)}
+#tvl .lang-switch{display:inline-flex;background:rgba(255,255,255,.08);border:1px solid rgba(244,228,120,.35);border-radius:999px;padding:3px}
+#tvl .lang-switch button{font:inherit;font-size:.72rem;font-weight:800;letter-spacing:.06em;color:#fff;background:transparent;border:0;border-radius:999px;padding:6px 10px;cursor:pointer}
+#tvl .lang-switch button[aria-pressed="true"]{background:var(--gold-grad);color:var(--blue)}
+@media (max-width:560px){#tvl .fh-phone span{display:none}
+#tvl .fh-logo img{height:38px}}
+/* Formularios */#tvl .field{display:flex;flex-direction:column;gap:6px;min-width:0}
+#tvl .field label{font-weight:700;font-size:.86rem;color:var(--blue)}
+#tvl .field input,#tvl .field select,#tvl .field textarea{font:inherit;font-size:1rem;padding:14px 16px;border:1.5px solid #D8D4C4;border-radius:12px;background:#fff;color:var(--ink);width:100%;transition:border-color .2s,box-shadow .2s}
+#tvl .field input:focus,#tvl .field select:focus{outline:none;border-color:var(--cobalt);box-shadow:0 0 0 4px rgba(8,63,176,.12)}
+#tvl .field.invalid input,#tvl .field.invalid select{border-color:#C62828}
+#tvl .err{color:#C62828;font-size:.8rem;font-weight:600;min-height:1em}
+#tvl .consent{display:flex;gap:10px;align-items:flex-start;font-size:.74rem;line-height:1.5;color:var(--ink-soft);margin:14px 0 4px;cursor:pointer}
+#tvl .consent input{margin-top:3px;width:18px;height:18px;flex:none;accent-color:var(--blue)}
+#tvl .consent a{color:var(--cobalt)}
+/* Animación de entrada */#tvl .reveal{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s ease}
+#tvl .reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){#tvl .reveal{opacity:1;transform:none;transition:none}
+#tvl .btn-gold::after{animation:none}
+#tvl{scroll-behavior:auto}}
+/* Footer legal del embudo */#tvl .ff{background:var(--blue);color:#C9C7E0;font-size:.8rem;padding:46px 0 28px}
+#tvl .ff-top{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;padding-bottom:22px;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:22px}
+#tvl .ff-top img{height:54px;width:auto}
+#tvl .ff-slogan{font-weight:700;color:var(--jasmine);margin:0}
+#tvl .ff-social{display:flex;gap:10px}
+#tvl .ff-social a{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08);transition:background .2s}
+#tvl .ff-social a:hover{background:rgba(244,228,120,.2)}
+#tvl .ff-social svg{width:18px;height:18px;fill:#fff}
+#tvl .ff-legal{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:start}
+#tvl .ff-legal p{margin:0 0 .8em}
+#tvl .ff-legal a,#tvl .ff-copy a{color:var(--jasmine)}
+#tvl .ehl{display:flex;flex-direction:column;align-items:center;text-align:center;font-size:.6rem;font-weight:800;letter-spacing:.06em;color:#D9D7EE;width:92px;line-height:1.3}
+#tvl .ehl svg{width:44px;height:44px;margin-bottom:4px}
+#tvl .ff-copy{margin:14px 0 0;font-size:.74rem;opacity:.8}
+@media (max-width:640px){#tvl .ff-legal{grid-template-columns:1fr}
+#tvl .ehl{flex-direction:row;width:auto;gap:10px;text-align:left}}
+/* WhatsApp flotante */#tvl .wa-float{position:fixed;right:18px;bottom:18px;z-index:60;width:58px;height:58px;border-radius:50%;background:#1FAF55;display:grid;place-items:center;box-shadow:0 12px 30px rgba(0,0,0,.25);transition:transform .2s}
+#tvl .wa-float:hover{transform:scale(1.08)}
+#tvl .wa-float svg{width:30px;height:30px;fill:#fff}
+/* Impresión */@media print{#tvl .fh,#tvl .wa-float,#tvl .no-print{display:none!important}
+#tvl .reveal{opacity:1;transform:none}
+#tvl{font-size:12px}}
+/* ================= EMBUDO PRIMEROS COMPRADORES · ESTILO "PUERTA" =================
+   Crema cálido + azul profundo + dorado. Fotos en forma de arco (la puerta de tu casa),
+   llaves como progreso y tarjetas tipo polaroid con clientes reales. */#tvl .cream{background:var(--cream)}
+#tvl .cream-2{background:var(--cream-2)}
+#tvl .navy{background:var(--blue);color:#fff}
+#tvl .sec{padding:88px 0}
+#tvl .sec-head{max-width:720px;margin:0 auto 44px;text-align:center}
+#tvl .sec-head h2{font-size:clamp(1.8rem,3.6vw,2.6rem);color:var(--blue)}
+#tvl .navy .sec-head h2{color:#fff}
+#tvl .sec-head p{color:var(--ink-soft);font-size:1.05rem;margin:0}
+#tvl .navy .sec-head p{color:#CFCDE6}
+#tvl .sec-head .eyebrow{justify-content:center}
+/* Arco (puerta) */#tvl .arch{position:relative;border-radius:999px 999px 26px 26px;overflow:hidden;background:var(--cream-2);box-shadow:var(--shadow);border:6px solid #fff}
+#tvl .arch img{width:100%;height:100%;object-fit:cover}
+#tvl .arch-frame{position:relative}
+#tvl .arch-frame::before{content:"";position:absolute;inset:-16px -16px auto -16px;height:calc(100% + 16px);border:2px solid var(--gold);border-radius:999px 999px 34px 34px;opacity:.55;pointer-events:none}
+/* Chips flotantes */#tvl .chip{position:absolute;z-index:3;display:inline-flex;align-items:center;gap:8px;background:#fff;color:var(--blue);font-weight:800;font-size:.86rem;padding:10px 16px;border-radius:999px;box-shadow:0 14px 34px rgba(3,0,46,.18);animation:bob 5s ease-in-out infinite;white-space:nowrap}
+#tvl .chip i{font-style:normal;font-size:1.1rem}
+#tvl .chip.gold{background:var(--gold-grad)}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@media (prefers-reduced-motion:reduce){#tvl .chip{animation:none}}
+/* Retrato de Tony dentro del arco (la foto siempre queda completa y proporcionada) */#tvl .portrait{position:relative;aspect-ratio:4/5;border-radius:999px 999px 28px 28px;overflow:hidden;background:radial-gradient(circle at 50% 28%,#2E2890 0%,var(--blue-3) 45%,var(--blue) 100%);border:6px solid #fff;box-shadow:var(--shadow)}
+#tvl .portrait img{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:93%;width:auto;max-width:none;object-fit:contain}
+/* Tarjeta de Tony (mini perfil) */#tvl .tony-card{display:flex;align-items:center;gap:12px;background:#fff;border-radius:18px;padding:10px 16px 10px 10px;box-shadow:0 14px 34px rgba(3,0,46,.16)}
+#tvl .tony-card .av{width:52px;height:52px;border-radius:50%;overflow:hidden;background:linear-gradient(160deg,#E9E1CB,#F7F1E2);flex:none;border:2px solid var(--gold)}
+#tvl .tony-card .av img{width:100%;height:100%;object-fit:cover;object-position:top}
+#tvl .tony-card strong{display:block;font-size:.9rem;color:var(--blue);line-height:1.2}
+#tvl .tony-card span{font-size:.74rem;color:var(--ink-soft)}
+/* Polaroids de clientes reales */#tvl .polas{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+#tvl .pola{background:#fff;padding:10px 10px 14px;border-radius:6px;box-shadow:0 16px 36px rgba(3,0,46,.14);transition:transform .3s}
+#tvl .pola:nth-child(odd){transform:rotate(-2.5deg)}
+#tvl .pola:nth-child(even){transform:rotate(2deg) translateY(14px)}
+#tvl .pola:hover{transform:rotate(0) scale(1.03)}
+#tvl .pola img{aspect-ratio:4/5;object-fit:cover;object-position:center 85%;width:100%;border-radius:3px}
+#tvl .pola p{margin:10px 0 0;text-align:center;font-weight:800;font-size:.86rem;color:var(--blue)}
+@media (max-width:820px){#tvl .polas{grid-template-columns:repeat(2,1fr)}}
+#tvl .pola-note{text-align:center;font-size:.76rem;color:var(--ink-soft);margin:34px 0 0}
+/* Tarjetas genéricas */#tvl .cards3{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+#tvl .card{background:#fff;border-radius:var(--radius);padding:30px 26px;box-shadow:0 12px 34px rgba(3,0,46,.08);border:1px solid #EFE7D2}
+#tvl .card .ico{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font-size:1.6rem;background:var(--cream);margin-bottom:16px;border:1px solid #EADFC2}
+#tvl .card h3{font-size:1.12rem;color:var(--blue)}
+#tvl .card p{color:var(--ink-soft);margin:0;font-size:.95rem}
+@media (max-width:860px){#tvl .cards3{grid-template-columns:1fr}}
+/* Bloque cita de Tony */#tvl .tony-quote{display:grid;grid-template-columns:300px 1fr;gap:46px;align-items:center}
+#tvl .tony-quote .photo{position:relative;padding:16px}
+#tvl .tony-quote blockquote{margin:0 0 22px;font-size:clamp(1.25rem,2.4vw,1.7rem);font-weight:700;line-height:1.4;color:var(--blue)}
+#tvl .tony-quote blockquote::before{content:"“";display:block;font-size:4rem;line-height:.6;color:var(--gold);font-family:Georgia,serif}
+#tvl .tony-quote .sig{font-weight:800;color:var(--blue)}
+#tvl .tony-quote .sig span{display:block;font-weight:600;font-size:.82rem;color:var(--ink-soft)}
+@media (max-width:820px){#tvl .tony-quote{grid-template-columns:1fr;gap:26px}
+#tvl .tony-quote .photo{max-width:280px;width:100%;margin:0 auto}}
+/* Llavero de progreso */#tvl .keys{display:flex;gap:6px;align-items:center}
+#tvl .keys i{width:100%;height:6px;border-radius:99px;background:rgba(3,0,46,.1);transition:background .3s}
+#tvl .keys i.on{background:var(--gold-grad)}
+/* Nota legal pequeña */#tvl .fine{font-size:.74rem;color:var(--ink-soft);line-height:1.5}
+#tvl .navy .fine{color:#A9A7C6}
+/* ===== Página 2 · Resultado ===== */#tvl .r-hero{position:relative;overflow:hidden;background:radial-gradient(800px 520px at 80% 40%,#1B1670 0%,var(--blue) 60%);color:#fff;padding:70px 0 90px}
+#tvl .r-hero::before{content:"";position:absolute;left:-140px;bottom:-240px;width:520px;height:520px;border-radius:999px 999px 0 0;border:2px solid rgba(244,228,120,.15)}
+#tvl .r-hero .container{position:relative;display:grid;grid-template-columns:1.2fr .8fr;gap:50px;align-items:center}
+#tvl .r-badge{display:inline-flex;align-items:center;gap:8px;font-size:.8rem;font-weight:800;letter-spacing:.05em;padding:8px 16px;border-radius:999px;background:rgba(244,228,120,.14);color:var(--jasmine);border:1px solid rgba(244,228,120,.35);margin-bottom:20px}
+#tvl .r-hero h1{font-size:clamp(2rem,4.6vw,3.4rem);font-weight:900;line-height:1.08;margin-bottom:18px}
+#tvl .r-hero h1 .gold-text{display:inline}
+#tvl .r-hero p.lead{font-size:1.1rem;color:#D6D4EC;max-width:580px;margin-bottom:28px}
+#tvl .r-ctas{display:flex;gap:14px;flex-wrap:wrap}
+#tvl .r-ctas .btn-ghost{color:#fff}
+#tvl .gauge{position:relative;width:min(330px,80vw);aspect-ratio:1;justify-self:center}
+#tvl .gauge svg{width:100%;height:100%;transform:rotate(-90deg)}
+#tvl .gauge .track{fill:none;stroke:rgba(255,255,255,.1);stroke-width:14}
+#tvl .gauge .bar{fill:none;stroke:url(#gg);stroke-width:14;stroke-linecap:round;transition:stroke-dashoffset 1.6s cubic-bezier(.2,.8,.2,1)}
+#tvl .gauge .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#tvl .gauge .mid strong{font-size:4.2rem;font-weight:900;line-height:1}
+#tvl .gauge .mid small{font-size:1rem;font-weight:700;color:#B9B7D3}
+#tvl .gauge .mid span{margin-top:10px;font-weight:800;font-size:.9rem;padding:6px 14px;border-radius:999px;background:var(--gold-grad);color:var(--blue)}
+#tvl .gauge .house{position:absolute;inset:16%;border-radius:50%;background:radial-gradient(circle,rgba(244,228,120,.08),transparent 70%)}
+#tvl .r-empty{display:none}
+#tvl .no-data .r-has{display:none}
+#tvl .no-data .r-empty{display:block}
+@media (max-width:860px){#tvl .r-hero .container{grid-template-columns:1fr;gap:34px;text-align:left}
+#tvl .gauge{width:min(260px,70vw)}}
+/* Áreas */#tvl .areas{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+#tvl .area{background:#fff;border-radius:20px;padding:26px 22px;box-shadow:0 12px 34px rgba(3,0,46,.08);border-top:5px solid #ccc;display:flex;flex-direction:column}
+#tvl .area.ok{border-top-color:#2E9E5B}
+#tvl .area.mid{border-top-color:var(--gold)}
+#tvl .area.low{border-top-color:#C0453A}
+#tvl .area .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+#tvl .area .ico{font-size:1.7rem}
+#tvl .area .st{font-size:.72rem;font-weight:800;padding:5px 10px;border-radius:999px}
+#tvl .area.ok .st{background:#E3F4EA;color:#1F7A44}
+#tvl .area.mid .st{background:#FBF0D3;color:#7A5304}
+#tvl .area.low .st{background:#FBE4E1;color:#A3342A}
+#tvl .area h3{font-size:1.1rem;color:var(--blue);margin-bottom:8px}
+#tvl .area p{font-size:.92rem;color:var(--ink-soft);margin:0}
+@media (max-width:980px){#tvl .areas{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){#tvl .areas{grid-template-columns:1fr}}
+/* Espejo de renta */#tvl .mirror{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;background:#fff;border-radius:26px;padding:44px;box-shadow:var(--shadow)}
+#tvl .mirror h2{font-size:clamp(1.5rem,3vw,2.1rem);color:var(--blue)}
+#tvl .mirror p{color:var(--ink-soft)}
+#tvl .bars{display:grid;gap:16px}
+#tvl .bars .b{display:grid;grid-template-columns:70px 1fr auto;gap:12px;align-items:center;font-weight:800;color:var(--blue);font-size:.9rem}
+#tvl .bars .b i{height:16px;border-radius:99px;background:var(--cream-2);overflow:hidden;position:relative}
+#tvl .bars .b i::after{content:"";position:absolute;inset:0;width:var(--w,0);background:linear-gradient(90deg,#C0453A,#E07B54);border-radius:99px;transition:width 1.4s ease}
+@media (max-width:820px){#tvl .mirror{grid-template-columns:1fr;padding:30px 22px}
+#tvl .bars .b{grid-template-columns:56px 1fr auto}}
+/* Mensaje de Tony */#tvl .msg{display:grid;grid-template-columns:.8fr 1.2fr;gap:44px;align-items:center}
+#tvl .msg-media{position:relative}
+#tvl .msg-media .arch{aspect-ratio:4/5;background:linear-gradient(170deg,#2A2480,var(--blue))}
+#tvl .msg-media .arch img{object-fit:contain;object-position:bottom;padding-top:24px}
+#tvl .msg-media video{width:100%;border-radius:22px;box-shadow:var(--shadow);background:#000}
+#tvl .msg h2{font-size:clamp(1.5rem,3vw,2.1rem);color:var(--blue)}
+#tvl .msg .note{font-size:1.08rem;color:var(--ink-soft)}
+@media (max-width:820px){#tvl .msg{grid-template-columns:1fr}
+#tvl .msg-media{max-width:320px;margin:0 auto}}
+/* Agenda */#tvl .agenda{display:grid;grid-template-columns:.85fr 1.15fr;gap:40px;align-items:start}
+#tvl .agenda h2{font-size:clamp(1.6rem,3.2vw,2.3rem)}
+#tvl .agenda ul{list-style:none;padding:0;margin:0 0 26px;display:grid;gap:14px}
+#tvl .agenda li{display:flex;gap:12px;align-items:flex-start;color:#D6D4EC}
+#tvl .agenda li b{color:#fff}
+#tvl .agenda li::before{content:"✓";flex:none;width:26px;height:26px;border-radius:50%;background:var(--gold-grad);color:var(--blue);display:grid;place-items:center;font-weight:900;font-size:.8rem;margin-top:2px}
+#tvl .cal{background:#fff;border-radius:22px;padding:10px;min-height:640px;box-shadow:0 30px 70px rgba(0,0,0,.35)}
+#tvl .cal iframe{width:100%;min-height:640px;border:0;display:block}
+#tvl .agenda-btns{display:flex;gap:12px;flex-wrap:wrap}
+#tvl .cal-alt{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 8px;padding:14px;border-radius:14px;background:var(--cream);color:var(--blue);font-weight:800;font-size:.9rem;text-decoration:none;text-align:center}
+#tvl .cal-alt:hover{background:var(--cream-2)}
+@media (max-width:900px){#tvl .agenda{grid-template-columns:1fr}}
+/* Guía */#tvl .guide-teaser{display:grid;grid-template-columns:300px 1fr;gap:36px;align-items:center;background:#fff;border-radius:26px;padding:26px;box-shadow:0 14px 40px rgba(3,0,46,.1);border:1px solid #EFE7D2}
+#tvl .guide-teaser .arch{aspect-ratio:1}
+#tvl .guide-teaser h2{font-size:clamp(1.4rem,2.6vw,1.9rem);color:var(--blue)}
+#tvl .guide-teaser p{color:var(--ink-soft)}
+@media (max-width:760px){#tvl .guide-teaser{grid-template-columns:1fr}
+#tvl .guide-teaser .arch{max-width:260px}}
+
+
+/* Full-bleed: ocupa todo el ancho de la pantalla aunque la fila de GHL tenga ancho máximo */
+html,body{overflow-x:clip}
+#tvl{width:100vw!important;max-width:100vw!important;position:relative;left:50%;right:50%;margin-left:-50vw!important;margin-right:-50vw!important;text-align:left;letter-spacing:normal;font-size:16px}
+#tvl h1,#tvl h2,#tvl h3,#tvl h4{font-family:var(--font);text-transform:none;color:inherit;letter-spacing:normal;font-style:normal}
+#tvl p,#tvl li,#tvl blockquote{color:inherit}
+#tvl img{border:0;box-shadow:none;border-radius:0;background:none;padding:0;margin:0}
+#tvl svg{overflow:visible}
+#tvl p,#tvl li,#tvl a,#tvl span,#tvl label{font-family:var(--font)}
+#tvl ul{margin-top:0}
+</style>
+<div id="tvl" lang="es">
+<header class="fh">
+<div class="container">
+<span class="fh-logo"><img alt="Tony Valdes Loans" data-i18n-alt="t049" height="115" src="/web/assets/img/ee0af94c8437.png" width="160"/></span>
+<div class="fh-right">
+<div aria-label="Idioma / Language / Idioma" class="lang-switch" data-i18n-aria="t053" role="group">
+<button aria-pressed="true" data-i18n="t001" data-lang="es" lang="es" type="button">ES</button>
+<button aria-pressed="false" data-i18n="t002" data-lang="en" lang="en" type="button">EN</button>
+<button aria-pressed="false" data-i18n="t003" data-lang="pt" lang="pt" type="button">PT</button>
+</div>
+<a class="fh-phone" href="tel:+17708656771"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"></path></svg><span>(770) 865-6771</span></a>
+</div>
+</div>
+</header>
+<main id="rRoot">
+<!-- ============ RESULTADO ============ -->
+<section class="r-hero">
+<div class="container">
+<div>
+<div class="r-has">
+<span class="r-badge" data-i18n="t004">🎯 Tu resultado del test</span>
+<h1 data-i18n="t005" id="rTitle">¡Tu resultado está listo!</h1>
+<p class="lead" id="rText">-</p>
+<div class="r-ctas">
+<a class="btn btn-gold" data-i18n="t006" href="#agenda">Agendar mi revisión gratis</a>
+<a class="btn btn-ghost" data-i18n="t007" href="https://wa.me/17708653002" id="rWa" rel="noopener" target="_blank">Escribirle a Tony</a>
+</div>
+</div>
+<div class="r-empty">
+<span class="r-badge" data-i18n="t008">🔑 Test de preparación</span>
+<h1 data-i18n="t009">Primero, haz tu test de 60 segundos</h1>
+<p class="lead" data-i18n="t010">Responde 8 preguntas rápidas y aquí verás tu plan personalizado para comprar tu primera casa.</p>
+<a class="btn btn-gold" data-i18n="t011" href="/web/test-compradores" id="toTest">Hacer mi test</a>
+</div>
+</div>
+<div aria-hidden="true" class="gauge r-has">
+<div class="house"></div>
+<svg viewbox="0 0 120 120"><defs><lineargradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#B07908"></stop><stop offset=".5" stop-color="#D9B23F"></stop><stop offset="1" stop-color="#F4E478"></stop></lineargradient></defs><circle class="track" cx="60" cy="60" r="50"></circle><circle class="bar" cx="60" cy="60" id="gBar" r="50" stroke-dasharray="314.16" stroke-dashoffset="314.16"></circle></svg>
+<div class="mid"><strong id="gNum">0</strong><small>/ 10</small><span id="gLvl">-</span></div>
+</div>
+</div>
+</section>
+<!-- ============ ÁREAS ============ -->
+<section class="sec cream r-has">
+<div class="container">
+<div class="sec-head reveal">
+<span class="eyebrow" data-i18n="t012">Tu plan por áreas</span>
+<h2 data-i18n="t013">Esto es lo que tienes listo y lo que vamos a trabajar</h2>
+</div>
+<div class="areas" id="areas">
+<article class="area reveal" data-area="ing"><div class="top"><span class="ico">💼</span><span class="st">-</span></div><h3 data-i18n="t014">Ingresos</h3><p class="tip">-</p></article>
+<article class="area reveal" data-area="cre"><div class="top"><span class="ico">📊</span><span class="st">-</span></div><h3 data-i18n="t015">Crédito</h3><p class="tip">-</p></article>
+<article class="area reveal" data-area="aho"><div class="top"><span class="ico">🐷</span><span class="st">-</span></div><h3 data-i18n="t016">Ahorro</h3><p class="tip">-</p></article>
+<article class="area reveal" data-area="doc"><div class="top"><span class="ico">📂</span><span class="st">-</span></div><h3 data-i18n="t017">Documentos</h3><p class="tip">-</p></article>
+</div>
+</div>
+</section>
+<!-- ============ ESPEJO DE RENTA ============ -->
+<section class="sec cream-2 r-has">
+<div class="container">
+<div class="mirror reveal">
+<div>
+<span class="eyebrow" data-i18n="t018">El costo de esperar</span>
+<h2 id="mTitle">-</h2>
+<p data-i18n="t019">Siendo dueño, cada pago construye tu equity y no la riqueza de otra persona. Y nadie puede subirte la renta ni pedirte que te mudes.</p>
+<p class="fine" data-i18n="t020">Cálculo simple con fines educativos: renta mensual × meses, sin aumentos anuales.</p>
+</div>
+<div class="bars" id="mBars">
+<div class="b"><span data-i18n="t021">1 año</span><i></i><b>-</b></div>
+<div class="b"><span data-i18n="t022">5 años</span><i></i><b>-</b></div>
+<div class="b"><span data-i18n="t023">10 años</span><i></i><b>-</b></div>
+</div>
+</div>
+</div>
+</section>
+<!-- ============ MENSAJE DE TONY ============ -->
+<section class="sec">
+<div class="container msg">
+<div class="msg-media reveal" id="msgMedia">
+<div class="arch-frame"><div class="arch"><img alt="Tony Valdes, tu Loan Officer" data-i18n-alt="t050" height="525" loading="lazy" src="/web/assets/img/b11aa4d3eb7d.webp" width="420"/></div></div>
+</div>
+<div class="reveal">
+<span class="eyebrow" data-i18n="t024">Un mensaje de Tony</span>
+<h2 data-i18n="t025" id="msgTitle">Comprar tu primera casa no tiene que ser complicado</h2>
+<p class="note" data-i18n="t026">En una llamada de 15 minutos revisamos tu caso, te digo para qué programas podrías calificar y armamos juntos tu plan. Sin costo y sin compromiso.</p>
+<p class="note" data-i18n="t027">He ayudado a cientos de familias latinas a pasar de inquilinos a dueños. Lo que más escucho al final es: <b>“¡Ojalá lo hubiera hecho antes!”</b></p>
+<p class="sig" data-i18n="t028" style="font-weight:800;color:var(--blue)">— Tony Valdes, NMLS #1593970</p>
+</div>
+</div>
+</section>
+<!-- ============ AGENDA ============ -->
+<section class="sec navy dark" id="agenda">
+<div class="container agenda">
+<div>
+<span class="eyebrow" data-i18n="t029">Tu siguiente paso</span>
+<h2 data-i18n="t030">Agenda tu revisión gratis de 15 minutos</h2>
+<ul>
+<li><span data-i18n="t031"><b>Revisamos tu resultado</b> y tu situación real, sin juicios.</span></li>
+<li><span data-i18n="t032"><b>Te digo para qué programas podrías calificar</b>, incluyendo ayudas para la entrada.</span></li>
+<li><span data-i18n="t033"><b>Sales con un plan claro</b> y los siguientes pasos, aunque todavía no estés listo.</span></li>
+</ul>
+<div class="agenda-btns">
+<a class="btn btn-gold" data-i18n="t034" href="/agendar?from=web-test-compradores-resultado&amp;next=compradores-cita" rel="noopener" target="_blank">📅 Abrir el calendario</a>
+<a class="btn btn-wa" href="https://wa.me/17708653002" id="aWa" rel="noopener" target="_blank"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1 2.8 1.2 3c.1.2 2 3.1 4.9 4.3.7.3 1.2.5 1.6.6.7.2 1.3.2 1.8.1.6-.1 1.7-.7 1.9-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"></path></svg><span data-i18n="t035">Prefiero WhatsApp</span></a>
+</div>
+<p class="fine" data-i18n="t036" style="margin-top:22px">Este resultado es educativo y se basa solo en tus respuestas. No es una aprobación ni una oferta de crédito.</p>
+</div>
+<div class="cal">
+<a class="cal-alt" data-i18n="t037" href="/agendar?from=web-test-compradores-resultado&amp;next=compradores-cita" rel="noopener" target="_blank">¿No ves el calendario? Ábrelo aquí →</a>
+<iframe id="calPc" loading="lazy" src="/agendar?from=web-test-compradores-resultado&amp;next=compradores-cita&amp;embed=1" title="Calendario de Tony Valdes Loans"></iframe>
+</div>
+</div>
+</section>
+<!-- ============ GUÍA ============ -->
+<section class="sec cream">
+<div class="container">
+<div class="guide-teaser reveal">
+<div class="arch"><img alt="Clientes firmando el cierre de su casa" data-i18n-alt="t051" height="300" loading="lazy" src="/web/assets/img/12d5149f2c10.webp" width="300"/></div>
+<div>
+<span class="eyebrow" data-i18n="t038">Regalo para ti</span>
+<h2 data-i18n="t039">La Guía del Primer Comprador</h2>
+<p data-i18n="t040">Los 6 pasos para comprar, la lista de documentos según cómo ganas tu dinero, los programas de ayuda y los mitos que no te dejan avanzar. Todo en un solo lugar.</p>
+<a class="btn btn-blue" data-i18n="t041" href="/web/compradores-guia" id="toGuide">Leer mi guía gratis</a>
+</div>
+</div>
+</div>
+</section>
+</main>
+<footer class="ff">
+<div class="container">
+<div class="ff-top">
+<img alt="Tony Valdes Loans" data-i18n-alt="t052" height="115" loading="lazy" src="/web/assets/img/ee0af94c8437.png" width="160"/>
+<p class="ff-slogan" data-i18n="t042">Préstamos Inteligentes. ¡Sí Es Posible!</p>
+<div class="ff-social">
+<a aria-label="Instagram @tonyvaldesloans" data-i18n-aria="t054" href="https://www.instagram.com/tonyvaldesloans/" rel="noopener" target="_blank"><svg viewbox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 8.2a3.2 3.2 0 1 1 0-6.4 3.2 3.2 0 0 1 0 6.4zM17.3 5.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zM21.9 7.9c-.1-1.6-.4-3-1.6-4.2S17.7 2.2 16.1 2.1C14.5 2 9.5 2 7.9 2.1 6.3 2.2 4.9 2.5 3.7 3.7S2.2 6.3 2.1 7.9C2 9.5 2 14.5 2.1 16.1c.1 1.6.4 3 1.6 4.2s2.6 1.5 4.2 1.6c1.6.1 6.6.1 8.2 0 1.6-.1 3-.4 4.2-1.6s1.5-2.6 1.6-4.2c.1-1.6.1-6.6 0-8.2zm-2.1 10a3.3 3.3 0 0 1-1.9 1.9c-1.3.5-4.4.4-5.9.4s-4.6.1-5.9-.4a3.3 3.3 0 0 1-1.9-1.9c-.5-1.3-.4-4.4-.4-5.9s-.1-4.6.4-5.9A3.3 3.3 0 0 1 6.1 4.2C7.4 3.7 10.5 3.8 12 3.8s4.6-.1 5.9.4a3.3 3.3 0 0 1 1.9 1.9c.5 1.3.4 4.4.4 5.9s.1 4.6-.4 5.9z"></path></svg></a>
+<a aria-label="Facebook" data-i18n-aria="t055" href="https://www.facebook.com/tonyvaldesloanss/" rel="noopener" target="_blank"><svg viewbox="0 0 24 24"><path d="M14 8V6c0-.9.6-1.1 1-1.1h2.5V1H14c-3.6 0-4.4 2.7-4.4 4.4V8H7v4h2.6v11H14V12h3.2l.4-4z"></path></svg></a>
+<a aria-label="YouTube" data-i18n-aria="t056" href="https://www.youtube.com/@TonyValdesLoans" rel="noopener" target="_blank"><svg viewbox="0 0 24 24"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12 31 31 0 0 0 1 16.8a3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15V9l5.8 3z"></path></svg></a>
+</div>
+</div>
+<div class="ff-legal">
+<div aria-label="Equal Housing Opportunity" class="ehl">
+<svg aria-hidden="true" fill="#D9D7EE" viewbox="0 0 48 48"><path d="M24 4 3 16v4h3v22h36V20h3v-4zm14 34H10V18.6L24 10l14 8.6z"></path><path d="M16 24h16v3H16zm0 6h16v3H16z"></path></svg>
+        EQUAL HOUSING<br/>OPPORTUNITY
+      </div>
+<div>
+<p data-i18n="t045"><strong>Tony Valdes, Mortgage Loan Officer, NMLS #1593970.</strong> Tony Valdes Loans opera con <strong>Loan Factory, Inc., NMLS #320841</strong>. <a href="https://www.nmlsconsumeraccess.org/" rel="noopener" target="_blank">NMLS Consumer Access</a>.</p>
+<p data-i18n="t046">Esto no es una oferta de préstamo ni un compromiso de prestar. Todos los préstamos están sujetos a la aprobación de crédito, verificación de ingresos, tasación y suscripción (underwriting). Los programas, tasas, términos y condiciones pueden cambiar sin previo aviso y no están disponibles en todos los estados. Otras restricciones pueden aplicar.</p>
+<p data-i18n="t047">Los casos presentados son ejemplos reales de clientes. Los resultados individuales pueden variar. La información de este sitio es educativa y no constituye asesoría legal ni fiscal; consulta con tu contador o abogado.</p>
+</div>
+</div>
+<p class="ff-copy" data-i18n="t048">© <span id="year">2026</span> Tony Valdes Loans. Todos los derechos reservados. · <a href="/web/privacidad">Privacidad</a> · <a href="/web/terminos">Términos</a></p>
+</div>
+</footer>
+<a aria-label="Escríbele a Tony por WhatsApp" class="wa-float" data-i18n-aria="t058" href="https://wa.me/17708653002?text=Hola%20Tony%2C%20quiero%20comprar%20mi%20primera%20casa" rel="noopener" target="_blank">
+<svg aria-hidden="true" viewbox="0 0 24 24"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1 2.8 1.2 3c.1.2 2 3.1 4.9 4.3.7.3 1.2.5 1.6.6.7.2 1.3.2 1.8.1.6-.1 1.7-.7 1.9-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"></path></svg>
+</a>
+</div>
+<script src="/web/assets/js/tvl-crm.js"></script>
+<script src="/web/assets/js/test-compradores-resultado.js"></script>
+</body>
+</html>

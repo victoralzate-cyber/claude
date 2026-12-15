@@ -25,13 +25,14 @@ import flowRoutes from './routes/flows.js';
 import { startFlowScheduler } from './flows.js';
 import { startAlertScheduler } from './alerts.js';
 import { startTvreScheduler } from './tvre.js';
+import { startWebinarScheduler } from './webinars.js';
 import { seedLenders } from './lenders.js';
 import { startProScheduler } from './pro.js';
 import aiRoutes from './routes/ai.js';
 import opsRoutes from './routes/ops.js';
 import { startBackupScheduler } from './backup.js';
 import { startGrowthScheduler } from './growth.js';
-import { SITE_DIR, renderPage, renderScript, imageOverride, sitePages } from './site.js';
+import { SITE_DIR, renderPage, renderScript, imageOverride, sitePages, landingOff } from './site.js';
 import { getSettings } from './db.js';
 
 export async function build() {
@@ -58,7 +59,7 @@ export async function build() {
       directives: {
         defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com'], scriptSrc: ["'self'"], connectSrc: ["'self'"], frameAncestors: ["'self'"],
-        frameSrc: ["'self'", 'https://calendly.com', 'https://*.calendly.com', 'https://calendar.google.com'],
+        frameSrc: ["'self'", 'https://calendly.com', 'https://*.calendly.com', 'https://calendar.google.com', 'https://www.youtube.com', 'https://player.vimeo.com'],
         objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"], upgradeInsecureRequests: config.production ? [] : null,
       },
     },
@@ -145,11 +146,12 @@ export async function build() {
       return [
         "default-src 'self'", `img-src 'self' data: blob: ${[...fb, ...ga].join(' ')}`, "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com", `script-src 'self' ${[...fb.slice(0, 1), ...ga.slice(0, 1)].join(' ')}`, `connect-src 'self' ${[...fb, ...ga].join(' ')}`,
-        "frame-ancestors 'self'", "frame-src 'self' https://calendly.com https://*.calendly.com https://calendar.google.com", "object-src 'none'", "base-uri 'self'", "form-action 'self'",
+        "frame-ancestors 'self'", "frame-src 'self' https://calendly.com https://*.calendly.com https://calendar.google.com https://www.youtube.com https://player.vimeo.com", "object-src 'none'", "base-uri 'self'", "form-action 'self'",
         ...(config.production ? ['upgrade-insecure-requests'] : []),
       ].join('; ');
     };
     const sendPage = (name, reply) => {
+      if (landingOff(name)) return reply.redirect('/web');
       const html = renderPage(name);
       if (html == null) return reply.redirect('/web');
       const csp = webCsp();
@@ -184,6 +186,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   startFlowScheduler();
   startAlertScheduler();
   startTvreScheduler();
+  startWebinarScheduler();
   seedLenders();
   startBackupScheduler();
   const users = db.prepare('SELECT COUNT(*) n FROM users').get().n;

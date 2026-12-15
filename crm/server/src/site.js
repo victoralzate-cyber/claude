@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { db, getSettings } from './db.js';
 import { config } from './config.js';
+import { publicEvent, webinarOfPage } from './webinars.js';
 
 export const SITE_DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../site');
 const IMG_DIR = path.join(config.dataDir, 'site-img');
@@ -15,7 +16,25 @@ const bookingHref = (page) => `/agendar?from=web-${page}`;
 export const PAGE_LABELS = {
   inicio: 'Inicio', inversionistas: 'Inversionistas', realtors: 'Realtors', 'primeros-compradores': 'Primeros compradores',
   terminos: 'Términos', privacidad: 'Privacidad',
+  'inversion-empresarios': 'Inversionistas y empresarios · Landing', 'inversion-diagnostico': 'Inversionistas y empresarios · Diagnóstico',
+  'inversion-plan': 'Inversionistas y empresarios · Plan', 'inversion-cita': 'Inversionistas y empresarios · Cita confirmada',
+  masterclass: 'Masterclass inversionistas · Registro', 'masterclass-confirmado': 'Masterclass inversionistas · Lugar reservado', 'masterclass-sala': 'Masterclass inversionistas · Sala',
+  'test-compradores': 'Test primeros compradores · Test', 'test-compradores-resultado': 'Test primeros compradores · Resultado',
+  'compradores-guia': 'Test primeros compradores · Guía', 'compradores-cita': 'Test primeros compradores · Cita confirmada',
+  'webinar-compradores': 'Webinar primeros compradores · Registro', 'webinar-compradores-confirmado': 'Webinar primeros compradores · Lugar reservado',
+  'webinar-compradores-sala': 'Webinar primeros compradores · Sala',
 };
+// Landing funnels (imported from GHL with tools/importar_landings.py): each one is switched on or off as a whole.
+export const LANDINGS = [
+  { key: 'inversion', name: 'Inversionistas y empresarios', desc: 'Landing con calculadora DSCR → diagnóstico de 2 minutos → plan recomendado → cita.', pages: ['inversion-empresarios', 'inversion-diagnostico', 'inversion-plan', 'inversion-cita'] },
+  { key: 'masterclass', name: 'Masterclass inversionistas y empresarios', desc: 'Webinar: registro → lugar reservado → sala (en vivo y repetición).', webinar: 'masterclass', pages: ['masterclass', 'masterclass-confirmado', 'masterclass-sala'] },
+  { key: 'test-compradores', name: 'Test primeros compradores', desc: 'Test de preparación (10 puntos) → resultado con plan → guía → cita.', pages: ['test-compradores', 'test-compradores-resultado', 'compradores-guia', 'compradores-cita'] },
+  { key: 'webinar-compradores', name: 'Webinar primeros compradores', desc: 'Webinar: registro → lugar reservado → sala (en vivo y repetición).', webinar: 'compradores', pages: ['webinar-compradores', 'webinar-compradores-confirmado', 'webinar-compradores-sala'] },
+];
+const landingsOff = () => String(getSettings().landings_off || '').split(',').filter(Boolean);
+export const landingOf = (page) => LANDINGS.find((l) => l.pages.includes(page)) || null;
+/** A landing switched off in the panel: its pages send visitors to the home page and its forms are closed. */
+export const landingOff = (page) => { const l = landingOf(page); return !!l && landingsOff().includes(l.key); };
 
 // Contact data found in the original code; the panel replaces these values everywhere.
 export const CONTACT_FIELDS = [
@@ -211,6 +230,9 @@ export function renderScript(file) {
       js = lines.join('\n');
     }
   }
+  // Webinar pages: the date, replay and group set in the panel (never the Zoom link).
+  const webinar = webinarOfPage(page);
+  if (webinar) js = js.replace(/var EV=\{[^\n]*?\};/, `var EV=${JSON.stringify(publicEvent(webinar)).replace(/</g, '\\u003c')};`);
   js = replaceAll(js, [[GHL_BOOKING, bookingHref(page)], ...contactMap()]);
   cache.set('j:' + file, js);
   return js;
