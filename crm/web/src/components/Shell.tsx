@@ -130,7 +130,7 @@ function SearchPalette({ onClose, onHelp, stageLabel }: { onClose: () => void; o
   const helpHits = debounced.trim().length >= 2 ? searchHelp(debounced).slice(0, 4) : [];
   const results: { key: string; to: string; icon: any; title: string; sub: string; help?: string }[] = [
     ...helpHits.map((h) => ({ key: 'h' + h.id, to: '', help: h.id, icon: BookOpen, title: h.title, sub: '📍 ' + h.where })),
-    ...(data?.loans || []).map((l: any) => ({ key: 'l' + l.id, to: `/loans/${l.id}`, icon: FileText, title: l.name, sub: `${l.number} · ${stageLabel(l.stage)} · ${money(l.amount)}${l.property_address ? ' · ' + l.property_address : ''}` })),
+    ...(data?.loans || []).map((l: any) => ({ key: 'l' + l.id, to: `/loans/${l.id}`, icon: FileText, title: l.name, sub: `${l.number}${l.lender_loan_number ? ' · Lender #' + l.lender_loan_number : ''} · ${stageLabel(l.stage)} · ${money(l.amount)}${l.property_address ? ' · ' + l.property_address : ''}` })),
     ...(data?.borrowers || []).map((b: any) => ({ key: 'b' + b.id, to: `/contacts/${b.id}`, icon: Users, title: b.name, sub: [b.email, b.phone].filter(Boolean).join(' · ') || 'Cliente' })),
     ...(data?.partners || []).map((p: any) => ({ key: 'p' + p.id, to: `/partners/${p.id}`, icon: Building2, title: p.name, sub: p.company || 'Aliado' })),
   ];

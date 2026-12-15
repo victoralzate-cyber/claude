@@ -155,6 +155,9 @@ const BASE_PURCHASE = {
   multifamily: ['id', 'credit_auth', 'llc_articles', 'llc_ein', 'llc_operating', 'llc_good_standing', 'rent_roll', 't12', 'rental_leases', 'pfs', 'reo_schedule', 'purchase_contract'],
   commercial: ['id', 'credit_auth', 'llc_articles', 'llc_ein', 'llc_operating', 'llc_good_standing', 'rent_roll', 'rental_leases', 't12', 'business_returns', 'pfs', 'purchase_contract'],
   refi: ['id', 'credit_auth', 'paystubs', 'w2', 'tax_returns', 'bank_2'],
+  heloc: ['id', 'credit_auth', 'paystubs', 'w2', 'tax_returns', 'bank_2', 'mortgage_statement', 'hoi_dec', 'tax_bill'],
+  bridge: ['id', 'credit_auth', 'llc_articles', 'llc_ein', 'llc_operating', 'llc_good_standing', 'purchase_contract', 'proof_funds', 'track_record', 'reserves'],
+  foreign_national: ['passport', 'visa', 'foreign_bank', 'foreign_income', 'llc_articles', 'llc_ein', 'llc_operating', 'reserves', 'insurance_inv', 'purchase_contract'],
 };
 const PURCHASE_ONLY = ['purchase_contract', 'down_source', 'emd_proof', 'insurance_quote', 'gift_letter', 'gift_donor_bank', 'gift_transfer', 'vor', 'land_deed'];
 const REFI_ADD = ['mortgage_statement', 'hoi_dec', 'tax_bill', 'hoa_statement'];

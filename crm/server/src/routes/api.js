@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
 import { db, audit, getSettings } from '../db.js';
 import { requireUser, publicUser, hashPassword, passwordProblem } from '../auth.js';
-import { STAGES, MILESTONES, PROGRAMS, LEAD_SOURCES, PARTNER_TYPES, ROLES, LOST_REASONS, SIGNATURE_TEMPLATES } from '../domain.js';
+import { STAGES, MILESTONES, PROGRAMS, LEAD_SOURCES, PARTNER_TYPES, ROLES, LOST_REASONS, SIGNATURE_TEMPLATES, ROUTES, CLIENT_TYPES, ESCALATION, LENDER_CATEGORIES } from '../domain.js';
 import { runReminders } from '../reminders.js';
 import { createLoan, moveStage, logActivity, loanMetrics, seedChecklist, fireStatus } from '../loans.js';
 import { funnelOverview, enroll, stopEnrollments, seqByKey, seedSequences, runSequences, SEQUENCES, funnelBySlug, setOff } from '../funnels.js';
@@ -29,7 +29,7 @@ function update(table, id, fields) {
 }
 const notFound = (reply) => reply.code(404).send({ error: 'No encontrado' });
 
-const LOAN_FIELDS = ['co_borrower_id', 'realtor_id', 'title_partner_id', 'lo_id', 'processor_id', 'program', 'purpose', 'occupancy', 'priority',
+const LOAN_FIELDS = ['co_borrower_id', 'realtor_id', 'title_partner_id', 'lo_id', 'processor_id', 'processor2_id', 'client_type', 'escalation', 'program', 'purpose', 'occupancy', 'priority',
   'amount', 'purchase_price', 'appraised_value', 'down_payment', 'rate', 'term_months', 'lender', 'lender_loan_number', 'credit_score',
   'monthly_income', 'monthly_debts', 'monthly_rent', 'arv', 'rehab_budget', 'comp_bps', 'property_address', 'property_city',
   'property_state', 'property_zip', 'property_type', 'units', 'lock_date', 'lock_expires', 'contract_date', 'appraisal_due',
@@ -54,7 +54,8 @@ export default async function api(app) {
   // ---------- meta ----------
   app.get('/api/meta', { preHandler: STAFF }, async () => ({
     stages: STAGES, milestones: MILESTONES, programs: PROGRAMS, sources: LEAD_SOURCES, partnerTypes: PARTNER_TYPES,
-    roles: ROLES, lostReasons: LOST_REASONS, settings: getSettings(), channels: channelsAvailable(), signatureTemplates: SIGNATURE_TEMPLATES,
+    roles: ROLES, lostReasons: LOST_REASONS, routes: ROUTES, clientTypes: CLIENT_TYPES, escalation: ESCALATION, lenderCategories: LENDER_CATEGORIES,
+    lenders: db.prepare('SELECT id, name, category, foreign_national FROM lenders WHERE active = 1 ORDER BY position, name').all(), settings: getSettings(), channels: channelsAvailable(), signatureTemplates: SIGNATURE_TEMPLATES,
     docLibrary: DOC_LIBRARY.map(({ key, cat, es, en, tip }) => ({ key, cat, es, en, tip })), docCategories: DOC_CATEGORIES, docPackages: DOC_PACKAGES,
     inbound: { twilio: !!config.twilio, email: !!imapConfig(), webhook: `${config.publicUrl}/api/webhooks/twilio` },
     social: { ...metaStatus(), webhook: `${config.publicUrl}/api/webhooks/meta` },
@@ -203,8 +204,10 @@ export default async function api(app) {
     if (!loan) return notFound(reply);
     const f = pick(req.body || {}, LOAN_FIELDS);
     if (f.program && !PROGRAMS[f.program]) return reply.code(400).send({ error: 'Programa inválido' });
+    if ('client_type' in f && f.client_type && !CLIENT_TYPES[f.client_type]) return reply.code(400).send({ error: 'Tipo de cliente inválido' });
+    if ('escalation' in f && f.escalation && !ESCALATION[f.escalation]) return reply.code(400).send({ error: 'Nivel de escalación inválido' });
     update('loans', loan.id, f);
-    const labels = { app_date: 'Fecha de aplicación', le_sent_date: 'LE enviado', cd_sent_date: 'CD enviado', lock_expires: 'Rate lock vence', closing_date: 'Fecha de cierre', rate: 'Tasa', amount: 'Monto', program: 'Programa', lender: 'Lender' };
+    const labels = { client_type: 'Tipo de cliente', escalation: 'Escalación', app_date: 'Fecha de aplicación', le_sent_date: 'LE enviado', cd_sent_date: 'CD enviado', lock_expires: 'Rate lock vence', closing_date: 'Fecha de cierre', rate: 'Tasa', amount: 'Monto', program: 'Programa', lender: 'Lender' };
     const changed = Object.keys(f).filter((k) => String(loan[k] ?? '') !== String(f[k] ?? '') && labels[k]);
     if (changed.length) logActivity(loan.id, 'system', changed.map((k) => `${labels[k]}: ${loan[k] ?? '—'} → ${f[k] ?? '—'}`).join(' · '), { userId: req.user.id });
     if (f.program && f.program !== loan.program && req.body.reseed_checklist) seedChecklist(loan.id, f.program);
@@ -652,8 +655,8 @@ export default async function api(app) {
     const q = `%${String(req.query.q || '').trim()}%`;
     if (q.length < 4) return { loans: [], borrowers: [], partners: [] };
     return {
-      loans: db.prepare(`SELECT l.id, l.number, l.stage, l.status, l.program, l.amount, b.first_name || ' ' || b.last_name AS name, l.property_address FROM loans l JOIN borrowers b ON b.id = l.borrower_id
-        WHERE b.first_name || ' ' || b.last_name LIKE ? OR l.number LIKE ? OR l.property_address LIKE ? OR b.entity_name LIKE ? ORDER BY l.updated_at DESC LIMIT 8`).all(q, q, q, q),
+      loans: db.prepare(`SELECT l.id, l.number, l.stage, l.status, l.program, l.amount, l.lender_loan_number, b.first_name || ' ' || b.last_name AS name, l.property_address FROM loans l JOIN borrowers b ON b.id = l.borrower_id
+        WHERE b.first_name || ' ' || b.last_name LIKE ? OR l.number LIKE ? OR l.property_address LIKE ? OR b.entity_name LIKE ? OR l.lender_loan_number LIKE ? OR b.phone LIKE ? ORDER BY l.updated_at DESC LIMIT 8`).all(q, q, q, q, q, q),
       borrowers: db.prepare(`SELECT id, first_name || ' ' || last_name AS name, email, phone FROM borrowers WHERE first_name || ' ' || last_name LIKE ? OR email LIKE ? OR phone LIKE ? LIMIT 6`).all(q, q, q),
       partners: db.prepare('SELECT id, name, company, type FROM partners WHERE name LIKE ? OR company LIKE ? LIMIT 6').all(q, q),
     };

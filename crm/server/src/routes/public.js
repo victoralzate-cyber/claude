@@ -214,7 +214,7 @@ export default async function publicRoutes(app) {
     [/multifamily/i, { program: 'multifamily', occupancy: 'investment' }],
     [/construcci/i, { program: 'construction', occupancy: 'investment' }],
     [/heloc|equity/i, { program: 'refi', purpose: 'refi', occupancy: 'investment' }],
-    [/extranjero|aún no sé|aun no se/i, { program: 'dscr', occupancy: 'investment' }],
+    [/extranjero/i, { program: 'foreign_national', occupancy: 'investment' }], [/aún no sé|aun no se/i, { program: 'dscr', occupancy: 'investment' }],
     [/refinanc/i, { program: 'refi', purpose: 'refi' }],
     [/self-employed|1099/i, { program: 'bankstatement', employment: 'Self-employed / negocio propio' }],
     [/cr[eé]dito/i, { program: 'fha', sequence: 'credito' }],

@@ -66,6 +66,7 @@ export const PROGRAMS = {
   va: P('VA', 'Residencial'),
   usda: P('USDA', 'Residencial'),
   refi: P('Refinanciamiento / Cash-out', 'Residencial'),
+  heloc: P('HELOC / Home equity', 'Residencial'),
   bankstatement: P('Self-employed · Bank Statement', 'Non-QM'),
   p1099: P('1099 Income', 'Non-QM'),
   itin: P('ITIN', 'Non-QM'),
@@ -75,9 +76,29 @@ export const PROGRAMS = {
   construction: P('Nueva construcción', 'Inversión'),
   multifamily: P('Multifamily (5+)', 'Inversión'),
   commercial: P('Comercial / Mixed-use', 'Inversión'),
+  bridge: P('Bridge', 'Inversión'),
+  foreign_national: P('Foreign National (extranjero)', 'Inversión'),
 };
 for (const k of Object.keys(PROGRAMS)) PROGRAMS[k].docs = checklistKeys(k).map((d) => docText(d).name);
 
+// Regla Diamond: primary residence → Ruta A (Loan Factory, agency); any investment / rental → Ruta B (TVL Direct, Non-QM).
+export const ROUTES = { A: 'Ruta A · Loan Factory', B: 'Ruta B · TVL Direct' };
+export const routeOf = (program, occupancy) => (occupancy === 'investment' || PROGRAMS[program]?.group === 'Inversión' ? 'B' : 'A');
+export const CLIENT_TYPES = {
+  A: 'TYPE-A · Primer comprador residencial', B: 'TYPE-B · Dueño: refi / HELOC', C: 'TYPE-C · Inversionista doméstico', D: 'TYPE-D · Inversionista extranjero (FN)',
+  E: 'TYPE-E · Dueño de negocio residencial', F: 'TYPE-F · Partner / referido', G: 'TYPE-G · En riesgo / escalación', H: 'TYPE-H · Builder / desarrollador',
+};
+export const ESCALATION = { green: 'Verde', yellow: 'Amarillo', red: 'Rojo' };
+/** Suggested client type from the loan, when nobody picked one. */
+export function suggestType(l) {
+  if (l.program === 'foreign_national') return 'D';
+  if (l.program === 'construction' && l.occupancy === 'investment') return 'H';
+  if (routeOf(l.program, l.occupancy) === 'B') return 'C';
+  if (l.program === 'refi' || l.program === 'heloc' || l.purpose === 'refi') return 'B';
+  if (['bankstatement', 'p1099'].includes(l.program)) return 'E';
+  return 'A';
+}
+export const LENDER_CATEGORIES = { nonqm: 'Non-QM DSCR', hard: 'Hard Money (Fix & Flip, construcción, bridge, multifamily)', private: 'Private Money', commercial: 'Commercial', agency: 'Conventional (Loan Factory)' };
 export const LEAD_SOURCES = ['Facebook / Instagram Ads', 'Google', 'TikTok / YouTube', 'Referido de cliente', 'Realtor', 'Investy360', 'Web / Formulario', 'WhatsApp', 'Redes sociales (mensaje directo)', 'Evento / Seminario', 'Radio / TV', 'Otro'];
 export const PARTNER_TYPES = { realtor: 'Realtor', title: 'Title / Escrow', insurance: 'Seguros', cpa: 'CPA / Contador', builder: 'Builder / Contratista', appraiser: 'Appraiser', other: 'Otro' };
 export const ROLES = { admin: 'Administrador', lo: 'Loan Officer', processor: 'Processor', assistant: 'Asistente' }; // The website is managed from its own panel (/web/panel) with separate users.

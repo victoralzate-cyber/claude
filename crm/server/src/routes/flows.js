@@ -7,12 +7,32 @@ import { alertsFor, alertSettings, ALERT_DEFAULTS, ALERT_GROUPS, runAlerts } fro
 import { DEAL_ACTIONS, AUTO_KINDS, dealEvent, dealContact, enterDealStage, moveDeal, inOfficeHours } from '../flows.js';
 
 import { randomBytes } from 'node:crypto';
-import { STAGES, BASE_STAGES, applyStageConfig } from '../domain.js';
+import { listLenders } from '../lenders.js';
+import { LENDER_CATEGORIES } from '../domain.js';
+import { TVRE_FIELDS, TVRE_LOST, parseData, isTvre, runTvre, tvreLost, tvreSummary } from '../tvre.js';
+import { STAGES, BASE_STAGES, applyStageConfig, routeOf } from '../domain.js';
 
 const STAFF = requireUser();
 const MANAGERS = requireUser(['admin', 'lo']);
 const COLOR = /^#[0-9a-f]{6}$/i;
 const str = (v, n = 200) => String(v ?? '').trim().slice(0, n);
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** Merges TVRE field values into the deal's data, keeping only known keys with valid values. */
+function cleanData(input, prev = {}) {
+  const out = { ...prev };
+  if (!input || typeof input !== 'object') return out;
+  for (const f of TVRE_FIELDS) {
+    if (f.readonly || !(f.key in input)) continue;
+    const v = input[f.key];
+    if (v === '' || v == null) { delete out[f.key]; continue; }
+    if (f.type === 'select') { if (f.options.includes(v)) out[f.key] = v; }
+    else if (f.type === 'money' || f.type === 'pct') { const n = Number(v); if (Number.isFinite(n) && n >= 0 && (f.type === 'money' || n <= 100)) out[f.key] = n; }
+    else if (f.type === 'date') { if (DAY.test(v)) out[f.key] = v; }
+    else out[f.key] = str(v, 200);
+  }
+  return out;
+}
+const tvreTick = (id) => { try { runTvre({ dealId: Number(id) }); } catch (e) { console.error('tvre', e); } };
 const setSetting = (k, v) => db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(k, String(v));
 
 function autoFields(b, pipelineId) {
@@ -33,12 +53,14 @@ function autoFields(b, pipelineId) {
 }
 
 function dealRow(id) {
-  return db.prepare(`SELECT d.*, s.name AS stage_name, s.color AS stage_color, u.name AS owner_name,
+  const row = db.prepare(`SELECT d.*, s.name AS stage_name, s.color AS stage_color, u.name AS owner_name,
       COALESCE(b.first_name || ' ' || b.last_name, p.name) AS contact_name, COALESCE(b.phone, p.phone) AS contact_phone, COALESCE(b.email, p.email) AS contact_email,
       CASE WHEN d.borrower_id IS NOT NULL THEN 'borrower' WHEN d.partner_id IS NOT NULL THEN 'partner' END AS contact_kind,
-      (SELECT COUNT(*) FROM tasks t WHERE t.deal_id = d.id AND t.done_at IS NULL) AS open_tasks
+      (SELECT COUNT(*) FROM tasks t WHERE t.deal_id = d.id AND t.done_at IS NULL) AS open_tasks,
+      (SELECT number FROM loans l WHERE l.id = d.loan_id) AS loan_number
     FROM deals d LEFT JOIN pipeline_stages s ON s.id = d.stage_id LEFT JOIN users u ON u.id = d.owner_id
     LEFT JOIN borrowers b ON b.id = d.borrower_id LEFT JOIN partners p ON p.id = d.partner_id WHERE d.id = ?`).get(id);
+  return row && { ...row, data: parseData(row) };
 }
 
 export default async function flowRoutes(app) {
@@ -55,7 +77,8 @@ export default async function flowRoutes(app) {
     if (!p) return reply.code(404).send({ error: 'No existe' });
     const stages = db.prepare('SELECT * FROM pipeline_stages WHERE pipeline_id = ? ORDER BY position, id').all(p.id);
     const autos = db.prepare(`SELECT a.* FROM deal_automations a JOIN pipeline_stages s ON s.id = a.stage_id WHERE s.pipeline_id = ? ORDER BY a.days, a.id`).all(p.id);
-    return { ...p, stages: stages.map((s) => ({ ...s, automations: autos.filter((a) => a.stage_id === s.id) })), actions: DEAL_ACTIONS };
+    return { ...p, stages: stages.map((s) => ({ ...s, automations: autos.filter((a) => a.stage_id === s.id) })), actions: DEAL_ACTIONS,
+      tvre: p.kind === 'tvre' ? { fields: TVRE_FIELDS, lost: TVRE_LOST } : null };
   });
   app.post('/api/pipelines', { preHandler: MANAGERS }, async (req, reply) => {
     const name = str(req.body?.name, 80);
@@ -164,11 +187,14 @@ export default async function flowRoutes(app) {
       : partnerId ? db.prepare('SELECT name n FROM partners WHERE id = ?').get(partnerId)?.n : null;
     const title = str(b.title, 120) || contactName?.trim() || 'Nueva oportunidad';
     const owner = Number(b.owner_id) || req.user.id;
-    const id = db.prepare('INSERT INTO deals (pipeline_id, stage_id, title, borrower_id, partner_id, value, owner_id, notes) VALUES (?,?,?,?,?,?,?,?)')
-      .run(pipe.id, stage?.id ?? null, title, borrowerId, partnerId, Number(b.value) || null, owner, str(b.notes, 4000) || null).lastInsertRowid;
-    dealEvent(id, 'created', `Creada en ${pipe.name}`, req.user.id);
+    const tv = pipe.kind === 'tvre';
+    const loanId = tv && Number(b.loan_id) && db.prepare('SELECT id FROM loans WHERE id = ?').get(Number(b.loan_id)) ? Number(b.loan_id) : null;
+    const id = db.prepare('INSERT INTO deals (pipeline_id, stage_id, title, borrower_id, partner_id, value, owner_id, notes, data, loan_id) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .run(pipe.id, stage?.id ?? null, title, borrowerId, partnerId, Number(b.value) || null, owner, str(b.notes, 4000) || null, tv ? JSON.stringify(cleanData(b.data)) : null, loanId).lastInsertRowid;
+    dealEvent(id, 'created', `Creada en ${pipe.name}${loanId ? ' desde el préstamo' : ''}`, req.user.id);
     enterDealStage(Number(id), stage?.id, req.user.id);
     audit(req, 'create', 'deal', Number(id));
+    if (tv) tvreTick(id);
     return { id };
   });
   app.get('/api/deals/:id', { preHandler: STAFF }, async (req, reply) => {
@@ -187,6 +213,8 @@ export default async function flowRoutes(app) {
     const d = db.prepare('SELECT * FROM deals WHERE id = ?').get(req.params.id);
     if (!d) return reply.code(404).send({ error: 'No existe' });
     const b = req.body || {};
+    const tv = isTvre(d.pipeline_id);
+    if (tv && b.status === 'lost' && b.status !== d.status && !TVRE_LOST.includes(b.lost_reason)) return reply.code(400).send({ error: 'Elige el motivo de pérdida' });
     try {
       if (b.stage_id && Number(b.stage_id) !== d.stage_id) moveDeal(d.id, Number(b.stage_id), req.user.id);
     } catch (e) { return reply.code(400).send({ error: e.message }); }
@@ -197,9 +225,21 @@ export default async function flowRoutes(app) {
     if ('owner_id' in b) f.owner_id = Number(b.owner_id) || null;
     if ('borrower_id' in b) { f.borrower_id = Number(b.borrower_id) || null; if (f.borrower_id) f.partner_id = null; }
     if ('partner_id' in b && !f.borrower_id) { f.partner_id = Number(b.partner_id) || null; if (f.partner_id) f.borrower_id = null; }
-    if ('status' in b && ['open', 'won', 'lost'].includes(b.status) && b.status !== d.status) {
+    if (tv && b.data) {
+      const data = cleanData(b.data, parseData(d));
+      f.data = JSON.stringify(data);
+      // a sale price or commission changed after closing: recompute the net commission
+      if (d.status === 'won') {
+        const price = data.precio_final ?? data.precio_oferta;
+        if (data.comision_monto == null && price != null && data.comision_porcentaje != null) data.comision_monto = Math.round(price * data.comision_porcentaje) / 100;
+        if (data.comision_monto != null) data.comision_neta = Math.round(data.comision_monto * (1 - (data.split_broker || 0) / 100) * 100) / 100;
+        f.data = JSON.stringify(data);
+      }
+    }
+    if (tv && 'loan_id' in b) f.loan_id = Number(b.loan_id) && db.prepare('SELECT id FROM loans WHERE id = ?').get(Number(b.loan_id)) ? Number(b.loan_id) : null;
+    if ('status' in b && ['open', 'won', 'lost', ...(tv ? ['paused'] : [])].includes(b.status) && b.status !== d.status) {
       f.status = b.status; f.lost_reason = b.status === 'lost' ? str(b.lost_reason) || null : null;
-      dealEvent(d.id, 'status', b.status === 'won' ? '🏆 Marcada como ganada' : b.status === 'lost' ? `Marcada como perdida${f.lost_reason ? ': ' + f.lost_reason : ''}` : 'Reabierta', req.user.id);
+      dealEvent(d.id, 'status', b.status === 'won' ? '🏆 Marcada como ganada' : b.status === 'lost' ? `Marcada como perdida${f.lost_reason ? ': ' + f.lost_reason : ''}` : b.status === 'paused' ? '⏸️ En pausa' : 'Reabierta', req.user.id);
       if (b.status !== 'open') db.prepare("UPDATE deal_jobs SET done_at = datetime('now'), result = 'cancelada: cerrada' WHERE deal_id = ? AND done_at IS NULL").run(d.id);
       else enterDealStage(d.id, d.stage_id, req.user.id);
     }
@@ -207,6 +247,11 @@ export default async function flowRoutes(app) {
       const keys = Object.keys(f);
       db.prepare(`UPDATE deals SET ${keys.map((k) => `${k} = @${k}`).join(', ')}, updated_at = datetime('now') WHERE id = @id`).run({ ...f, id: d.id });
       if (f.owner_id && f.owner_id !== d.owner_id) dealEvent(d.id, 'owner', 'Cambió el responsable', req.user.id);
+      if (f.loan_id && f.loan_id !== d.loan_id) dealEvent(d.id, 'note', 'Préstamo vinculado', req.user.id);
+    }
+    if (tv) {
+      if (f.status === 'lost') try { tvreLost(d.id, f.lost_reason); } catch (e) { console.error('tvre lost', e); }
+      tvreTick(d.id);
     }
     return { ok: true };
   });
@@ -228,6 +273,64 @@ export default async function flowRoutes(app) {
   app.delete('/api/deals/:id', { preHandler: STAFF }, async (req) => {
     db.prepare('DELETE FROM deals WHERE id = ?').run(req.params.id);
     audit(req, 'delete', 'deal', Number(req.params.id));
+    return { ok: true };
+  });
+  app.get('/api/tvre/summary', { preHandler: STAFF }, async (req, reply) => {
+    const pid = Number(req.query.pipeline) || db.prepare("SELECT id FROM pipelines WHERE kind = 'tvre' ORDER BY id LIMIT 1").get()?.id;
+    if (!pid || !isTvre(pid)) return reply.code(404).send({ error: 'No hay pipeline TVRE' });
+    return tvreSummary(pid);
+  });
+  // Reverse cross-sell: a TVL client who also needs an agent → TVRE opportunity linked to the loan.
+  app.post('/api/loans/:id/tvre', { preHandler: STAFF }, async (req, reply) => {
+    const l = db.prepare("SELECT l.*, b.first_name || ' ' || b.last_name AS name FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.id = ?").get(req.params.id);
+    if (!l) return reply.code(404).send({ error: 'No existe' });
+    const pipe = db.prepare("SELECT id FROM pipelines WHERE kind = 'tvre' ORDER BY id LIMIT 1").get();
+    if (!pipe) return reply.code(400).send({ error: 'No hay pipeline TVRE' });
+    const had = db.prepare("SELECT id FROM deals WHERE pipeline_id = ? AND (loan_id = ? OR borrower_id = ?) AND status IN ('open','paused')").get(pipe.id, l.id, l.borrower_id);
+    if (had) return { id: had.id, pipeline_id: pipe.id, existed: true };
+    const stage = db.prepare("SELECT id FROM pipeline_stages WHERE pipeline_id = ? ORDER BY position, id LIMIT 1").get(pipe.id);
+    const inv = l.occupancy === 'investment';
+    const data = cleanData({ tipo_operacion: inv ? 'Inversionista' : 'Comprador', objetivo: inv ? undefined : 'Vivienda principal', fuente: 'Lead to Loan',
+      financiamiento: routeOf(l.program, l.occupancy) === 'B' ? 'TVL (Non-QM)' : 'Loan Factory',
+      preaprobacion_estado: ['preapproved', 'contract', 'processing', 'underwriting', 'conditional', 'ctc'].includes(l.stage) ? 'Aprobada' : 'En proceso', presupuesto_max: l.purchase_price || undefined });
+    data.vos_id = l.number;
+    const owner = Number(req.body?.owner_id) || req.user.id;
+    const id = db.prepare('INSERT INTO deals (pipeline_id, stage_id, title, borrower_id, value, owner_id, data, loan_id) VALUES (?,?,?,?,?,?,?,?)')
+      .run(pipe.id, stage.id, String(l.name).trim(), l.borrower_id, l.purchase_price || null, owner, JSON.stringify(data), l.id).lastInsertRowid;
+    dealEvent(id, 'created', `Creada desde el préstamo ${l.number} (cross-sell inverso)`, req.user.id);
+    enterDealStage(Number(id), stage.id, req.user.id);
+    audit(req, 'create', 'deal', Number(id), { from_loan: l.id });
+    return { id: Number(id), pipeline_id: pipe.id };
+  });
+  // ---------- lenders catalog ----------
+  app.get('/api/lenders', { preHandler: STAFF }, async (req) => ({ lenders: listLenders(req.query.all === '1'), categories: LENDER_CATEGORIES }));
+  const lenderFields = (b) => {
+    const name = str(b.name, 120);
+    if (!name) throw new Error('Escribe el nombre del lender');
+    return { name, category: LENDER_CATEGORIES[b.category] ? b.category : 'nonqm', programs: str(b.programs, 600) || null, notes: str(b.notes, 3000) || null,
+      restrictions: str(b.restrictions, 2000) || null, foreign_national: b.foreign_national ? 1 : 0, website: /^https?:\/\//i.test(str(b.website, 300)) ? str(b.website, 300) : null,
+      contact: str(b.contact, 300) || null, active: b.active === false || b.active === 0 ? 0 : 1 };
+  };
+  app.post('/api/lenders', { preHandler: MANAGERS }, async (req, reply) => {
+    let f; try { f = lenderFields(req.body || {}); } catch (e) { return reply.code(400).send({ error: e.message }); }
+    if (db.prepare('SELECT 1 FROM lenders WHERE lower(name) = lower(?)').get(f.name)) return reply.code(400).send({ error: 'Ya existe un lender con ese nombre' });
+    const pos = (db.prepare('SELECT MAX(position) m FROM lenders').get().m ?? -1) + 1;
+    const id = db.prepare('INSERT INTO lenders (name, category, programs, notes, restrictions, foreign_national, website, contact, active, position) VALUES (@name,@category,@programs,@notes,@restrictions,@foreign_national,@website,@contact,@active,@pos)').run({ ...f, pos }).lastInsertRowid;
+    audit(req, 'create', 'lender', Number(id));
+    return { id: Number(id) };
+  });
+  app.patch('/api/lenders/:id', { preHandler: MANAGERS }, async (req, reply) => {
+    const cur = db.prepare('SELECT * FROM lenders WHERE id = ?').get(req.params.id);
+    if (!cur) return reply.code(404).send({ error: 'No existe' });
+    let f; try { f = lenderFields({ ...cur, ...(req.body || {}) }); } catch (e) { return reply.code(400).send({ error: e.message }); }
+    db.prepare('UPDATE lenders SET name=@name, category=@category, programs=@programs, notes=@notes, restrictions=@restrictions, foreign_national=@foreign_national, website=@website, contact=@contact, active=@active WHERE id=@id').run({ ...f, id: cur.id });
+    if (f.name !== cur.name) db.prepare('UPDATE loans SET lender = ? WHERE lender = ?').run(f.name, cur.name);
+    audit(req, 'update', 'lender', cur.id);
+    return { ok: true };
+  });
+  app.delete('/api/lenders/:id', { preHandler: MANAGERS }, async (req) => {
+    db.prepare('DELETE FROM lenders WHERE id = ?').run(req.params.id);
+    audit(req, 'delete', 'lender', Number(req.params.id));
     return { ok: true };
   });
   app.get('/api/deals-for-contact', { preHandler: STAFF }, async (req) => {
@@ -292,7 +395,8 @@ export default async function flowRoutes(app) {
     for (const k of Object.keys(ALERT_DEFAULTS)) {
       if (!(k in b)) continue;
       let v = String(b[k] ?? '').trim();
-      if (k === 'alert_off') v = v.split(',').filter((x) => ALERT_GROUPS.some((g) => g.key === x)).join(',');
+      if (k === 'licensed_states') v = [...new Set(v.toUpperCase().split(/[\s,]+/).filter((x) => /^[A-Z]{2}$/.test(x)))].join(',');
+      else if (k === 'alert_off') v = v.split(',').filter((x) => ALERT_GROUPS.some((g) => g.key === x)).join(',');
       else if (['alert_appt_minutes', 'alert_lead_minutes'].includes(k)) v = v.split(',').map((x) => Math.round(Number(x))).filter((x) => x > 0 && x <= 1440).join(',');
       else if (['alert_digest_email', 'alert_afternoon'].includes(k)) v = b[k] === true || v === '1' ? '1' : '0';
       else v = String(Math.max(0, Math.min(k === 'alert_digest_hour' ? 23 : 720, Math.round(Number(v) || 0))));

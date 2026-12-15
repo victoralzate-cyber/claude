@@ -230,7 +230,7 @@ const sqlTime = (ms) => new Date(ms).toISOString().replace('T', ' ').slice(0, 19
 const parseSql = (t) => new Date(t.replace(' ', 'T') + 'Z').getTime();
 const stepsOf = (key) => db.prepare('SELECT * FROM sequence_steps WHERE seq_key = ? ORDER BY delay_minutes, ord, id').all(key);
 
-const INVESTOR = ['dscr', 'str', 'fixflip', 'construction', 'multifamily', 'commercial'];
+const INVESTOR = ['dscr', 'str', 'fixflip', 'construction', 'multifamily', 'commercial', 'bridge', 'foreign_national'];
 /** Long-term nurture fits the client: investors and refinances get their own content. */
 function routeKey(loanId, key) {
   if (!['nutricion', 'reactivacion'].includes(key)) return key;

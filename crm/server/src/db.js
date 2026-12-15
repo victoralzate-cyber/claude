@@ -331,6 +331,22 @@ const MIGRATIONS = [
   ALTER TABLE tasks ADD COLUMN kind TEXT NOT NULL DEFAULT 'todo';
   CREATE TABLE alert_log (user_id INTEGER NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (user_id, kind, ref));
   `,
+  // 16: backup processor, client type A–H + escalation, lenders catalog, TVRE (real estate) pipeline data
+  `
+  ALTER TABLE loans ADD COLUMN processor2_id INTEGER REFERENCES users(id) ON DELETE SET NULL;
+  ALTER TABLE loans ADD COLUMN client_type TEXT;
+  ALTER TABLE loans ADD COLUMN escalation TEXT;
+  CREATE TABLE lenders (
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'nonqm', programs TEXT, notes TEXT, restrictions TEXT,
+    foreign_national INTEGER NOT NULL DEFAULT 0, website TEXT, contact TEXT, active INTEGER NOT NULL DEFAULT 1, position INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  ALTER TABLE pipelines ADD COLUMN kind TEXT;
+  ALTER TABLE pipeline_stages ADD COLUMN key TEXT;
+  ALTER TABLE deals ADD COLUMN data TEXT;
+  ALTER TABLE deals ADD COLUMN loan_id INTEGER REFERENCES loans(id) ON DELETE SET NULL;
+  CREATE TABLE deal_flags (deal_id INTEGER NOT NULL REFERENCES deals(id) ON DELETE CASCADE, kind TEXT NOT NULL, ref TEXT NOT NULL DEFAULT '', at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (deal_id, kind, ref));
+  `,
 ];
 
 function migrate() {

@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { NavLink, Route, Routes, Navigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { User, Shield, Building2, Users, MessageSquareText, Zap, Globe, ScrollText, Plus, Trash2, Copy, KeyRound, CheckCircle2, Sparkles, DatabaseBackup, Download, Bot, Reply } from 'lucide-react';
+import { User, Shield, Building2, Users, MessageSquareText, Zap, Globe, ScrollText, Plus, Trash2, Copy, KeyRound, CheckCircle2, Sparkles, DatabaseBackup, Download, Bot, Reply, Landmark, Pencil } from 'lucide-react';
 import { api } from '../lib/api';
 import { useMeta, useSession, stageName } from '../lib/session';
 import { fdatetime, relTime } from '../lib/format';
-import { Badge, Button, Card, CardHeader, Field, Input, Modal, PageLoader, Select, Textarea, copyText, useConfirm, useToast } from '../components/ui';
+import { Badge, Button, Card, CardHeader, Field, Input, Modal, PageLoader, Select, Switch, Textarea, copyText, useConfirm, useToast } from '../components/ui';
 import { PageHeader } from '../components/bits';
 import { useAi, AiInboxSettings } from '../components/ai';
 import type { Automation, Template, User as U } from '../lib/types';
@@ -25,6 +25,7 @@ export default function Settings() {
     { to: 'automations', label: 'Automatizaciones', icon: Zap, show: staff },
     { to: 'autoreplies', label: 'Respuestas automáticas', icon: Reply, show: staff },
     { to: 'leadform', label: 'Formulario web', icon: Globe, show: staff },
+    { to: 'lenders', label: 'Lenders', icon: Landmark, show: staff },
     { to: 'system', label: 'IA y respaldos', icon: DatabaseBackup, show: admin },
     { to: 'audit', label: 'Auditoría', icon: ScrollText, show: admin },
   ].filter((n) => n.show);
@@ -50,6 +51,7 @@ export default function Settings() {
             {staff && <Route path="automations" element={<Automations canEdit={manager} />} />}
             {staff && <Route path="autoreplies" element={<AutoReplies canEdit={manager} />} />}
             {staff && <Route path="leadform" element={<LeadForm />} />}
+            {staff && <Route path="lenders" element={<Lenders canEdit={manager} />} />}
             {admin && <Route path="system" element={<SystemTab />} />}
             {admin && <Route path="audit" element={<Audit />} />}
             <Route path="*" element={<Navigate to="profile" replace />} />
@@ -160,6 +162,7 @@ function Company() {
           <Field label="NMLS de la empresa"><Input value={f.company_nmls ?? ''} onChange={s('company_nmls')} /></Field>
           <Field label="Sitio web"><Input value={f.company_website ?? ''} onChange={s('company_website')} /></Field>
           <Field label="Dirección" className="sm:col-span-2"><Input value={f.company_address ?? ''} onChange={s('company_address')} /></Field>
+          <Field label="Estados con licencia" className="sm:col-span-2" hint="Separados por coma (ej. GA, FL, NC, TN). Si un préstamo tiene la propiedad en otro estado, sale una alarma roja."><Input value={f.licensed_states ?? 'GA,FL,NC,TN'} onChange={(e) => setF({ ...f, licensed_states: e.target.value.toUpperCase() })} /></Field>
           <Field label="Aviso legal (disclaimer)" className="sm:col-span-2" hint="Revísalo con compliance de tu compañía. Incluye NMLS y Equal Housing Opportunity."><Textarea rows={3} value={f.disclaimer ?? ''} onChange={s('disclaimer')} /></Field>
         </div>
       </Card>
@@ -626,5 +629,70 @@ function SystemTab() {
         </div>
       </Card>
     </div>
+  );
+}
+
+type Lender = { id: number; name: string; category: string; programs?: string; notes?: string; restrictions?: string; foreign_national: number; website?: string; contact?: string; active: number; active_loans: number };
+function Lenders({ canEdit }: { canEdit: boolean }) {
+  const qc = useQueryClient(); const toast = useToast(); const confirm = useConfirm();
+  const { data, refetch } = useQuery<{ lenders: Lender[]; categories: Record<string, string> }>({ queryKey: ['lenders-all'], queryFn: () => api.get('/api/lenders?all=1') });
+  const [edit, setEdit] = useState<Partial<Lender> | null>(null);
+  const [q, setQ] = useState('');
+  const done = () => { refetch(); qc.invalidateQueries({ queryKey: ['meta'] }); };
+  async function save() {
+    try {
+      if (edit?.id) await api.patch(`/api/lenders/${edit.id}`, edit); else await api.post('/api/lenders', edit);
+      toast('Lender guardado'); setEdit(null); done();
+    } catch (e: any) { toast(e.message, 'error'); }
+  }
+  if (!data) return <PageLoader />;
+  const s = q.trim().toLowerCase();
+  const rows = data.lenders.filter((l) => !s || `${l.name} ${l.programs ?? ''} ${l.notes ?? ''} ${l.restrictions ?? ''}`.toLowerCase().includes(s));
+  return (
+    <Card>
+      <CardHeader title="Catálogo de lenders" subtitle="Qué lender toma cada escenario. Aparece como sugerencia al escribir el lender en un préstamo." action={canEdit && <Button size="sm" variant="primary" icon={<Plus className="size-4" />} onClick={() => setEdit({ category: 'nonqm', active: 1, foreign_national: 0 })}>Agregar</Button>} />
+      <div className="px-5 pb-5">
+        <Input placeholder="Buscar por nombre, programa o restricción (ej. Foreign National, STR, NV)…" value={q} onChange={(e) => setQ(e.target.value)} className="mb-4" />
+        {Object.entries(data.categories).map(([cat, label]) => {
+          const list = rows.filter((l) => l.category === cat);
+          if (!list.length) return null;
+          return (
+            <div key={cat} className="mb-5">
+              <div className="mb-2 text-xs font-bold tracking-wide text-stone-500 uppercase">{label}</div>
+              <div className="space-y-2">{list.map((l) => (
+                <div key={l.id} className={clsx('rounded-xl p-3 ring-1 ring-stone-200', !l.active && 'opacity-50')}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold">{l.name}</span>
+                    {!!l.foreign_national && <Badge tone="blue">Foreign National</Badge>}
+                    {!l.active && <Badge>Inactivo</Badge>}
+                    {l.active_loans > 0 && <span className="text-xs text-stone-500">{l.active_loans} préstamo(s) activos</span>}
+                    {l.website && <a href={l.website} target="_blank" rel="noreferrer" className="text-xs text-gold-700 hover:underline">Sitio</a>}
+                    {canEdit && <span className="ml-auto flex gap-1">
+                      <Button size="sm" variant="ghost" icon={<Pencil className="size-3.5" />} onClick={() => setEdit(l)}>Editar</Button>
+                      <Button size="sm" variant="ghost" className="text-red-600" icon={<Trash2 className="size-3.5" />} onClick={async () => { if (await confirm({ title: `¿Borrar ${l.name}?`, text: 'Los préstamos que lo usan conservan el nombre.', danger: true, confirm: 'Borrar' })) { await api.del(`/api/lenders/${l.id}`); done(); } }} />
+                    </span>}
+                  </div>
+                  {l.programs && <p className="mt-1 text-sm text-stone-700"><b>Programas:</b> {l.programs}</p>}
+                  {l.notes && <p className="mt-1 text-sm text-stone-600">{l.notes}</p>}
+                  {l.restrictions && <p className="mt-1 text-sm text-red-700">⚠️ {l.restrictions}</p>}
+                </div>))}</div>
+            </div>);
+        })}
+        <p className="text-xs text-stone-500">Las guías de cada lender cambian seguido: confirma siempre con el Account Executive antes de presentar un préstamo.</p>
+      </div>
+      <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Editar lender' : 'Nuevo lender'} size="lg" footer={<><Button onClick={() => setEdit(null)}>Cancelar</Button><Button variant="primary" onClick={save}>Guardar</Button></>}>
+        {edit && <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Nombre"><Input value={edit.name ?? ''} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
+          <Field label="Categoría"><Select value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })}>{Object.entries(data.categories).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+          <Field label="Programas" className="sm:col-span-2"><Input value={edit.programs ?? ''} onChange={(e) => setEdit({ ...edit, programs: e.target.value })} /></Field>
+          <Field label="Notas (montos, DSCR, LTV…)" className="sm:col-span-2"><Textarea rows={3} value={edit.notes ?? ''} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></Field>
+          <Field label="Restricciones (estados, perfiles que no acepta)" className="sm:col-span-2"><Textarea rows={2} value={edit.restrictions ?? ''} onChange={(e) => setEdit({ ...edit, restrictions: e.target.value })} /></Field>
+          <Field label="Sitio web"><Input value={edit.website ?? ''} placeholder="https://" onChange={(e) => setEdit({ ...edit, website: e.target.value })} /></Field>
+          <Field label="Contacto (Account Executive)" hint="Nombre o canal; no guardes contraseñas"><Input value={edit.contact ?? ''} onChange={(e) => setEdit({ ...edit, contact: e.target.value })} /></Field>
+          <label className="flex items-center gap-2 text-sm"><Switch on={!!edit.foreign_national} onChange={(v) => setEdit({ ...edit, foreign_national: v ? 1 : 0 })} label={false} />Acepta Foreign National</label>
+          <label className="flex items-center gap-2 text-sm"><Switch on={edit.active !== 0} onChange={(v) => setEdit({ ...edit, active: v ? 1 : 0 })} label={false} />Activo</label>
+        </div>}
+      </Modal>
+    </Card>
   );
 }

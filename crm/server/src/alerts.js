@@ -7,6 +7,9 @@ import { notifyUser, loanCompliance, APPT_KINDS } from './pro.js';
 import { sendNotice } from './notify.js';
 import { inOfficeHours } from './flows.js';
 import { STAGES } from './domain.js';
+import { tvreAlerts } from './tvre.js';
+import { channelsAvailable } from './notify.js';
+import { config as cfg } from './config.js';
 
 const sqlAt = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 const toMs = (utc) => new Date(String(utc).replace(' ', 'T') + 'Z').getTime();
@@ -26,7 +29,7 @@ export function localToMs(date, time, tz = tzOf()) {
 const hhmm = (ms, tz = tzOf()) => new Intl.DateTimeFormat('es-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date(ms));
 const fmtTime = (t) => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
 
-export const ALERT_DEFAULTS = { alert_appt_minutes: '60,10', alert_task_lead: '10', alert_lead_minutes: '5,30,120', alert_reply_hours: '2', alert_digest_hour: '8', alert_digest_email: '1', alert_afternoon: '1', alert_deal_stale_days: '14', alert_loan_stale_days: '10', alert_preapproval_days: '75', alert_off: '' };
+export const ALERT_DEFAULTS = { alert_appt_minutes: '60,10', alert_task_lead: '10', alert_lead_minutes: '5,30,120', alert_reply_hours: '2', alert_digest_hour: '8', alert_digest_email: '1', alert_afternoon: '1', alert_deal_stale_days: '14', alert_loan_stale_days: '10', alert_preapproval_days: '75', alert_off: '', licensed_states: 'GA,FL,NC,TN' };
 // Every kind of alert belongs to a group the team can switch off (setting alert_off, comma list).
 export const ALERT_GROUPS = [
   { key: 'appt', label: '📅 Citas', help: 'Antes de cada cita y después para marcar cómo te fue' },
@@ -40,10 +43,13 @@ export const ALERT_GROUPS = [
   { key: 'docs', label: '📥 Documentos y condiciones', help: 'Documentos que subió el cliente sin revisar y condiciones pendientes cerca del cierre' },
   { key: 'signature', label: '✍️ Firmas pendientes', help: 'Documentos enviados a firmar hace más de 3 días' },
   { key: 'deal', label: '🗂 Oportunidades quietas', help: 'Deals de otros pipelines que no se mueven' },
+  { key: 'tvre', label: '🏠 Real Estate (TVRE)', help: 'Due diligence, acuerdos por vencer y cierres de la parte inmobiliaria' },
+  { key: 'license', label: '🗺️ Estado sin licencia', help: 'Préstamos con propiedad en un estado donde no tienes licencia' },
+  { key: 'health', label: '🩺 Salud del sistema', help: 'Solo administradores: email/SMS sin configurar, respaldo atrasado, mensajes que fallaron' },
   { key: 'digest', label: '☀️ Resumen de la mañana', help: 'Push y correo con todo lo del día' },
 ];
 const GROUP_OF = (kind) => kind.startsWith('appt') ? 'appt' : kind.startsWith('task') || kind === 'afternoon' ? 'task' : kind.startsWith('lead') ? 'lead'
-  : kind === 'unanswered' ? 'reply' : kind === 'digest' ? 'digest' : kind === 'closing_overdue' ? 'closing' : kind === 'docs_review' || kind === 'conditions' ? 'docs' : kind;
+  : kind === 'unanswered' ? 'reply' : kind === 'digest' ? 'digest' : kind === 'closing_overdue' ? 'closing' : kind === 'docs_review' || kind === 'conditions' ? 'docs' : kind.startsWith('health') ? 'health' : kind;
 const alertOff = (kind) => String(getSettings().alert_off || '').split(',').includes(GROUP_OF(kind));
 export const alertSettings = () => { const s = getSettings(); return Object.fromEntries(Object.keys(ALERT_DEFAULTS).map((k) => [k, s[k] ?? ALERT_DEFAULTS[k]])); };
 const nums = (v) => String(v || '').split(',').map(Number).filter((n) => n > 0).sort((a, b) => b - a);
@@ -109,6 +115,17 @@ export function alertsFor(userId) {
     const mins = Math.round((now - toMs(l.created_at)) / 60e3);
     push(mins >= 30 ? 'danger' : 'warn', 'lead_uncontacted', `Lead sin contactar: ${l.first_name} ${l.last_name}`.trimEnd(), `Llegó hace ${mins < 60 ? mins + ' min' : mins < 1440 ? Math.round(mins / 60) + ' h' : Math.round(mins / 1440) + ' días'} · llámalo ya`, `/loans/${l.id}`, l.created_at);
   }
+  // follow-up SLA by lead score: hot (65+) 2 hours, warm (40–64) 5 days, cold (<40) 60 days since the last contact
+  const SLA = [[65, 2 / 24, 'danger', '🔥 caliente: 2 horas'], [40, 5, 'warn', 'tibio: 5 días'], [0, 60, 'info', 'frío: 60 días']];
+  for (const l of db.prepare(`SELECT l.id, l.lead_score, l.created_at, b.first_name, b.last_name,
+      (SELECT MAX(a.created_at) FROM activities a WHERE a.loan_id = l.id AND a.user_id IS NOT NULL AND a.type IN ('call','whatsapp','sms','email','meeting','messenger','instagram')) AS last_touch
+      FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.status = 'active' AND l.stage IN ('lead','prequal') AND l.lead_score IS NOT NULL
+      AND (l.lo_id = ? OR (? AND l.lo_id IS NULL))`).all(userId, isAdmin ? 1 : 0)) {
+    if (!l.last_touch) continue; // never contacted: the "lead sin contactar" alarm covers it
+    const [, limit, level, label] = SLA.find(([min]) => l.lead_score >= min);
+    const since = (now - toMs(l.last_touch)) / 864e5;
+    if (since > limit) push(level, 'lead_sla', `Seguimiento vencido (${label}): ${l.first_name} ${l.last_name || ''}`.trimEnd(), `Puntaje ${l.lead_score}/100 · último contacto hace ${since < 1 ? Math.round(since * 24) + ' h' : Math.round(since) + ' días'}`, `/loans/${l.id}`, l.last_touch);
+  }
   // client messages nobody answered
   const replyH = Number(alertSettings().alert_reply_hours) || 2;
   for (const m of db.prepare(UNANSWERED).all()) {
@@ -160,8 +177,37 @@ export function alertsFor(userId) {
       WHERE d.status = 'open' AND d.owner_id = ? AND d.stage_changed_at < datetime('now', ?) ORDER BY d.stage_changed_at LIMIT 10`).all(userId, `-${staleDays} days`)) {
     push('info', 'deal_stale', `Sin avanzar: ${d.title}`, `${Math.round((now - toMs(d.stage_changed_at)) / 864e5)} días en “${d.stage}”`, `/pipeline?p=${d.pipeline_id}&deal=${d.id}`, d.stage_changed_at);
   }
+  // real estate (TVRE)
+  try { for (const x of tvreAlerts(userId, isAdmin)) push(x.level, x.kind, x.title, x.body, x.url, x.at); } catch (e) { console.error('tvre alerts', e); }
+  // licensed states (Ajustes → Empresa)
+  const lic = licensedStates();
+  if (lic.length) {
+    for (const r of db.prepare(`SELECT l.id, l.property_state, l.created_at, b.first_name, b.last_name FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE ${myLoans} AND l.property_state IS NOT NULL AND trim(l.property_state) != ''`).all(userId, userId, isAdmin ? 1 : 0)) {
+      const st = String(r.property_state).trim().toUpperCase();
+      if (!lic.includes(st)) push('danger', 'license', `Estado sin licencia (${st}): ${who2(r)}`, `Licencias: ${lic.join(', ')}. Refiérelo o confirma con compliance antes de avanzar`, `/loans/${r.id}`, r.created_at);
+    }
+  }
+  // system health (admins)
+  if (isAdmin) for (const h of healthItems()) push(h.level, h.kind, h.title, h.body, h.url);
   const rank = { danger: 0, warn: 1, info: 2 };
   return out.sort((a, b) => rank[a.level] - rank[b.level] || String(a.at || '').localeCompare(String(b.at || '')));
+}
+
+export const licensedStates = () => String(getSettings().licensed_states ?? ALERT_DEFAULTS.licensed_states).toUpperCase().split(/[\s,]+/).filter((x) => /^[A-Z]{2}$/.test(x));
+
+/** Integrations health: what is not configured or failing. Shown to admins and sent once a month. */
+export function healthItems() {
+  const out = [];
+  const ch = channelsAvailable();
+  if (!ch.email) out.push({ level: 'warn', kind: 'health_email', title: 'Email sin configurar', body: 'Las secuencias y avisos por correo no salen. Configura SMTP en Entorno de Easypanel', url: '/settings' });
+  if (!ch.sms && !ch.whatsapp) out.push({ level: 'info', kind: 'health_sms', title: 'SMS / WhatsApp sin configurar', body: 'Solo funcionan email y push. Configura Twilio o Meta en Entorno', url: '/settings' });
+  let last = null; try { last = JSON.parse(getSettings().backup_last || 'null'); } catch { /* none */ }
+  if (!last || Date.now() - new Date(last.at).getTime() > 2 * 864e5) out.push({ level: 'danger', kind: 'health_backup', title: 'Respaldo atrasado', body: last ? `Último respaldo: ${String(last.at).slice(0, 10)}` : 'Aún no hay respaldos', url: '/settings' });
+  else if (String(last.remote || '').startsWith('error')) out.push({ level: 'warn', kind: 'health_backup', title: 'El respaldo externo (S3) falló', body: String(last.remote).slice(0, 140), url: '/settings' });
+  const failed = db.prepare("SELECT COUNT(*) n FROM messages WHERE status = 'not_sent' AND created_at > datetime('now','-1 day')").get().n;
+  if (failed >= 3) out.push({ level: 'warn', kind: 'health_messages', title: `${failed} mensajes no se enviaron en 24 h`, body: 'Revisa credenciales o saldo del proveedor', url: '/inbox' });
+  if (!cfg.ai?.enabled) out.push({ level: 'info', kind: 'health_ai', title: 'IA sin configurar', body: 'Agrega ANTHROPIC_API_KEY en Entorno para el asistente y la lectura de documentos', url: '/settings' });
+  return out;
 }
 
 // ---------------------------------------------------------------- the minute-by-minute engine
@@ -224,6 +270,15 @@ export async function runAlerts() {
   }
   // 6) morning summary (push + email) and 7) afternoon check
   const hour = localHour(tz);
+  // monthly integrations check (and right away if a backup is late)
+  if (hour >= 9 && hour < 12) {
+    const items = healthItems();
+    for (const ad of admins()) {
+      if (await once(ad, 'health_month', today.slice(0, 7), { title: items.length ? `🩺 Revisión mensual: ${items.length} punto(s) por atender` : '🩺 Revisión mensual: todo en orden', body: items.map((i) => i.title).join(' · ') || 'Email, mensajes y respaldos funcionando', url: '/' })) sent++;
+      const late = items.find((i) => i.kind === 'health_backup' && i.level === 'danger');
+      if (late && await once(ad, 'health_backup', today, { title: '🩺 Respaldo atrasado', body: late.body, url: '/settings' })) sent++;
+    }
+  }
   if (hour >= (Number(a.alert_digest_hour) || 8) && hour < 12) for (const u of staff()) sent += await morningSummary(u, today, a);
   if (a.alert_afternoon !== '0' && hour >= 14 && hour < 18) {
     for (const u of staff()) {

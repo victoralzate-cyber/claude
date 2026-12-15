@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import {
   ArrowLeft, Phone, Mail, MessageCircle, Link2, Copy, MoreHorizontal, Upload, Download, Trash2, Plus, Eye, EyeOff, ShieldCheck, Send,
-  Check, FileText, StickyNote, PhoneCall, Users, ExternalLink, PauseCircle, XCircle, PlayCircle, Sparkles, RefreshCw, Lock, Paperclip, BookOpen } from 'lucide-react';
+  Check, FileText, StickyNote, PhoneCall, Users, ExternalLink, PauseCircle, XCircle, PlayCircle, Sparkles, RefreshCw, Lock, Paperclip, BookOpen, Home } from 'lucide-react';
 import { api } from '../lib/api';
 import { useMeta, programName, stageName, useSession } from '../lib/session';
 import { fmtTime, money, pct, fdate, fdatetime, relTime, daysUntil, fullName, fileSize, waLink, formatPhone, todayStr } from '../lib/format';
@@ -67,12 +67,15 @@ export default function LoanDetail() {
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-start gap-4 p-5 sm:p-6">
           <Avatar name={name} size="lg" />
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-[300px]">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-[26px] leading-tight font-extrabold">{name}</h1>
               <StageBadge stage={l.stage} status={l.status} />
               {(l as any).lead_score != null && <Badge tone={(l as any).lead_score >= 65 ? 'red' : (l as any).lead_score >= 40 ? 'amber' : 'gray'}>{(l as any).lead_score >= 65 ? '🔥 ' : ''}Puntaje {(l as any).lead_score}</Badge>}
               {l.priority === 'high' && <Badge tone="red">Prioridad alta</Badge>}
+              <Badge tone={routeOf(meta, l) === 'B' ? 'blue' : 'gold'}>{meta?.routes?.[routeOf(meta, l)] || `Ruta ${routeOf(meta, l)}`}</Badge>
+              {l.client_type && <Badge tone="gray">TYPE-{l.client_type}</Badge>}
+              {l.escalation && <Badge tone={l.escalation === 'red' ? 'red' : l.escalation === 'yellow' ? 'amber' : 'green'}>● {meta?.escalation?.[l.escalation] || l.escalation}</Badge>}
             </div>
             <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-stone-500">
               <span className="font-medium text-stone-700">{l.number}</span><span>{programName(meta, l.program)}</span>
@@ -80,12 +83,14 @@ export default function LoanDetail() {
               {l.property_address && <span>{l.property_address}{l.property_city ? `, ${l.property_city}` : ''}{l.property_state ? ` ${l.property_state}` : ''}</span>}
             </div>
             {l.status === 'lost' && <p className="mt-2 text-sm text-red-700">Perdido{l.lost_reason ? `: ${l.lost_reason}` : ''}</p>}
+            {l.property_state && licensed(meta).length > 0 && !licensed(meta).includes(l.property_state.toUpperCase()) && <p className="mt-2 rounded-lg bg-red-50 px-3 py-1.5 text-sm font-medium text-red-800">⚠️ La propiedad está en {l.property_state}: no está entre tus estados con licencia ({licensed(meta).join(', ')}). Refiérelo o confirma con compliance.</p>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {b.phone && <a href={`tel:${b.phone}`}><Button icon={<Phone className="size-4" />} size="sm">Llamar</Button></a>}
             {waLink(b.phone) && <a href={waLink(b.phone)!} target="_blank" rel="noreferrer"><Button icon={<MessageCircle className="size-4" />} size="sm">WhatsApp</Button></a>}
             <Button size="sm" icon={<Link2 className="size-4" />} onClick={() => copyText(data.portalUrl, toast)}>Link del portal</Button>
             <Link to={`/loans/${l.id}/letter`}><Button size="sm" variant="gold" icon={<FileText className="size-4" />}>Carta pre-aprobación</Button></Link>
+            <Button size="sm" icon={<Home className="size-4" />} onClick={async () => { try { const r = await api.post(`/api/loans/${l.id}/tvre`, {}); toast(r.existed ? 'Ya tenía una oportunidad TVRE' : 'Oportunidad TVRE creada'); nav(`/pipeline?p=${r.pipeline_id}&deal=${r.id}`); } catch (e: any) { toast(e.message, 'error'); } }}>Oportunidad TVRE</Button>
             {['admin', 'lo', 'processor'].includes(user!.role) && <><AiReviewButton loanId={l.id} onDone={refresh} /><MismoButton loanId={l.id} canPii /></>}
             <div className="relative">
               <Button size="sm" variant="ghost" onClick={() => setMenu(!menu)} aria-label="Más acciones"><MoreHorizontal className="size-4" /></Button>
@@ -176,6 +181,7 @@ function LostModal({ open, onClose, onSave, reasons }: { open: boolean; onClose:
 // ============ SUMMARY ============
 function Summary({ data, refresh, goDocs, goMsg }: { data: Detail; refresh: () => void; goDocs: () => void; goMsg: () => void }) {
   const { loan: l, borrower: b, realtor, title } = data;
+  const meta = useMeta();
   const toast = useToast();
   const [note, setNote] = useState('');
   const [type, setType] = useState<'note' | 'call' | 'meeting'>('note');
@@ -235,6 +241,7 @@ function Summary({ data, refresh, goDocs, goMsg }: { data: Detail; refresh: () =
           <CardHeader title="Equipo y aliados" />
           <div className="space-y-3 px-5 pb-5 text-sm">
             <Row label="Loan Officer" value={l.lo_name} />
+            {(l.processor_id || l.processor2_id) && <Row label="Processor" value={meta?.users.find((u) => u.id === l.processor_id)?.name || '—'} sub={l.processor2_id ? `Respaldo: ${meta?.users.find((u) => u.id === l.processor2_id)?.name}` : undefined} />}
             {realtor ? <Row label="Realtor" value={<Link to={`/partners/${realtor.id}`} className="hover:underline">{realtor.name}</Link>} sub={[realtor.company, formatPhone(realtor.phone)].filter(Boolean).join(' · ')} /> : <Row label="Realtor" value="—" />}
             {title && <Row label="Title / Escrow" value={<Link to={`/partners/${title.id}`} className="hover:underline">{title.name}</Link>} />}
             <Row label="Lender" value={l.lender || '—'} sub={l.lender_loan_number ? `#${l.lender_loan_number}` : undefined} />
@@ -324,6 +331,24 @@ function SensitiveModal({ open, onClose, borrowerId }: { open: boolean; onClose:
   );
 }
 
+// Regla Diamond and helpers for the classification fields
+const routeOf = (meta: any, l: any) => (l.occupancy === 'investment' || meta?.programs?.[l.program]?.group === 'Inversión' ? 'B' : 'A');
+function suggestType(meta: any, l: any) {
+  if (l.program === 'foreign_national') return 'D';
+  if (l.program === 'construction' && l.occupancy === 'investment') return 'H';
+  if (routeOf(meta, l) === 'B') return 'C';
+  if (['refi', 'heloc'].includes(l.program) || l.purpose === 'refi') return 'B';
+  if (['bankstatement', 'p1099'].includes(l.program)) return 'E';
+  return 'A';
+}
+const licensed = (meta: any): string[] => String(meta?.settings?.licensed_states ?? 'GA,FL,NC,TN').toUpperCase().split(/[\s,]+/).filter((x) => /^[A-Z]{2}$/.test(x));
+function lenderHint(meta: any, f: any) {
+  const x = meta?.lenders?.find((y: any) => y.name.toLowerCase() === String(f.lender || '').toLowerCase());
+  if (!x) return 'Elige del catálogo (Ajustes → Lenders) o escribe uno';
+  if (f.program === 'foreign_national' && !x.foreign_national) return `⚠️ ${x.name} no acepta Foreign National`;
+  return meta?.lenderCategories?.[x.category] || '';
+}
+
 // ============ DETAILS (editable) ============
 function Details({ loan, refresh }: { loan: Loan; refresh: () => void }) {
   const meta = useMeta();
@@ -357,10 +382,16 @@ function Details({ loan, refresh }: { loan: Loan; refresh: () => void }) {
           <Field label="Down payment"><MoneyInput value={f.down_payment} onChange={m('down_payment')} /></Field>
           <Field label="Tasa (%)"><Input type="number" step="0.001" value={f.rate ?? ''} onChange={n('rate')} /></Field>
           <Field label="Plazo"><Select value={f.term_months ?? 360} onChange={n('term_months')}><option value={360}>30 años</option><option value={300}>25 años</option><option value={240}>20 años</option><option value={180}>15 años</option><option value={120}>10 años</option><option value={12}>12 meses</option><option value={18}>18 meses</option><option value={24}>24 meses</option></Select></Field>
-          <Field label="Lender / Inversionista"><Input value={f.lender ?? ''} onChange={s('lender')} /></Field>
+          <Field label="Lender / Inversionista" hint={lenderHint(meta, f)}><Input list="lender-catalog" value={f.lender ?? ''} onChange={s('lender')} /><datalist id="lender-catalog">{meta?.lenders?.map((x) => <option key={x.id} value={x.name}>{meta.lenderCategories?.[x.category]}</option>)}</datalist></Field>
           <Field label="# préstamo del lender"><Input value={f.lender_loan_number ?? ''} onChange={s('lender_loan_number')} /></Field>
           <Field label="Compensación (bps)" hint="150 bps = 1.5%"><Input type="number" value={f.comp_bps ?? ''} onChange={n('comp_bps')} /></Field>
           <Field label="Origen del lead"><Select value={f.source ?? ''} onChange={s('source')}><option value="">—</option>{meta?.sources.map((x) => <option key={x}>{x}</option>)}</Select></Field>
+        </div>
+      </Card>
+      <Card><CardHeader title="Clasificación" subtitle={`${meta?.routes?.[routeOf(meta, f)] || ''} · Regla Diamond: vivienda principal → Ruta A (Loan Factory); inversión → Ruta B (TVL Direct)`} />
+        <div className={sec}>
+          <Field label="Tipo de cliente" hint={!f.client_type ? `Sugerido: TYPE-${suggestType(meta, f)}` : undefined} className="sm:col-span-2"><Select value={f.client_type ?? ''} onChange={s('client_type')}><option value="">— Sin asignar —</option>{meta?.clientTypes && Object.entries(meta.clientTypes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+          <Field label="Escalación" hint="Verde: normal · Amarillo: atención · Rojo: Tony decide"><Select value={f.escalation ?? ''} onChange={s('escalation')}><option value="">—</option>{meta?.escalation && Object.entries(meta.escalation).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
         </div>
       </Card>
       <Card><CardHeader title="Fechas clave" subtitle="Se usan para las alertas del dashboard" />
@@ -393,6 +424,7 @@ function Details({ loan, refresh }: { loan: Loan; refresh: () => void }) {
         <div className={sec}>
           <Field label="Loan Officer"><Select value={f.lo_id ?? ''} onChange={n('lo_id')}><option value="">—</option>{users.filter((u) => ['lo', 'admin'].includes(u.role)).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select></Field>
           <Field label="Processor"><Select value={f.processor_id ?? ''} onChange={n('processor_id')}><option value="">—</option>{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select></Field>
+          <Field label="Processor de respaldo" hint="Cubre cuando el principal no está"><Select value={f.processor2_id ?? ''} onChange={n('processor2_id')}><option value="">—</option>{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select></Field>
           <Field label="Realtor"><Select value={f.realtor_id ?? ''} onChange={n('realtor_id')}><option value="">—</option>{(partners || []).filter((p) => p.type === 'realtor').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field>
           <Field label="Title / Escrow"><Select value={f.title_partner_id ?? ''} onChange={n('title_partner_id')}><option value="">—</option>{(partners || []).filter((p) => p.type === 'title').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field>
         </div>

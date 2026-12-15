@@ -145,7 +145,8 @@ function DealCardBody({ loan: l, stale }: { loan: Loan; stale: number }) {
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="truncate text-sm font-semibold">{l.entity_name || `${l.first_name} ${l.last_name}`}</div>
-          <div className="truncate text-xs text-stone-500">{programName(meta, l.program)}</div>
+          <div className="truncate text-xs text-stone-500">{programName(meta, l.program)}<span className={clsx('ml-1.5 rounded px-1 text-[10px] font-bold', l.occupancy === 'investment' || meta?.programs?.[l.program]?.group === 'Inversión' ? 'bg-blue-50 text-blue-700' : 'bg-gold-50 text-gold-800')}>{l.occupancy === 'investment' || meta?.programs?.[l.program]?.group === 'Inversión' ? 'B' : 'A'}</span></div>
+          {l.lender_loan_number && <div className="truncate text-[11px] text-stone-400">{l.lender ? `${l.lender} ` : ''}#{l.lender_loan_number}</div>}
         </div>
         {l.priority === 'high' && <span className="mt-1 size-2 shrink-0 rounded-full bg-red-500" title="Prioridad alta" />}
       </div>

@@ -412,7 +412,7 @@ export const MORE_GUIDES = [
     ],
     cta: 'Send us your project and we tell you how to finance it.',
   }),
-  guide('inversionista-extranjero', '🌎', 'inversion', { program: 'dscr', occupancy: 'investment' }, {
+  guide('inversionista-extranjero', '🌎', 'inversion', { program: 'foreign_national', occupancy: 'investment' }, {
     title: 'Invierte en EE. UU. desde otro país', subtitle: 'Préstamos para inversionistas extranjeros (foreign nationals).',
     sections: [
       ['1. Quién puede aplicar', ['Personas que no viven en EE. UU. y quieren comprar propiedades de inversión.', 'Algunos programas no requieren crédito de EE. UU. ni número de Seguro Social.']],

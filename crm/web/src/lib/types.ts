@@ -9,10 +9,12 @@ export interface Meta {
   social?: { webhook: string; messenger: boolean; instagram: boolean; whatsappCloud: boolean; leadAds: boolean };
   docLibrary: { key: string; cat: string; es: string; en: string; tip?: string }[]; docCategories: Record<string, string>; docPackages: { key: string; name: string; docs: string[] }[]; signatureTemplates: { key: string; title: string; body: string }[];
   users: { id: number; name: string; role: Role; email: string; phone?: string; nmls?: string; title?: string }[]; publicUrl: string;
+  routes?: Record<string, string>; clientTypes?: Record<string, string>; escalation?: Record<string, string>; lenderCategories?: Record<string, string>;
+  lenders?: { id: number; name: string; category: string; foreign_national: number }[];
 }
 export interface Loan {
   id: number; number: string; borrower_id: number; co_borrower_id?: number; realtor_id?: number; title_partner_id?: number;
-  lo_id?: number; processor_id?: number; program: string; purpose: string; occupancy: string; stage: string; status: string;
+  lo_id?: number; processor_id?: number; processor2_id?: number; client_type?: string; escalation?: string; program: string; purpose: string; occupancy: string; stage: string; status: string;
   stage_changed_at: string; lost_reason?: string; priority: string; amount?: number; purchase_price?: number; appraised_value?: number;
   down_payment?: number; rate?: number; term_months?: number; lender?: string; lender_loan_number?: string; credit_score?: number;
   monthly_income?: number; monthly_debts?: number; monthly_rent?: number; arv?: number; rehab_budget?: number; comp_bps?: number;

@@ -17,8 +17,8 @@ export const SEGMENTS = {
   activos: { label: 'Clientes en proceso', sql: "SELECT DISTINCT b.id, b.first_name, b.email FROM borrowers b JOIN loans l ON l.borrower_id = b.id WHERE l.status IN ('active','on_hold') AND l.stage NOT IN ('lead','contacted')" },
   leads: { label: 'Leads y prospectos', sql: "SELECT DISTINCT b.id, b.first_name, b.email FROM borrowers b JOIN loans l ON l.borrower_id = b.id WHERE l.status IN ('active','on_hold','lost') AND l.stage IN ('lead','contacted','prequal')" },
   todos: { label: 'Todos los contactos', sql: 'SELECT b.id, b.first_name, b.email FROM borrowers b' },
-  compradores: { label: 'Compradores (vivienda propia)', sql: "SELECT DISTINCT b.id, b.first_name, b.email FROM borrowers b JOIN loans l ON l.borrower_id = b.id WHERE l.purpose = 'purchase' AND l.occupancy <> 'investment' AND l.program NOT IN ('dscr','str','fixflip','construction','multifamily','commercial') AND l.status IN ('active','on_hold','lost')" },
-  inversionistas: { label: 'Inversionistas', sql: "SELECT DISTINCT b.id, b.first_name, b.email FROM borrowers b JOIN loans l ON l.borrower_id = b.id WHERE l.occupancy = 'investment' OR l.program IN ('dscr','str','fixflip','construction','multifamily','commercial')" },
+  compradores: { label: 'Compradores (vivienda propia)', sql: "SELECT DISTINCT b.id, b.first_name, b.email FROM borrowers b JOIN loans l ON l.borrower_id = b.id WHERE l.purpose = 'purchase' AND l.occupancy <> 'investment' AND l.program NOT IN ('dscr','str','fixflip','construction','multifamily','commercial','bridge','foreign_national') AND l.status IN ('active','on_hold','lost')" },
+  inversionistas: { label: 'Inversionistas', sql: "SELECT DISTINCT b.id, b.first_name, b.email FROM borrowers b JOIN loans l ON l.borrower_id = b.id WHERE l.occupancy = 'investment' OR l.program IN ('dscr','str','fixflip','construction','multifamily','commercial','bridge','foreign_national')" },
   realtors: { label: 'Realtors y aliados', partner: true, sql: "SELECT p.id, p.name AS first_name, p.email FROM partners p WHERE p.type = 'realtor'" },
 };
 export function segmentRecipients(key) {
