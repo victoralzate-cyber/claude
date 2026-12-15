@@ -5,6 +5,7 @@ import { config } from './config.js';
 import { token } from './crypto.js';
 import { loanContext, renderTemplate, sendMessage, channelsAvailable } from './notify.js';
 import { startMailScheduler } from './campaigns.js';
+import { MORE_GUIDES, GUIDE_CATEGORIES } from './guides.js';
 import { logActivity } from './loans.js';
 
 const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
@@ -104,7 +105,7 @@ export function topReferrers() {
 // ---------- lead-magnet guides ----------
 export const GUIDES = [
   {
-    slug: 'primera-casa', icon: '🏡', program: 'fha', first_time: 'Sí', sequence: 'nutricion',
+    slug: 'primera-casa', icon: '🏡', cat: 'comprar', program: 'fha', first_time: 'Sí', sequence: 'nutricion',
     es: {
       title: 'Guía del comprador primerizo', subtitle: 'De cero a las llaves de tu casa: pasos, números y errores que debes evitar.',
       sections: [
@@ -129,7 +130,7 @@ export const GUIDES = [
     },
   },
   {
-    slug: 'credito', icon: '📈', program: 'fha', sequence: 'credito',
+    slug: 'credito', icon: '📈', cat: 'credito', program: 'fha', sequence: 'credito',
     es: {
       title: 'Plan de 90 días para subir tu crédito', subtitle: 'Lo que realmente mueve tu puntaje para calificar a una casa.',
       sections: [
@@ -152,7 +153,7 @@ export const GUIDES = [
     },
   },
   {
-    slug: 'inversionista-dscr', icon: '🏢', program: 'dscr', occupancy: 'investment', sequence: 'nutricion',
+    slug: 'inversionista-dscr', icon: '🏢', cat: 'inversion', program: 'dscr', occupancy: 'investment', sequence: 'nutricion',
     es: {
       title: 'Guía DSCR para invertir en rentas', subtitle: 'Califica con la renta de la propiedad, no con tus taxes.',
       sections: [
@@ -175,7 +176,7 @@ export const GUIDES = [
     },
   },
   {
-    slug: 'self-employed', icon: '💼', program: 'bankstatement', employment: 'Self-employed / negocio propio', sequence: 'nutricion',
+    slug: 'self-employed', icon: '💼', cat: 'comprar', program: 'bankstatement', employment: 'Self-employed / negocio propio', sequence: 'nutricion',
     es: {
       title: 'Compra casa siendo self-employed o 1099', subtitle: 'Opciones cuando tus taxes no muestran todo lo que ganas.',
       sections: [
@@ -196,6 +197,8 @@ export const GUIDES = [
     },
   },
 ];
+GUIDES.push(...MORE_GUIDES);
+export { GUIDE_CATEGORIES };
 export const guideBySlug = (s) => GUIDES.find((g) => g.slug === s);
 export const GUIDE_DISCLAIMER = {
   es: 'Información educativa general. Los programas, requisitos y tasas cambian y están sujetos a aprobación de crédito. Esto no es un compromiso de préstamo.',

@@ -9,7 +9,7 @@ import { invalidateSite } from '../site.js';
 import { recordUnsubscribe } from '../campaigns.js';
 import { createPublicLead, bookingRef } from './public.js';
 import {
-  GUIDES, GUIDE_DISCLAIMER, guideBySlug, refiOpportunities, rateWatchers, addRateWatch, ensureRefCode, referralUrl, referrerByCode, topReferrers,
+  GUIDES, GUIDE_CATEGORIES, GUIDE_DISCLAIMER, guideBySlug, refiOpportunities, rateWatchers, addRateWatch, ensureRefCode, referralUrl, referrerByCode, topReferrers,
   publishedReviews, upcomingCelebrations, runGrowthDaily,
 } from '../growth.js';
 
@@ -24,7 +24,7 @@ const splitName = (n) => { const [first, ...rest] = clip(n, 120).replace(/\s+/g,
 
 export default async function growthRoutes(app) {
   // ============ public ============
-  app.get('/api/public/guides', async () => ({ company: company(), guides: GUIDES.map((g) => ({ slug: g.slug, icon: g.icon, es: { title: g.es.title, subtitle: g.es.subtitle }, en: { title: g.en.title, subtitle: g.en.subtitle } })) }));
+  app.get('/api/public/guides', async () => ({ company: company(), categories: GUIDE_CATEGORIES, guides: GUIDES.map((g) => ({ slug: g.slug, icon: g.icon, cat: g.cat, es: { title: g.es.title, subtitle: g.es.subtitle }, en: { title: g.en.title, subtitle: g.en.subtitle } })) }));
   app.get('/api/public/guides/:slug', async (req, reply) => {
     const g = guideBySlug(req.params.slug);
     if (!g) return reply.code(404).send({ error: 'Guía no encontrada' });
@@ -38,7 +38,7 @@ export default async function growthRoutes(app) {
     const d = req.body || {};
     const r = createPublicLead({
       ...splitName(d.name), email: d.email, phone: d.phone, consent: d.consent, language: d.lang === 'en' ? 'en' : 'es', website: d.website,
-      funnel: `guia-${g.slug}`, goal_text: `Descargó la guía: ${g.es.title}`, program: g.program, occupancy: g.occupancy, employment: g.employment, first_time: g.first_time,
+      funnel: `guia-${g.slug}`, goal_text: `Descargó la guía: ${g.es.title}`, program: g.program, purpose: g.purpose, occupancy: g.occupancy, employment: g.employment, first_time: g.first_time,
       utm_source: d.utm_source, utm_medium: d.utm_medium, utm_campaign: d.utm_campaign, page: d.from,
     }, req.ip);
     if (r.code) return reply.code(r.code).send({ error: r.error });
@@ -145,7 +145,7 @@ export default async function growthRoutes(app) {
       watchers: rateWatchers(),
       alertLeads: ownLeads('alerta-tasa'),
       referrals: { top: topReferrers(), leads: ownLeads('referido'), total: db.prepare('SELECT COUNT(*) n FROM borrowers WHERE referred_by_borrower_id IS NOT NULL').get().n },
-      guides: GUIDES.map((g) => ({ slug: g.slug, icon: g.icon, title: g.es.title, url: `${config.publicUrl}/guia/${g.slug}`, leads: guideLeads[g.slug]?.n || 0, closed: guideLeads[g.slug]?.closed || 0 })),
+      guideCategories: GUIDE_CATEGORIES, guides: GUIDES.map((g) => ({ slug: g.slug, icon: g.icon, cat: g.cat, title: g.es.title, subtitle: g.es.subtitle, url: `${config.publicUrl}/guia/${g.slug}`, leads: guideLeads[g.slug]?.n || 0, closed: guideLeads[g.slug]?.closed || 0 })),
       reviews: db.prepare('SELECT * FROM reviews ORDER BY sort, id DESC').all(),
       celebrations: upcomingCelebrations(30),
       links: { alert: `${config.publicUrl}/alerta-tasa`, guides: `${config.publicUrl}/guia` },

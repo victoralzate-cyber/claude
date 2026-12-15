@@ -17,20 +17,30 @@ export default function Guide() {
 
 function GuideList() {
   const [lang, setLang] = useLang();
-  const { data } = useQuery({ queryKey: ['guides'], queryFn: () => api.get<{ guides: { slug: string; icon: string; es: Teaser; en: Teaser }[] }>('/api/public/guides') });
+  type G = { slug: string; icon: string; cat?: string; es: Teaser; en: Teaser };
+  const { data } = useQuery({ queryKey: ['guides'], queryFn: () => api.get<{ guides: G[]; categories?: { key: string; es: string; en: string }[] }>('/api/public/guides') });
+  const [cat, setCat] = useState(() => new URLSearchParams(location.search).get('tema') || '');
   const es = lang === 'es';
+  const cats = (data?.categories || []).filter((c) => data?.guides.some((g) => g.cat === c.key));
+  const shown = cats.filter((c) => !cat || c.key === cat);
+  const card = (g: G) => (
+    <a key={g.slug} href={`/guia/${g.slug}${location.search}`} className="group flex flex-col gap-2 rounded-xl border border-stone-200 p-5 transition hover:border-gold-400 hover:shadow-md">
+      <span className="text-3xl" aria-hidden>{g.icon}</span>
+      <strong className="text-lg">{g[lang].title}</strong>
+      <span className="flex-1 text-sm text-stone-600">{g[lang].subtitle}</span>
+      <span className="inline-flex items-center gap-1 text-sm font-bold text-gold-700">{es ? 'Descargar gratis' : 'Download free'}<ArrowRight className="size-4 transition group-hover:translate-x-0.5" /></span>
+    </a>
+  );
+  const chip = (key: string, label: string) => <button key={key || 'all'} onClick={() => setCat(key)} className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${cat === key ? 'bg-brand-navy text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200'}`}>{label}</button>;
   return (
-    <PublicShell lang={lang} setLang={setLang} badge={<><BookOpen className="size-4" />{es ? 'Guías gratis' : 'Free guides'}</>} title={es ? 'Aprende antes de dar el paso' : 'Learn before you take the step'} sub={es ? 'Guías claras, en tu idioma, para comprar, invertir y mejorar tu crédito.' : 'Clear guides to buy, invest and improve your credit.'}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {data?.guides.map((g) => (
-          <a key={g.slug} href={`/guia/${g.slug}${location.search}`} className="group flex flex-col gap-2 rounded-xl border border-stone-200 p-5 transition hover:border-gold-400 hover:shadow-md">
-            <span className="text-3xl" aria-hidden>{g.icon}</span>
-            <strong className="text-lg">{g[lang].title}</strong>
-            <span className="flex-1 text-sm text-stone-600">{g[lang].subtitle}</span>
-            <span className="inline-flex items-center gap-1 text-sm font-bold text-gold-700">{es ? 'Descargar gratis' : 'Download free'}<ArrowRight className="size-4 transition group-hover:translate-x-0.5" /></span>
-          </a>
-        ))}
-      </div>
+    <PublicShell lang={lang} setLang={setLang} badge={<><BookOpen className="size-4" />{es ? 'Guías gratis' : 'Free guides'}</>} title={es ? 'Aprende antes de dar el paso' : 'Learn before you take the step'} sub={es ? 'Guías claras, en tu idioma, para comprar, invertir, refinanciar y mejorar tu crédito.' : 'Clear guides to buy, invest, refinance and improve your credit.'}>
+      {cats.length > 0 && <div className="mb-6 flex flex-wrap gap-2">{chip('', es ? `Todas (${data!.guides.length})` : `All (${data!.guides.length})`)}{cats.map((c) => chip(c.key, c[lang]))}</div>}
+      {cats.length ? shown.map((c) => (
+        <section key={c.key} className="mb-8">
+          <h2 className="mb-3 text-lg font-extrabold text-ink-950">{c[lang]}</h2>
+          <div className="grid gap-4 sm:grid-cols-2">{data!.guides.filter((g) => g.cat === c.key).map(card)}</div>
+        </section>
+      )) : <div className="grid gap-4 sm:grid-cols-2">{data?.guides.map(card)}</div>}
     </PublicShell>
   );
 }

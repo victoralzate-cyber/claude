@@ -19,7 +19,8 @@ type Overview = {
   watchers: Watcher[];
   alertLeads: { n: number; n30: number; closed: number };
   referrals: { top: { id: number; first_name: string; last_name: string; referred: number; closed: number }[]; leads: { n: number; n30: number; closed: number }; total: number };
-  guides: { slug: string; icon: string; title: string; url: string; leads: number; closed: number }[];
+  guides: { slug: string; icon: string; cat?: string; title: string; subtitle?: string; url: string; leads: number; closed: number }[];
+  guideCategories?: { key: string; es: string }[];
   reviews: Review[];
   celebrations: { date: string; kind: 'birthday' | 'anniversary'; name: string; borrower_id: number; loan_id: number; years?: number; opt_out: boolean }[];
   links: { alert: string; guides: string };
@@ -175,18 +176,29 @@ function ReferralsTab({ data, save, canEdit }: { data: Overview; save: (p: Recor
 }
 
 function GuidesTab({ data }: { data: Overview }) {
+  const toast = useToast();
   return (
     <div className="space-y-4">
       <Note>Cada guía pide nombre, teléfono o correo y consentimiento antes de mostrarse. El lead entra al CRM con el embudo de la guía y recibe la nutrición de largo plazo (o el plan de crédito). Comparte los links en tus anuncios, bio de Instagram y videos.</Note>
       <LinkRow label="Todas las guías" url={data.links.guides} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        {data.guides.map((g) => (
-          <Card key={g.slug} className="p-5">
-            <div className="flex items-start gap-3"><span className="text-3xl">{g.icon}</span><div className="flex-1"><h3 className="font-bold">{g.title}</h3><p className="text-sm text-stone-500">{g.leads} leads · {g.closed} cerrados</p></div></div>
-            <div className="mt-3"><LinkRow label="Link" url={g.url} /></div>
-          </Card>
-        ))}
-      </div>
+      {(data.guideCategories?.length ? data.guideCategories : [{ key: '', es: 'Guías' }]).map((c) => {
+        const xs = data.guides.filter((g) => !c.key || g.cat === c.key);
+        if (!xs.length) return null;
+        return (
+          <section key={c.key}>
+            <h3 className="mb-2 text-sm font-bold text-stone-600">{c.es} <span className="font-normal text-stone-400">· {xs.length}</span></h3>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {xs.map((g) => (
+                <Card key={g.slug} className="p-5">
+                  <div className="flex items-start gap-3"><span className="text-3xl">{g.icon}</span><div className="flex-1"><h3 className="font-bold">{g.title}</h3><p className="text-sm text-stone-500">{g.leads} leads · {g.closed} cerrados</p></div></div>
+                  <div className="mt-3"><LinkRow label="Link" url={g.url} /></div>
+                  <Button size="sm" variant="subtle" className="mt-2" icon={<Copy className="size-4" />} onClick={() => copyText(`📘 GUÍA GRATIS: ${g.title}\n${g.subtitle || ''}\n\n👉 Descárgala aquí: ${g.url}\n\nEscríbeme si tienes preguntas. Te ayudo sin compromiso.`, toast)}>Copiar post para redes</Button>
+                </Card>
+              ))}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }
