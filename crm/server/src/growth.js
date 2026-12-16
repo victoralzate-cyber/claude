@@ -322,7 +322,19 @@ export async function runGrowthDaily({ force = false } = {}) {
 }
 
 export function startGrowthScheduler() {
-  const tick = () => runGrowthDaily().catch((e) => console.error('growth', e));
+  const tick = async () => {
+    await runGrowthDaily().catch((e) => console.error('growth', e));
+    // Equity report (monthly + pending sends), credit path check-ins and the weekly reactivation drafts.
+    const { runEquity } = await import('./equity.js');
+    const { runCreditChecks } = await import('./creditpath.js');
+    const { runReactivationWeekly } = await import('./reactivate.js');
+    const { hour } = localNow(getSettings().reminder_tz);
+    if (hour >= 9 && hour < 20) {
+      await runEquity().catch((e) => console.error('equity', e));
+      await runCreditChecks().catch((e) => console.error('credit path', e));
+    }
+    await runReactivationWeekly().catch((e) => console.error('reactivation', e));
+  };
   setTimeout(tick, 60e3).unref();
   setInterval(tick, 20 * 60e3).unref();
   startMailScheduler(); // campaigns queue, scheduled sends, automatic report and series (resumes after a restart)

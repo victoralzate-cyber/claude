@@ -9,6 +9,7 @@ import { money, fdate } from '../lib/format';
 import { Badge, Button, Card, CardHeader, Empty, Field, Input, Modal, PageLoader, Select, Stat, Tabs, Textarea, copyText, useConfirm, useToast, Switch } from '../components/ui';
 import { PageHeader } from '../components/bits';
 import { CampaignsTab } from './Campaigns';
+import { EquityTab, CreditTab, ReactivateTab } from './GrowthPlus';
 
 type Refi = { id: number; number: string; first_name: string; last_name: string; rate: number; balance: number; months_left: number; savings: number; diff: number; flagged_at?: string; opt_out: number };
 type Watcher = { id: number; loan_id: number; number?: string; name: string; email?: string; phone?: string; current_rate?: number; target_rate?: number; balance?: number; ready: boolean; last_alert_at?: string; created_at: string };
@@ -25,10 +26,11 @@ type Overview = {
   celebrations: { date: string; kind: 'birthday' | 'anniversary'; name: string; borrower_id: number; loan_id: number; years?: number; opt_out: boolean }[];
   links: { alert: string; guides: string };
 };
-type TabKey = 'refi' | 'referrals' | 'guides' | 'reviews' | 'dates' | 'campaigns';
+type TabKey = 'refi' | 'equity' | 'credit' | 'reactivar' | 'referrals' | 'guides' | 'reviews' | 'dates' | 'campaigns';
+const TAB_KEYS: TabKey[] = ['refi', 'equity', 'credit', 'reactivar', 'referrals', 'guides', 'reviews', 'dates', 'campaigns'];
 
 export default function Growth() {
-  const [tab, setTab] = useState<TabKey>('refi');
+  const [tab, setTab] = useState<TabKey>(() => { const t = new URLSearchParams(location.search).get('tab') as TabKey; return TAB_KEYS.includes(t) ? t : 'refi'; });
   const { data, refetch } = useQuery({ queryKey: ['growth'], queryFn: () => api.get<Overview>('/api/growth') });
   const { user } = useSession();
   const toast = useToast();
@@ -40,7 +42,7 @@ export default function Growth() {
   async function runNow() { const r = await api.post('/api/growth/run', {}); refetch(); toast(`Listo: ${r.refi} oportunidades de refi, ${r.alerts} alertas, ${r.celebrations?.length || 0} felicitaciones`); }
   return (
     <div className="mx-auto max-w-[1200px]">
-      <PageHeader title="Crecimiento" subtitle="Refinanciamientos, referidos, guías, reseñas, fechas especiales y newsletter: más negocio de los clientes que ya tienes."
+      <PageHeader title="Crecimiento" subtitle="Refinanciamientos, reporte de patrimonio, reactivación, ruta de crédito, referidos, guías, reseñas y newsletter: más negocio de los clientes que ya tienes."
         actions={canEdit && <Button icon={<Play className="size-4" />} onClick={runNow}>Revisar ahora</Button>} />
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Oportunidades de refi" value={data.refi.rows.length} sub={data.refi.market ? `Mercado ${data.refi.market}%` : 'Falta la tasa de mercado'} icon={<TrendingDown className="size-5" />} />
@@ -50,6 +52,9 @@ export default function Growth() {
       </div>
       <Tabs className="mb-5" value={tab} onChange={setTab} tabs={[
         { key: 'refi', label: 'Refinanciamiento', count: data.refi.rows.length },
+        { key: 'equity', label: 'Patrimonio' },
+        { key: 'reactivar', label: 'Reactivar' },
+        { key: 'credit', label: 'Ruta de crédito' },
         { key: 'referrals', label: 'Referidos' },
         { key: 'guides', label: 'Guías' },
         { key: 'reviews', label: 'Reseñas', count: data.reviews.length },
@@ -57,6 +62,9 @@ export default function Growth() {
         ...(canEdit ? [{ key: 'campaigns' as const, label: 'Newsletter' }] : []),
       ]} />
       {tab === 'refi' && <RefiTab data={data} save={save} canEdit={canEdit} refetch={refetch} />}
+      {tab === 'equity' && <EquityTab canEdit={canEdit} />}
+      {tab === 'reactivar' && <ReactivateTab canEdit={canEdit} />}
+      {tab === 'credit' && <CreditTab />}
       {tab === 'referrals' && <ReferralsTab data={data} save={save} canEdit={canEdit} />}
       {tab === 'guides' && <GuidesTab data={data} canEdit={canEdit} refetch={refetch} />}
       {tab === 'reviews' && <ReviewsTab data={data} save={save} canEdit={canEdit} refetch={refetch} />}

@@ -14,6 +14,7 @@ import { token, checkRef } from '../crypto.js';
 import { registerWebinar, joinWebinar, webinarOfPage, getWebinar } from '../webinars.js';
 import { landingOff, basePage } from '../site.js';
 import { referrerByCode, creditReferral, ensureRefCode, referralUrl } from '../growth.js';
+import { portalPlan } from '../creditpath.js';
 
 const ALLOWED_MIME = /^(application\/pdf|image\/(jpeg|png|heic|heif|webp)|application\/(msword|vnd\.openxmlformats-officedocument\.[\w.]+|vnd\.ms-excel)|text\/csv)$/;
 const companyInfo = () => {
@@ -44,6 +45,7 @@ export default async function publicRoutes(app) {
         amount: l.amount, property_address: l.property_address, closing_date: l.closing_date,
       },
       milestones: MILESTONES,
+      credit_plan: portalPlan(l.id),
       items: db.prepare("SELECT id, name, description, status, due_date, kind FROM items WHERE loan_id = ? AND borrower_visible = 1 AND status != 'waived' ORDER BY sort, id").all(l.id),
       files: db.prepare("SELECT id, item_id, name, created_at FROM files WHERE loan_id = ? AND uploaded_by = 'borrower' ORDER BY id DESC").all(l.id),
       signatures: db.prepare("SELECT id, title, body, status, signer_name, signed_at FROM signatures WHERE loan_id = ? AND status != 'void' ORDER BY status = 'signed', id").all(l.id),
@@ -346,10 +348,11 @@ function checkBookingRef(ref) {
 export const bookingProvider = (url) => (/^https:\/\/([\w-]+\.)?calendly\.com\//i.test(url) ? 'calendly' : /^https:\/\/(calendar\.google\.com|calendar\.app\.google)\//i.test(url) ? 'google' : url ? 'link' : '');
 
 // Lead sources owned by the CRM itself (besides the /f/ funnels): the website, guides, rate alerts, referrals, chat.
-const OWN_FUNNEL = /^(apply|alerta-tasa|referido|chat-web|newsletter|(web|guia)-[a-z-]{2,30})$/;
-const OWN_FUNNEL_LABEL = (f) => (/^guia-/.test(f || '') ? `la guía "${f.slice(5)}"` : { 'alerta-tasa': 'la alerta de tasa', referido: 'un link de referido', 'chat-web': 'el chat de la web', newsletter: 'el newsletter' }[f]);
+const OWN_FUNNEL = /^(apply|alerta-tasa|referido|chat-web|newsletter|analizador|open-house|(web|guia)-[a-z-]{2,30})$/;
+const OWN_FUNNEL_LABEL = (f) => (/^guia-/.test(f || '') ? `la guía "${f.slice(5)}"` : { 'alerta-tasa': 'la alerta de tasa', analizador: 'el analizador de inversión', 'open-house': 'un Open House', referido: 'un link de referido', 'chat-web': 'el chat de la web', newsletter: 'el newsletter' }[f]);
 
-export function createPublicLead(d, ip) {
+/** `trusted` carries values set by our own code (never by the form): realtorId for open houses. */
+export function createPublicLead(d, ip, trusted = {}) {
   if (d.website) return { ok: true }; // honeypot: bots fill hidden field
   const first = String(d.first_name || '').trim().slice(0, 80), last = String(d.last_name || '').trim().slice(0, 80);
   const email = String(d.email || '').trim().slice(0, 120), phone = String(d.phone || '').replace(/[^\d+]/g, '').slice(0, 20);
@@ -370,13 +373,13 @@ export function createPublicLead(d, ip) {
   const utm = Object.fromEntries(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].filter((k) => d[k]).map((k) => [k, String(d[k]).slice(0, 80)]));
   const score = scoreLead({ ...d, phone, email });
   const referrer = d.ref ? referrerByCode(String(d.ref)) : null;
-  const realtorId = d.rp ? checkRef('rp', d.rp) : null;
+  const realtorId = trusted.realtorId || (d.rp ? checkRef('rp', d.rp) : null);
   const realtor = realtorId ? db.prepare('SELECT id, name FROM partners WHERE id = ?').get(realtorId) : null;
   const source = referrer ? 'Referido de cliente' : realtor ? 'Realtor' : LEAD_SOURCES.includes(d.source) ? d.source : 'Web / Formulario';
   const lo = { id: assignLead({ program, language: d.language === 'en' ? 'en' : 'es' }) };
   const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
   const id = db.transaction(() => {
-    const bid = db.prepare('INSERT INTO borrowers (first_name, last_name, email, phone, language, source, entity_name, state, owner_id) VALUES (?,?,?,?,?,?,?,?,?)')
+    const bid = db.prepare('INSERT INTO borrowers (first_name, last_name, email, phone, language, source, entity_name, state, owner_id, sms_consent) VALUES (?,?,?,?,?,?,?,?,?,1)')
       .run(first, last, email || null, phone || null, d.language === 'en' ? 'en' : 'es', source, d.entity_name || null, d.state || null, lo?.id ?? null).lastInsertRowid;
     const loanId = createLoan({
       borrower_id: bid, program, purpose: d.purpose === 'refi' ? 'refi' : 'purchase', occupancy: ['primary', 'investment', 'second'].includes(d.occupancy) ? d.occupancy : 'primary',
@@ -404,8 +407,9 @@ export function createPublicLead(d, ip) {
   // Tell the Realtor a lead came from their flyer/link: first name and initial only (the same they see in their portal).
   if (realtor && getSettings().notify_realtor_leads !== '0') {
     const p = db.prepare('SELECT name, email, portal_token FROM partners WHERE id = ?').get(realtor.id);
-    if (p?.email) sendNotice('email', p.email, `Nuevo cliente desde tu flyer: ${first} ${last ? last[0] + '.' : ''}`.trim(),
-      `Hola ${p.name.split(' ')[0]},\n\n${first} ${last ? last[0] + '.' : ''} acaba de pre-calificarse con tu flyer o tu link. Tony ya lo está contactando y lo verás en tu portal de aliados${p.portal_token ? `:\n${config.publicUrl}/r/${p.portal_token}` : '.'}\n\n¡Gracias por la confianza!\n${getSettings().company_name}`);
+    const oh = d.funnel === 'open-house';
+    if (p?.email) sendNotice('email', p.email, `Nuevo cliente desde tu ${oh ? 'Open House' : 'flyer'}: ${first} ${last ? last[0] + '.' : ''}`.trim(),
+      `Hola ${p.name.split(' ')[0]},\n\n${first} ${last ? last[0] + '.' : ''} acaba de ${oh ? `registrarse en tu Open House (${String(d.goal_text || '').replace(/^Open House: /, '')})` : 'pre-calificarse con tu flyer o tu link'}. Tony ya lo está contactando y lo verás en tu portal de aliados${p.portal_token ? `:\n${config.publicUrl}/r/${p.portal_token}` : '.'}\n\n¡Gracias por la confianza!\n${getSettings().company_name}`);
   }
   const l = db.prepare('SELECT portal_token FROM loans WHERE id = ?').get(id);
   return { ok: true, portal: `/p/${l.portal_token}`, id };

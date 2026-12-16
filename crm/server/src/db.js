@@ -362,6 +362,45 @@ const MIGRATIONS = [
   `
   CREATE TABLE site_clones (key TEXT PRIMARY KEY, name TEXT NOT NULL, base TEXT NOT NULL, source TEXT NOT NULL, created_by_name TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
   `,
+  // 19: equity report, credit path, AI reactivation, call notes, investor analyzer, open houses and offer letters
+  `
+  ALTER TABLE borrowers ADD COLUMN sms_consent INTEGER NOT NULL DEFAULT 0;
+  UPDATE borrowers SET sms_consent = 1 WHERE id IN (SELECT borrower_id FROM loans WHERE funnel IS NOT NULL OR source IN ('Web / Formulario','Referido de cliente'));
+  ALTER TABLE borrowers ADD COLUMN equity_off INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE loans ADD COLUMN home_value REAL;
+  ALTER TABLE loans ADD COLUMN home_value_at TEXT;
+  CREATE TABLE equity_reports (
+    id INTEGER PRIMARY KEY, loan_id INTEGER NOT NULL REFERENCES loans(id) ON DELETE CASCADE, month TEXT NOT NULL, token TEXT NOT NULL UNIQUE,
+    data TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', error TEXT, sent_at TEXT, opened_at TEXT, clicked_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE (loan_id, month)
+  );
+  CREATE TABLE credit_plans (
+    id INTEGER PRIMARY KEY, loan_id INTEGER NOT NULL UNIQUE REFERENCES loans(id) ON DELETE CASCADE,
+    start_score INTEGER, goal_score INTEGER NOT NULL, current_score INTEGER, months INTEGER NOT NULL DEFAULT 6, savings_goal REAL,
+    steps TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'active', next_check TEXT, last_check TEXT, notify_client INTEGER NOT NULL DEFAULT 1,
+    created_by INTEGER REFERENCES users(id), created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE credit_checks (id INTEGER PRIMARY KEY, plan_id INTEGER NOT NULL REFERENCES credit_plans(id) ON DELETE CASCADE, score INTEGER, note TEXT, by_name TEXT, at TEXT NOT NULL DEFAULT (datetime('now')));
+  CREATE TABLE reactivations (
+    id INTEGER PRIMARY KEY, loan_id INTEGER NOT NULL REFERENCES loans(id) ON DELETE CASCADE, channel TEXT NOT NULL DEFAULT 'email', subject TEXT, body TEXT NOT NULL,
+    reason TEXT, ai INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', result TEXT, decided_by INTEGER REFERENCES users(id), decided_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX reactivations_status ON reactivations (status, loan_id);
+  CREATE TABLE investor_analyses (id INTEGER PRIMARY KEY, token TEXT NOT NULL UNIQUE, loan_id INTEGER REFERENCES loans(id) ON DELETE SET NULL, kind TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+  CREATE TABLE open_houses (
+    id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, partner_id INTEGER NOT NULL REFERENCES partners(id) ON DELETE CASCADE,
+    address TEXT NOT NULL, city TEXT, state TEXT, price REAL NOT NULL, taxes REAL, insurance REAL, hoa REAL, event_date TEXT, event_time TEXT,
+    active INTEGER NOT NULL DEFAULT 1, visits INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  ALTER TABLE loans ADD COLUMN open_house_id INTEGER REFERENCES open_houses(id) ON DELETE SET NULL;
+  CREATE TABLE offer_letters (
+    id INTEGER PRIMARY KEY, token TEXT NOT NULL UNIQUE, loan_id INTEGER NOT NULL REFERENCES loans(id) ON DELETE CASCADE, partner_id INTEGER REFERENCES partners(id) ON DELETE SET NULL,
+    address TEXT NOT NULL, price REAL NOT NULL, amount REAL, notes TEXT, status TEXT NOT NULL DEFAULT 'requested', reason TEXT, letter TEXT,
+    requested_at TEXT NOT NULL DEFAULT (datetime('now')), decided_at TEXT, decided_by INTEGER REFERENCES users(id)
+  );
+  CREATE INDEX offer_letters_status ON offer_letters (status);
+  `,
 ];
 
 function migrate() {
@@ -393,6 +432,7 @@ function migrate() {
     stale_days: '14', lock_warning_days: '7', goal_monthly_volume: '', goal_monthly_units: '',
     reminders_enabled: '0', reminder_channels: 'email,sms', reminder_docs_days: '3', reminder_closing_days: '3', reminder_hour: '10', reminder_tz: 'America/New_York', inbox_notify_lo: '1', social_autolead: '1', sequences_enabled: '1', review_url: '', site_tools: '1',
     market_rate_30y: '', refi_threshold: '0.75', refi_alerts_auto: '0', referral_reward: '', celebrations_enabled: '0', celebration_channels: 'email,sms', site_pixel_id: '', site_ga4_id: '', site_reviews: '1', ai_chat_enabled: '1', ai_inbox_mode: 'off', ai_inbox_channels: 'whatsapp,messenger,instagram,sms', ai_inbox_start: '9', ai_inbox_end: '18', ai_auto_analyze: '0', flyer_apr: '', notify_realtor_leads: '1', newsletter_reminder: '1',
+    equity_reports: '0', equity_day: '5', equity_appreciation: '4', equity_max_cltv: '80', reactivation_enabled: '1', reactivation_days: '60', reactivation_weekly: '20', investor_rate: '', investor_flip_rate: '11',
   };
   const ins = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(defaults)) ins.run(k, v);

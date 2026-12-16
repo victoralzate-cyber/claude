@@ -8,6 +8,7 @@ import { useSession } from '../lib/session';
 import { money, fdate, relTime, daysUntil } from '../lib/format';
 import { Card, CardHeader, Stat, PageLoader, Empty, Tabs, useToast } from '../components/ui';
 import { PageHeader, StageBadge } from '../components/bits';
+import { PendingLettersBanner } from './OfferLetters';
 import { TrendChart, RankBars, GoalBar, fmtMoney, fmtInt } from '../components/charts';
 
 const ALERT_ICON: Record<string, any> = { lock: Lock, closing: CalendarClock, stale: Hourglass, lead: Flame, appraisal: Home };
@@ -34,6 +35,7 @@ export default function Dashboard() {
       <PageHeader title={`${greet}, ${user!.name.split(' ')[0]}`}
         subtitle={new Date().toLocaleDateString('es-US', { weekday: 'long', day: 'numeric', month: 'long' })}
         actions={<Tabs value={scope} onChange={setScope} tabs={[{ key: 'all', label: 'Todo el equipo' }, { key: 'mine', label: 'Mis préstamos' }]} className="border-0" />} />
+      <PendingLettersBanner />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Stat tone="dark" label="Volumen en proceso" value={money(k.pipelineVolume, true)} sub={`${k.activeCount} préstamos activos`} icon={<Briefcase className="size-4" />} />

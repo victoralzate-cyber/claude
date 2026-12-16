@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { fdate, relTime, formatPhone, daysUntil, money } from '../lib/format';
 import { Logo } from '../components/Brand';
 import { PageLoader } from '../components/ui';
+import { PortalLetters, PortalOpenHouses } from './RealtorKit';
 
 export default function PartnerPortal() {
   const { token } = useParams();
@@ -32,6 +33,8 @@ export default function PartnerPortal() {
           <span className="flex-1"><span className="block font-bold text-ink-950">Crea un flyer de tu propiedad</span><span className="block text-sm text-stone-500">Con foto, precio, pago estimado y un QR: los compradores que lo escaneen quedan registrados como tus clientes.</span></span>
           <span className="text-sm font-semibold text-gold-700">Crear →</span>
         </Link>
+        <PortalLetters token={token!} />
+        <PortalOpenHouses token={token!} />
         {stats && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {([['En proceso', stats.active], ['Cerrados este año', stats.closed_ytd], ['Volumen este año', money(stats.volume_ytd, true)], ['Referidos este año', stats.referred_ytd]] as const).map(([k, v]) => (
             <div key={k} className="rounded-2xl bg-white p-4 text-center shadow-sm ring-1 ring-stone-200"><div className="font-display text-2xl font-extrabold text-ink-950 tabular">{v}</div><div className="text-xs text-stone-500">{k}</div></div>))}

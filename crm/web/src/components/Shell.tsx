@@ -22,6 +22,7 @@ const NAV = [
   { to: '/funnels', label: 'Embudos', icon: Funnel },
   { to: '/crecimiento', label: 'Crecimiento', icon: Sprout },
   { to: '/partners', label: 'Aliados', icon: Handshake },
+  { to: '/cartas', label: 'Cartas para ofertas', icon: FileText },
   { to: '/control', label: 'Control', icon: ShieldCheck },
   { to: '/reports', label: 'Reportes', icon: BarChart3 },
   { to: '/calculators', label: 'Calculadoras', icon: Calculator },

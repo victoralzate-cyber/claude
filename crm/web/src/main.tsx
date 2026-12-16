@@ -43,6 +43,12 @@ const Control = lazy(() => import('./pages/Control'));
 const Agenda = lazy(() => import('./pages/Agenda'));
 const PipelineSettings = lazy(() => import('./pages/PipelineSettings'));
 const Nps = lazy(() => import('./public/Nps'));
+const OpenHousePage = lazy(() => import('./public/RealtorKit'));
+const OpenHousePoster = lazy(() => import('./public/RealtorKit').then((m) => ({ default: m.OpenHousePoster })));
+const OfferLetterPage = lazy(() => import('./public/RealtorKit').then((m) => ({ default: m.OfferLetterPage })));
+const OfferLetters = lazy(() => import('./pages/OfferLetters'));
+const Analyzer = lazy(() => import('./public/Analyzer'));
+const AnalyzerReport = lazy(() => import('./public/Analyzer').then((m) => ({ default: m.AnalyzerReport })));
 
 function NoCrmAccess() {
   const { logout } = useSession();
@@ -88,6 +94,7 @@ function Staff() {
           <Route path="/inbox" element={<Inbox />} />
           <Route path="/funnels" element={<Funnels />} />
           <Route path="/crecimiento" element={<Growth />} />
+          <Route path="/cartas" element={<OfferLetters />} />
           <Route path="/partners/:id/flyer" element={<Flyer />} />
           <Route path="/settings/*" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
@@ -119,6 +126,11 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/alerta-tasa" element={<RateAlert />} />
                 <Route path="/ref/:code" element={<Referral />} />
                 <Route path="/encuesta/:ref" element={<Nps />} />
+                <Route path="/analizador" element={<Analyzer />} />
+                <Route path="/oh/:code" element={<OpenHousePage />} />
+                <Route path="/r/:token/oh/:code" element={<OpenHousePoster />} />
+                <Route path="/carta/:token" element={<OfferLetterPage />} />
+                <Route path="/analizador/r/:token" element={<AnalyzerReport />} />
                 <Route path="/restablecer" element={<ResetPassword kind="crm" />} />
                 <Route path="/web/panel/restablecer" element={<ResetPassword kind="panel" />} />
                 <Route path="/web/panel/*" element={<PanelApp />} />

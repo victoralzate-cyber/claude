@@ -30,6 +30,7 @@ import { seedLenders } from './lenders.js';
 import { startProScheduler } from './pro.js';
 import aiRoutes from './routes/ai.js';
 import opsRoutes from './routes/ops.js';
+import innovRoutes from './routes/innov.js';
 import { startBackupScheduler } from './backup.js';
 import { startGrowthScheduler } from './growth.js';
 import { SITE_DIR, renderPage, renderScript, imageOverride, sitePages, landingOff, baseImage } from './site.js';
@@ -85,6 +86,7 @@ export async function build() {
   await app.register(publicRoutes);
   await app.register(siteRoutes);
   await app.register(growthRoutes);
+  await app.register(innovRoutes);
   await app.register(campaignRoutes);
   await app.register(proRoutes);
   await app.register(flowRoutes);

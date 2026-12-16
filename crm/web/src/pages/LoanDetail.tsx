@@ -13,6 +13,8 @@ import { Button, Card, CardHeader, Field, Input, MoneyInput, Modal, PageLoader, 
 import { StageBadge, LockBadge, KV } from '../components/bits';
 import { ComplianceCard, ApptButton } from '../components/LoanPro';
 import { AiFileButton, MismoButton, AiReviewButton } from '../components/ai';
+import { CallNotesButton } from '../components/CallNotes';
+import { CreditPlanCard } from './GrowthPlus';
 import type { Loan, Item, FileRec, Task, Activity, Partner, Template, Borrower } from '../lib/types';
 
 type Sig = { id: number; title: string; status: string; signer_name?: string; signed_at?: string; created_at: string };
@@ -88,6 +90,7 @@ export default function LoanDetail() {
           <div className="flex flex-wrap items-center gap-2">
             {b.phone && <a href={`tel:${b.phone}`}><Button icon={<Phone className="size-4" />} size="sm">Llamar</Button></a>}
             {waLink(b.phone) && <a href={waLink(b.phone)!} target="_blank" rel="noreferrer"><Button icon={<MessageCircle className="size-4" />} size="sm">WhatsApp</Button></a>}
+            <CallNotesButton loanId={l.id} onDone={refresh} />
             <Button size="sm" icon={<Link2 className="size-4" />} onClick={() => copyText(data.portalUrl, toast)}>Link del portal</Button>
             <Link to={`/loans/${l.id}/letter`}><Button size="sm" variant="gold" icon={<FileText className="size-4" />}>Carta pre-aprobación</Button></Link>
             <Button size="sm" icon={<Home className="size-4" />} onClick={async () => { try { const r = await api.post(`/api/loans/${l.id}/tvre`, {}); toast(r.existed ? 'Ya tenía una oportunidad TVRE' : 'Oportunidad TVRE creada'); nav(`/pipeline?p=${r.pipeline_id}&deal=${r.id}`); } catch (e: any) { toast(e.message, 'error'); } }}>Oportunidad TVRE</Button>
@@ -227,6 +230,7 @@ function Summary({ data, refresh, goDocs, goMsg }: { data: Detail; refresh: () =
           </div>
         </Card>
         <ComplianceCard loanId={l.id} onChange={refresh} />
+        {(['lead', 'contacted', 'prequal'].includes(l.stage) || l.status === 'on_hold') && <CreditPlanCard loanId={l.id} />}
         <Card>
           <CardHeader title="Documentos" action={<button onClick={goDocs} className="text-sm font-medium text-gold-700 hover:underline">Gestionar</button>} />
           <div className="px-5 pb-5">

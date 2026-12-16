@@ -76,6 +76,8 @@ export default function Portal() {
           </ol>
         </section>
 
+        {data.credit_plan && <CreditPathCard plan={data.credit_plan} lang={L} />}
+
         {data.signatures?.length > 0 && (
           <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
             <h2 className="mb-3 text-lg font-bold">{t.sign}</h2>
@@ -230,6 +232,32 @@ function PortalChat({ token, t, messages, onSent }: { token: string; t: Record<s
 
 /** Clients recommend friends: share their personal link, or leave the friend's details for a personal call
  *  (the friend has not consented yet, so nothing automated is sent to them). */
+function CreditPathCard({ plan, lang }: { plan: any; lang: 'es' | 'en' }) {
+  const es = lang === 'es';
+  const start = plan.start ?? 0, cur = plan.current ?? start, goal = plan.goal || 0;
+  const pctDone = goal > start ? Math.max(0, Math.min(100, ((cur - start) / (goal - start)) * 100)) : (cur >= goal ? 100 : 0);
+  const ready = plan.status === 'ready' || (goal && cur >= goal);
+  return (
+    <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
+      <h2 className="text-lg font-bold">{es ? 'Tu ruta de crédito' : 'Your credit path'}</h2>
+      <p className="mt-1 text-sm text-stone-500">{ready ? (es ? '¡Llegaste a la meta! Tu Loan Officer te contactará para el siguiente paso.' : 'You reached the goal! Your Loan Officer will contact you for the next step.')
+        : (es ? `Meta: ${goal} puntos en unos ${plan.months} meses. Revisamos tu avance cada 30 días.` : `Goal: ${goal} points in about ${plan.months} months. We review your progress every 30 days.`)}</p>
+      <div className="mt-4 flex items-end justify-between text-sm"><span className="text-stone-500">{es ? 'Inicio' : 'Start'} <b className="text-ink-950 tabular">{plan.start ?? '—'}</b></span>
+        <span className="text-2xl font-bold tabular text-ink-950">{plan.current ?? '—'}</span><span className="text-stone-500">{es ? 'Meta' : 'Goal'} <b className="text-ink-950 tabular">{goal}</b></span></div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-stone-100"><div className={clsx('h-full rounded-full', ready ? 'bg-emerald-500' : 'bg-gold-400')} style={{ width: `${pctDone}%` }} /></div>
+      {plan.savings_goal > 0 && <p className="mt-3 text-sm text-stone-600">{es ? 'Meta de ahorro: ' : 'Savings goal: '}<b>{money(plan.savings_goal)}</b></p>}
+      <ul className="mt-4 space-y-2">
+        {(plan.steps || []).map((st: any, i: number) => (
+          <li key={i} className="flex gap-3 text-[15px] leading-snug"><span className={clsx('mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold', st.done ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-100 text-stone-500')}>{st.done ? '✓' : i + 1}</span>
+            <span className={st.done ? 'text-stone-400 line-through' : ''}>{st.text}</span></li>
+        ))}
+      </ul>
+      {plan.next_check && !ready && <p className="mt-4 text-xs text-stone-500">{es ? 'Próxima revisión: ' : 'Next review: '}{fdate(plan.next_check, { day: 'numeric', month: 'long' })}</p>}
+      <p className="mt-2 text-xs text-stone-400">{es ? 'Guía educativa. No es una promesa de aprobación.' : 'Educational guide. Not a promise of approval.'}</p>
+    </section>
+  );
+}
+
 function ReferCard({ token, url, reward, lang }: { token: string; url: string; reward?: string; lang: 'es' | 'en' }) {
   const es = lang === 'es';
   const [open, setOpen] = useState(false);
