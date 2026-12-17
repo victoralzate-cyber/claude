@@ -7,7 +7,7 @@ import { createLoan, moveStage, logActivity, loanMetrics, seedChecklist, fireSta
 import { funnelOverview, enroll, stopEnrollments, seqByKey, seedSequences, runSequences, SEQUENCES, funnelBySlug, setOff } from '../funnels.js';
 import { loanContext, renderTemplate, sendMessage, channelsAvailable, sendNotice } from '../notify.js';
 import { imapConfig, pollImap } from '../inbox.js';
-import { metaStatus, testMeta } from '../meta.js';
+import { metaStatus, testMeta, newLead } from '../meta.js';
 import { loadDemo, removeDemo, demoLoaded } from '../demo.js';
 import { DOC_LIBRARY, DOC_CATEGORIES, DOC_PACKAGES, docText } from '../doclib.js';
 import { storeFile, readFile, deleteFile, token, encryptText, decryptText, newTotpSecret, verifyTotp, sha256 } from '../crypto.js';
@@ -392,25 +392,58 @@ export default async function api(app) {
     const q = req.query.q ? `%${String(req.query.q).toLowerCase()}%` : null;
     const unreadOnly = req.query.filter === 'unread';
     const mine = req.query.filter === 'mine';
+    const ch = ['portal', 'whatsapp', 'sms', 'email', 'messenger', 'instagram'].includes(req.query.channel) ? req.query.channel : null;
     let rows = db.prepare(`${threadRow} WHERE 1=1
       ${unreadOnly ? 'AND t.unread > 0' : ''} ${mine ? 'AND l.lo_id = @uid' : ''}
+      ${ch ? 'AND EXISTS (SELECT 1 FROM messages z WHERE z.loan_id = t.loan_id AND z.channel = @ch)' : ''}
       ${q ? "AND (lower(b.first_name || ' ' || b.last_name) LIKE @q OR lower(COALESCE(b.entity_name,'')) LIKE @q OR lower(l.number) LIKE @q OR COALESCE(b.phone,'') LIKE @q OR lower(COALESCE(b.email,'')) LIKE @q)" : ''}
-      ORDER BY m.id DESC LIMIT 300`).all({ ...(q ? { q } : {}), ...(mine ? { uid: req.user.id } : {}) });
+      ORDER BY m.id DESC LIMIT 300`).all({ ...(q ? { q } : {}), ...(mine ? { uid: req.user.id } : {}), ...(ch ? { ch } : {}) });
     const unknown = mine ? [] : db.prepare(`SELECT u.*, x.body AS last_body, x.channel, x.created_at AS last_at,
         (SELECT COALESCE(sc.name, sc.username) FROM social_contacts sc WHERE sc.platform || ':' || sc.psid = u.sender) AS display_name FROM (
         SELECT sender, MAX(id) AS last_id, COUNT(*) AS total, SUM(read_at IS NULL) AS unread
-        FROM messages WHERE loan_id IS NULL AND direction = 'in' ${q ? 'AND lower(sender) LIKE @q' : ''} GROUP BY sender ${unreadOnly ? 'HAVING unread > 0' : ''}
-      ) u JOIN messages x ON x.id = u.last_id ORDER BY u.last_id DESC LIMIT 50`).all(q ? { q } : {});
-    return { threads: rows, unknown };
+        FROM messages WHERE loan_id IS NULL AND direction = 'in' ${q ? 'AND lower(sender) LIKE @q' : ''} ${ch ? 'AND channel = @ch' : ''} GROUP BY sender ${unreadOnly ? 'HAVING unread > 0' : ''}
+      ) u JOIN messages x ON x.id = u.last_id ORDER BY u.last_id DESC LIMIT 50`).all({ ...(q ? { q } : {}), ...(ch ? { ch } : {}) });
+    // Unread per channel, for the filter chips (Facebook / Instagram / WhatsApp…).
+    const unreadBy = Object.fromEntries(db.prepare("SELECT channel, COUNT(*) n FROM messages WHERE direction = 'in' AND read_at IS NULL GROUP BY channel").all().map((r) => [r.channel, r.n]));
+    const comments = db.prepare("SELECT COUNT(*) n FROM social_comments WHERE status = 'new' AND commented_at > datetime('now','-14 days')").get().n;
+    return { threads: rows, unknown, unreadBy, comments };
   });
   app.get('/api/inbox/count', { preHandler: STAFF }, async () => ({
     unread: db.prepare("SELECT COUNT(*) n FROM messages WHERE direction = 'in' AND read_at IS NULL").get().n,
   }));
   app.get('/api/inbox/unknown', { preHandler: STAFF }, async (req) => {
     const sender = String(req.query.sender || '');
-    const msgs = db.prepare("SELECT id, channel, subject, body, direction, created_at FROM messages WHERE loan_id IS NULL AND sender = ? ORDER BY id").all(sender);
+    const [platform, psid] = sender.includes(':') ? sender.split(':') : [null, null];
+    const msgs = db.prepare(`SELECT id, channel, subject, body, direction, status, error, created_at FROM messages WHERE loan_id IS NULL AND (sender = ?
+      ${psid ? "OR (direction = 'out' AND channel = ? AND recipient = ?)" : ''}) ORDER BY id`).all(...(psid ? [sender, platform, psid] : [sender]));
     db.prepare("UPDATE messages SET read_at = datetime('now') WHERE loan_id IS NULL AND sender = ? AND read_at IS NULL").run(sender);
-    return { sender, messages: msgs };
+    const social = psid ? db.prepare('SELECT platform, name, username, last_in_at FROM social_contacts WHERE platform = ? AND psid = ?').get(platform, psid) : null;
+    return { sender, messages: msgs, social };
+  });
+  /** Reply to someone who wrote by Facebook Messenger or Instagram and is not a client yet. */
+  app.post('/api/inbox/unknown/reply', { preHandler: STAFF }, async (req, reply) => {
+    const sender = String(req.body?.sender || ''); const body = String(req.body?.body || '').trim();
+    const [platform, psid] = sender.split(':');
+    if (!['messenger', 'instagram'].includes(platform) || !psid) return reply.code(400).send({ error: 'Solo se puede responder aquí a Facebook o Instagram. Para otros canales, vincúlalo a un préstamo.' });
+    if (!body) return reply.code(400).send({ error: 'Escribe el mensaje' });
+    const r = await sendMessage({ loanId: null, channel: platform, to: psid, body: body.slice(0, 2000), userId: req.user.id });
+    if (r.status !== 'sent') return reply.code(502).send({ error: r.error || 'No se pudo enviar' });
+    audit(req, 'reply', 'messages', null, { sender });
+    return r;
+  });
+  /** Creates a new lead from a Facebook / Instagram conversation and moves its messages there. */
+  app.post('/api/inbox/unknown/lead', { preHandler: STAFF }, async (req, reply) => {
+    const sender = String(req.body?.sender || '');
+    const [platform, psid] = sender.split(':');
+    const sc = psid ? db.prepare('SELECT * FROM social_contacts WHERE platform = ? AND psid = ?').get(platform, psid) : null;
+    if (!sc) return reply.code(400).send({ error: 'Solo para conversaciones de Facebook o Instagram.' });
+    const [first, ...rest] = String(req.body?.name || sc.name || (platform === 'instagram' ? 'Instagram' : 'Messenger')).trim().split(/\s+/);
+    const label = platform === 'instagram' ? 'Instagram' : 'Facebook Messenger';
+    const { borrowerId, loanId } = newLead({ first, last: rest.join(' '), source: 'Redes sociales (mensaje directo)', actor: req.user.name || label, note: `Lead creado desde una conversación de ${label}${sc.username ? ` (@${sc.username})` : ''}` });
+    db.prepare('UPDATE messages SET loan_id = ? WHERE loan_id IS NULL AND (sender = ? OR (direction = \'out\' AND channel = ? AND recipient = ?))').run(loanId, sender, platform, psid);
+    db.prepare('UPDATE social_contacts SET loan_id = ?, borrower_id = ? WHERE id = ?').run(loanId, borrowerId, sc.id);
+    audit(req, 'create', 'loan', loanId, { from: sender });
+    return { loanId };
   });
   app.post('/api/inbox/assign', { preHandler: STAFF }, async (req, reply) => {
     const { sender, loanId } = req.body || {};

@@ -30,7 +30,7 @@ export const CH: Record<Channel, { label: string; icon: React.ComponentType<{ cl
   whatsapp_link: { label: 'WhatsApp (app)', icon: MessageCircle, cls: 'text-emerald-600' },
   sms: { label: 'SMS', icon: Smartphone, cls: 'text-sky-600' },
   email: { label: 'Email', icon: Mail, cls: 'text-amber-700' },
-  messenger: { label: 'Messenger', icon: MessengerIcon, cls: 'text-blue-600' },
+  messenger: { label: 'Facebook Messenger', icon: MessengerIcon, cls: 'text-blue-600' },
   instagram: { label: 'Instagram', icon: InstagramIcon, cls: 'text-pink-600' },
 };
 const URL_RE = /(https?:\/\/[^\s]+)/g;

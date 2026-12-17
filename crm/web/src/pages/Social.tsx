@@ -413,28 +413,9 @@ function IdeasModal({ month, status, onClose }: { month: Date; status: Status; o
 // ===================================================================== comments
 type Comment = { id: number; platform: Plat; ext_id: string; post_caption?: string; post_link?: string; author_name?: string; text: string; status: 'new' | 'replied' | 'hidden' | 'ignored'; reply_text?: string; private_text?: string; replied_by_name?: string; replied_at?: string; commented_at: string; parent_ext_id?: string };
 function CommentsTab({ status }: { status: Status }) {
-  const toast = useToast();
-  const [filter, setFilter] = useState<'new' | 'replied' | 'hidden' | 'ignored' | 'all'>('new');
-  const { data, refetch } = useQuery({ queryKey: ['social-comments', filter], queryFn: () => api.get<{ comments: Comment[]; counts: Record<string, number> }>(`/api/social/comments?status=${filter}`), refetchInterval: 45e3 });
-  const [syncing, setSyncing] = useState(false);
-  async function sync() {
-    setSyncing(true);
-    try { const r = await api.post<{ added: number; errors: string[] }>('/api/social/comments/sync', {}); toast(r.errors.length ? r.errors.join(' · ') : r.added ? `${r.added} comentario(s) nuevo(s)` : 'No hay comentarios nuevos', r.errors.length ? 'error' : 'success'); refetch(); }
-    catch (e: any) { toast(e.message, 'error'); } finally { setSyncing(false); }
-  }
-  const c = data?.counts || {};
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_300px]">
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {([['new', 'Sin responder'], ['replied', 'Respondidos'], ['hidden', 'Ocultos'], ['ignored', 'Ignorados'], ['all', 'Todos']] as const).map(([k, l]) => (
-            <button key={k} onClick={() => setFilter(k)} className={clsx('rounded-full px-3 py-1.5 text-sm font-medium ring-1', filter === k ? 'bg-ink-900 text-white ring-ink-900' : 'bg-white text-stone-600 ring-stone-200 hover:ring-stone-300')}>{l}{k !== 'all' && c[k] ? ` (${c[k]})` : ''}</button>
-          ))}
-          <Button size="sm" className="ml-auto" icon={<RefreshCw className={clsx('size-4', syncing && 'animate-spin')} />} disabled={!status.page || syncing} onClick={sync}>Traer comentarios</Button>
-        </div>
-        {!data ? <PageLoader /> : !data.comments.length ? <Empty icon={<MessageSquare className="size-6" />} title={filter === 'new' ? 'Todo respondido 🎉' : 'Nada por aquí'} text={status.page ? 'Los comentarios nuevos llegan solos. Pulsa "Traer comentarios" para revisar tus últimas publicaciones.' : 'Conecta la página en Conexión y ajustes.'} />
-          : data.comments.map((x) => <CommentCard key={x.id} c={x} ai={status.ai} onDone={refetch} />)}
-      </div>
+      <CommentsList connected={!!status.page} ai={status.ai} />
       <div className="space-y-4">
         <Card className="p-4 text-sm text-stone-600">
           <p className="font-semibold text-ink-950">Buenas prácticas</p>
@@ -448,6 +429,32 @@ function CommentsTab({ status }: { status: Status }) {
         <Card className="p-4 text-sm text-stone-600"><p className="font-semibold text-ink-950">¿Y los mensajes directos?</p><p className="mt-1">Los DM de Instagram y Messenger llegan a <Link to="/inbox" className="font-semibold text-gold-700">Conversaciones</Link>, crean el lead solo y se responden desde ahí (con sugerencia de IA).</p></Card>
       </div>
     </div>
+  );
+}
+
+/** The comments inbox (also shown inside Conversaciones). */
+export function CommentsList({ connected, ai }: { connected: boolean; ai: boolean }) {
+  const toast = useToast();
+  const [filter, setFilter] = useState<'new' | 'replied' | 'hidden' | 'ignored' | 'all'>('new');
+  const { data, refetch } = useQuery({ queryKey: ['social-comments', filter], queryFn: () => api.get<{ comments: Comment[]; counts: Record<string, number> }>(`/api/social/comments?status=${filter}`), refetchInterval: 45e3 });
+  const [syncing, setSyncing] = useState(false);
+  async function sync() {
+    setSyncing(true);
+    try { const r = await api.post<{ added: number; errors: string[] }>('/api/social/comments/sync', {}); toast(r.errors.length ? r.errors.join(' · ') : r.added ? `${r.added} comentario(s) nuevo(s)` : 'No hay comentarios nuevos', r.errors.length ? 'error' : 'success'); refetch(); }
+    catch (e: any) { toast(e.message, 'error'); } finally { setSyncing(false); }
+  }
+  const c = data?.counts || {};
+  return (
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {([['new', 'Sin responder'], ['replied', 'Respondidos'], ['hidden', 'Ocultos'], ['ignored', 'Ignorados'], ['all', 'Todos']] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setFilter(k)} className={clsx('rounded-full px-3 py-1.5 text-sm font-medium ring-1', filter === k ? 'bg-ink-900 text-white ring-ink-900' : 'bg-white text-stone-600 ring-stone-200 hover:ring-stone-300')}>{l}{k !== 'all' && c[k] ? ` (${c[k]})` : ''}</button>
+          ))}
+          <Button size="sm" className="ml-auto" icon={<RefreshCw className={clsx('size-4', syncing && 'animate-spin')} />} disabled={!connected || syncing} onClick={sync}>Traer comentarios</Button>
+        </div>
+        {!data ? <PageLoader /> : !data.comments.length ? <Empty icon={<MessageSquare className="size-6" />} title={filter === 'new' ? 'Todo respondido 🎉' : 'Nada por aquí'} text={connected ? 'Los comentarios nuevos llegan solos. Pulsa "Traer comentarios" para revisar tus últimas publicaciones.' : 'Conecta la página en Conexión y ajustes.'} />
+          : data.comments.map((x) => <CommentCard key={x.id} c={x} ai={ai} onDone={refetch} />)}
+      </div>
   );
 }
 function CommentCard({ c, ai, onDone }: { c: Comment; ai: boolean; onDone: () => void }) {
