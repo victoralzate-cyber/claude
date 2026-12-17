@@ -444,7 +444,20 @@ function migrate() {
     const ins = db.prepare('INSERT INTO automations (stage, action, title, days, template, recipient) VALUES (?,?,?,?,?,?)');
     for (const a of DEFAULT_AUTOMATIONS) ins.run(a.stage, a.action, a.title || null, a.days || 0, a.template || null, a.to || null);
   }
+  // White label (Ajustes → Marca). An install that already had data keeps the original brand exactly as it was;
+  // a fresh install starts neutral and the admin completes the setup wizard.
+  if (!db.prepare("SELECT 1 FROM settings WHERE key = 'brand_setup_done'").get()) {
+    const existing = !!db.prepare('SELECT 1 FROM users LIMIT 1').get() || !!db.prepare("SELECT 1 FROM settings WHERE key = 'company_name'").get();
+    const preset = existing
+      ? { brand_setup_done: '1', brand_advisor: 'Tony Valdes', brand_advisor_short: 'Tony', brand_advisor_nmls: '1593970', brand_partner: 'Loan Factory', brand_partner_nmls: '320841',
+        brand_direct: 'TVL Direct', brand_realestate: 'Tony Valdes Real Estate', brand_prefix: 'TVL', brand_theme: 'gold' }
+      : { brand_setup_done: '0', company_name: 'Mi Empresa', company_tagline: '', brand_advisor: '', brand_advisor_short: '', brand_advisor_nmls: '', brand_partner: '', brand_partner_nmls: '',
+        brand_direct: '', brand_realestate: '', brand_prefix: 'LN', brand_theme: 'gold', social_hashtags: '#PrestamosHipotecarios #CasaPropia' };
+    const insB = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
+    for (const [k, v] of Object.entries(preset)) insB.run(k, v);
+  }
   const defaults = {
+    mod_realestate: '1', mod_social: '1', mod_web: '1', mod_investor: '1',
     company_name: 'Tony Valdes Loans', company_tagline: 'Financiamiento inteligente para crecer tu patrimonio',
     company_phone: '', company_email: '', company_nmls: '', company_website: '', company_address: '',
     disclaimer: 'Esto no es un compromiso de préstamo. Sujeto a aprobación de crédito, verificación y evaluación de la propiedad. Equal Housing Opportunity.',
@@ -470,9 +483,10 @@ export function audit(req, action, entity, entityId, meta) {
 
 export function nextLoanNumber() {
   const y = new Date().getFullYear();
-  const row = db.prepare("SELECT number FROM loans WHERE number LIKE ? ORDER BY id DESC LIMIT 1").get(`TVL-${y}-%`);
+  const pre = (String(db.prepare("SELECT value FROM settings WHERE key = 'brand_prefix'").get()?.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)) || 'LN';
+  const row = db.prepare("SELECT number FROM loans WHERE number LIKE ? ORDER BY id DESC LIMIT 1").get(`${pre}-${y}-%`);
   const n = row ? Number(row.number.split('-')[2]) + 1 : 1;
-  return `TVL-${y}-${String(n).padStart(4, '0')}`;
+  return `${pre}-${y}-${String(n).padStart(4, '0')}`;
 }
 
 // Custom mortgage stages (names, order, hidden, own stages)

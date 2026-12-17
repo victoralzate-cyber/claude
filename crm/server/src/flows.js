@@ -6,6 +6,7 @@ import { loanContext, renderTemplate, sendMessage, sendNotice, channelsAvailable
 import { notifyUser } from './pro.js';
 import { inboxAiActive } from './aiagent.js';
 import { localNow } from './growth.js';
+import { brand } from './brand.js';
 
 const sqlNow = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
 const sqlAt = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
@@ -78,7 +79,7 @@ export function renderDeal(text, deal) {
   const owner = deal.owner_id ? db.prepare('SELECT name, phone FROM users WHERE id = ?').get(deal.owner_id) : null;
   const stage = deal.stage_id ? db.prepare('SELECT name FROM pipeline_stages WHERE id = ?').get(deal.stage_id)?.name : '';
   const vars = {
-    nombre: c?.first || '', nombre_completo: c?.name || '', empresa: s.company_name || 'Tony Valdes Loans',
+    nombre: c?.first || '', nombre_completo: c?.name || '', empresa: brand(s).company,
     lo_nombre: owner?.name || s.company_name, lo_telefono: owner?.phone || s.company_phone || '', etapa: stage || '', titulo: deal.title,
     calculadora: `${config.publicUrl}/calculadora`, aplicar: `${config.publicUrl}/apply`, agendar: `${config.publicUrl}/agendar`, alerta: `${config.publicUrl}/alerta-tasa`, guias: `${config.publicUrl}/guia`, review: s.review_url || config.publicUrl,
   };
@@ -241,7 +242,7 @@ function renderAuto(rule, { loanId, name, english }) {
   const s = getSettings();
   const withName = text.replace(/\{nombre\}/g, name || '');
   const out = loanId ? renderTemplate(withName, loanContext(loanId)) : withName;
-  const vars = { nombre: name || '', empresa: s.company_name || 'Tony Valdes Loans', lo_nombre: s.company_name || 'Tony Valdes Loans', lo_telefono: s.company_phone || '', portal: `${config.publicUrl}/apply`, aplicar: `${config.publicUrl}/apply`, calculadora: `${config.publicUrl}/calculadora`, agendar: `${config.publicUrl}/agendar` };
+  const vars = { nombre: name || '', empresa: brand(s).company, lo_nombre: brand(s).advisor, lo_telefono: s.company_phone || '', portal: `${config.publicUrl}/apply`, aplicar: `${config.publicUrl}/apply`, calculadora: `${config.publicUrl}/calculadora`, agendar: `${config.publicUrl}/agendar` };
   return tidy(out.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)));
 }
 

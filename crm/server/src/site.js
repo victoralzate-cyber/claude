@@ -5,6 +5,7 @@ import path from 'node:path';
 import { db, getSettings } from './db.js';
 import { config } from './config.js';
 import { publicEvent, webinarOfPage } from './webinars.js';
+import { brand, ORIGINAL, isOriginalBrand } from './brand.js';
 
 export const SITE_DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../site');
 const IMG_DIR = path.join(config.dataDir, 'site-img');
@@ -216,7 +217,14 @@ export const plainText = (v) => String(v ?? '').replace(/<[^>]*>/g, '').replace(
 function contactMap() {
   const s = getSettings(); const pairs = [];
   for (const f of CONTACT_FIELDS) {
-    const v = (s[f.key] || '').trim(); if (!f.original || !v || v === f.original) continue;
+    let v = (s[f.key] || '').trim();
+    // White label: never leave the original advisor's phone, email or social links on another company's site.
+    if (!v && f.original && !isOriginalBrand()) {
+      const site = String(s.company_website || '').trim();
+      v = f.type === 'phone' ? (String(s.company_phone || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '').length === 10 ? s.company_phone : '0000000000')
+        : f.type === 'email' ? (s.company_email || 'correo@tuempresa.com') : (site ? (/^https?:/.test(site) ? site : 'https://' + site) : '#');
+    }
+    if (!f.original || !v || v === f.original) continue;
     if (f.type === 'phone') {
       const d = v.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); if (d.length !== 10) continue;
       pairs.push([`+1${f.original}`, `+1${d}`], [`wa.me/1${f.original}`, `wa.me/1${d}`], [fmtPhone(f.original), fmtPhone(d)],
@@ -226,6 +234,38 @@ function contactMap() {
   return pairs;
 }
 const replaceAll = (s, pairs) => pairs.reduce((acc, [a, b]) => acc.split(a).join(b), s);
+
+// White label: the pages were written with the original brand; when Ajustes → Marca differs, swap it at serve time (one pass, so nothing is replaced twice).
+const BRAND_RE = /%20Tony%2C|Tony Valdes Real Estate|Tony Valdes Loans|TONY VALDES LOANS|Tony Valdes|TONY VALDES|\bTony\b|Loan Factory|LOAN FACTORY|1593970|320841|@tonyvaldesloans\b|(?:www\.)?tonyvaldesloans\.com/g;
+const safe = (v) => esc(v).replace(/\\/g, '').replace(/'/g, '&#39;');
+function brandMap() {
+  const b = brand(); const s = getSettings();
+  const domain = String(b.website || '').replace(/^https?:\/\//, '').replace(/\/.*$/, '').trim();
+  const ig = String(s.site_instagram || '').match(/instagram\.com\/([\w.]+)/)?.[1];
+  const partner = b.partner || b.company; const partnerNmls = b.partnerNmls || s.company_nmls || b.advisorNmls || '';
+  const m = {
+    '%20Tony%2C': `%20${encodeURIComponent(b.short)}%2C`, 'Tony Valdes Real Estate': b.realestate, 'Tony Valdes Loans': b.company, 'TONY VALDES LOANS': b.company.toUpperCase(),
+    'Tony Valdes': b.advisor, 'TONY VALDES': b.advisor.toUpperCase(), Tony: b.short, 'Loan Factory': partner, 'LOAN FACTORY': partner.toUpperCase(),
+    1593970: b.advisorNmls || '[NMLS]', 320841: partnerNmls || '[NMLS]', '@tonyvaldesloans': ig ? '@' + ig : '@' + b.company.replace(/\s+/g, '').toLowerCase(),
+  };
+  const out = new Map(Object.entries(m).filter(([k, v]) => v && String(v) !== k).map(([k, v]) => [k, safe(v)]));
+  if (domain && domain !== ORIGINAL.domain) { out.set('tonyvaldesloans.com', domain); out.set('www.tonyvaldesloans.com', domain); }
+  return out;
+}
+// White label colors on the website: the gold of the original template takes the brand's accent.
+const SITE_THEMES = {
+  blue: ['#2563EB', '#60A5FA', '#BFDBFE', '37,99,235'], green: ['#059669', '#34D399', '#A7F3D0', '5,150,105'], red: ['#E11D48', '#FB7185', '#FECDD3', '225,29,72'],
+  purple: ['#7C3AED', '#A78BFA', '#DDD6FE', '124,58,237'], teal: ['#0D9488', '#2DD4BF', '#99F6E4', '13,148,136'],
+};
+function applyTheme(text) {
+  const t = SITE_THEMES[brand().theme]; if (!t) return text;
+  return text.replace(/#B07908|#D9B23F|#D9B54A|#F4E478|rgba\(176,\s*121,\s*8/gi, (x) => {
+    const u = x.toUpperCase();
+    if (u.startsWith('RGBA')) return `rgba(${t[3]}`;
+    return u === '#B07908' ? t[0] : u === '#F4E478' ? t[2] : t[1];
+  });
+}
+const applyBrand = (text) => { const m = brandMap(); return m.size ? text.replace(BRAND_RE, (x) => (m.has(x) ? m.get(x) : x)) : text; };
 
 function imageVersions() {
   return new Map(db.prepare('SELECT name, updated_at FROM site_images').all().map((r) => [r.name, r.updated_at.replace(/\D/g, '')]));
@@ -251,7 +291,7 @@ export function renderPage(page) {
     if (es._title) html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${es._title}</title>`).replace(/(<meta property="og:title" content=")[^"]*/, `$1${es._title}`);
     if (es._desc) html = html.replace(/(<meta name="description" content=")[^"]*/, `$1${es._desc}`).replace(/(<meta property="og:description" content=")[^"]*/, `$1${es._desc}`);
   }
-  html = withImgVersions(replaceAll(html, [[GHL_BOOKING, bookingHref(page)], ...contactMap()]), imageVersions());
+  html = withImgVersions(applyTheme(applyBrand(replaceAll(html, [[GHL_BOOKING, bookingHref(page)], ...contactMap()]))), imageVersions());
   if (getSettings().site_tools !== '0') html = injectTools(html, page);
   html = html.replace('</head>', '<link rel="stylesheet" href="/web/assets/css/tvl-crm.css">\n</head>');
   cache.set('p:' + page, html);
@@ -276,7 +316,7 @@ export function renderScript(file) {
   // Webinar pages: the date, replay and group set in the panel (never the Zoom link).
   const webinar = webinarOfPage(page);
   if (webinar) js = js.replace(/var EV=\{[^\n]*?\};/, `var EV=${JSON.stringify(publicEvent(webinar)).replace(/</g, '\\u003c')};`);
-  js = replaceAll(js, [[GHL_BOOKING, bookingHref(page)], ...contactMap()]);
+  js = applyBrand(replaceAll(js, [[GHL_BOOKING, bookingHref(page)], ...contactMap()]));
   cache.set('j:' + file, js);
   return js;
 }

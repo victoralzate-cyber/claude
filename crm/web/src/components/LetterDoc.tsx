@@ -21,7 +21,7 @@ export function LetterDoc({ f, company, lo }: { f: LetterData; company: LetterCo
       <div className="relative overflow-hidden bg-ink-950 px-14 pt-9 pb-7" style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}>
         <img src="/brand/mark.png" alt="" aria-hidden className="absolute -top-6 -right-10 w-[260px] opacity-[0.07]" />
         <div className="relative flex items-end justify-between">
-          <img src="/brand/logo.png" alt="Tony Valdes Loans" className="w-[170px]" />
+          <img src="/brand/logo.png" alt="Logo" className="w-[170px]" />
           <div className="text-right text-[11px] leading-5 text-indigo-100/80">
             {company.website && <div className="font-semibold text-gold-300">{company.website.replace(/^https?:\/\//, '')}</div>}
             {company.phone && <div>{company.phone}</div>}

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { BookOpen, Download, Printer, CalendarDays, ArrowRight, CheckCircle2, Lock } from 'lucide-react';
 import { api } from '../lib/api';
 import { PublicShell, ContactFields, contactError, emptyContact, useLang, useVisit, utmFromSession, type Lang } from './PublicShell';
+import { useBrand, brandLine } from '../lib/brand';
 
 type Section = { h: string; items: string[] };
 type Full = { title: string; subtitle: string; sections: Section[]; cta: string };
@@ -46,6 +47,7 @@ function GuideList() {
 }
 
 function GuidePage({ slug }: { slug: string }) {
+  const brand = useBrand();
   const [lang, setLang] = useLang();
   const es = lang === 'es';
   useVisit(`guia-${slug}`);
@@ -93,7 +95,7 @@ function GuidePage({ slug }: { slug: string }) {
             <a href={`/apply?from=guia-${slug}`} className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand-gold px-5 font-bold text-ink-950">{es ? 'Pre-calificar ahora' : 'Pre-qualify now'}<ArrowRight className="size-4" /></a>
             <a href="/calculadora" className="inline-flex h-11 items-center gap-2 rounded-xl bg-white/10 px-5 font-semibold">{es ? 'Calculadora de pagos' : 'Payment calculator'}</a>
           </div>
-          <p className="mt-4 hidden text-sm print:block">tonyvaldesloans.com · NMLS #1593970</p>
+          <p className="mt-4 hidden text-sm print:block">{brandLine(brand, false)}</p>
         </div>
         <p className="mt-6 text-xs leading-relaxed text-stone-500">{unlocked.disclaimer[lang]}</p>
       </PublicShell>

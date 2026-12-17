@@ -139,10 +139,10 @@ export function PrintLetterhead({ title, subtitle, company }: { title: string; s
   return (
     <div className="print-only mb-6">
       <div className="flex items-end justify-between border-b-[3px] border-gold-500 pb-4" style={{ background: '#03002e', padding: '7mm 8mm 5mm', borderRadius: 6 }}>
-        <img src="/brand/logo.png" alt="Tony Valdes Loans" style={{ width: 150 }} />
+        <img src="/brand/logo.png" alt="Logo" style={{ width: 150 }} />
         <div className="text-right text-white">
           <div className="font-display text-xl font-extrabold">{title}</div>
-          {subtitle && <div className="text-sm" style={{ color: '#f4e478' }}>{subtitle}</div>}
+          {subtitle && <div className="text-sm" style={{ color: 'var(--color-gold-300)' }}>{subtitle}</div>}
           <div className="mt-1 text-[11px] opacity-70">Generado el {new Date().toLocaleDateString('es-US', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
         </div>
       </div>

@@ -7,6 +7,7 @@ import { config } from './config.js';
 import { token, signRef } from './crypto.js';
 import { loanContext, sendMessage, sendBulkEmail, channelsAvailable } from './notify.js';
 import { logActivity } from './loans.js';
+import { brand } from './brand.js';
 
 const setSetting = (k, v) => db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(k, v);
 const firstLo = () => db.prepare("SELECT id FROM users WHERE active = 1 AND role IN ('lo','admin') ORDER BY role = 'lo' DESC, id LIMIT 1").get()?.id ?? null;
@@ -250,7 +251,7 @@ export async function runAppointmentReminders() {
     if (!ctx) continue;
     const lang = ctx.borrower.language === 'en' ? 'en' : 'es';
     const when = fmtWhen(a.starts_at, s.reminder_tz);
-    const lo = ctx.lo?.name || 'Tony Valdes';
+    const lo = ctx.lo?.name || brand().advisor;
     const body = lang === 'en'
       ? `Hi ${ctx.borrower.first_name}, this is a reminder of your ${APPT_KINDS[a.kind] ? a.title : 'appointment'} with ${lo} on ${when}${a.location ? ` (${a.location})` : ''}. If you need to change it, just reply to this message.`
       : `Hola ${ctx.borrower.first_name} 👋 Te recuerdo tu cita “${a.title}” con ${lo} el ${when}${a.location ? ` (${a.location})` : ''}. Si necesitas cambiarla, respóndeme este mensaje.`;
@@ -271,7 +272,7 @@ export function icsFeed(userId) {
     WHERE l.status IN ('active','on_hold') AND (l.lo_id = ? OR l.processor_id = ?)`).all(userId, userId);
   const host = config.publicUrl.replace(/^https?:\/\//, '');
   const stamp = icsTime(new Date().toISOString().replace('T', ' '));
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tony Valdes Loans//CRM//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsEsc(getSettings().company_name || 'CRM')}`];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CRM//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsEsc(getSettings().company_name || 'CRM')}`];
   for (const a of rows) {
     const end = new Date(new Date(a.starts_at.replace(' ', 'T') + 'Z').getTime() + a.duration_min * 60e3).toISOString().replace('T', ' ');
     lines.push('BEGIN:VEVENT', `UID:appt-${a.id}@${host}`, `DTSTAMP:${stamp}`, `DTSTART:${icsTime(a.starts_at)}`, `DTEND:${icsTime(end)}`,
@@ -308,8 +309,8 @@ export async function runNps() {
     if (!ctx) continue;
     const en = ctx.borrower.language === 'en';
     const body = en
-      ? `Hi ${ctx.borrower.first_name}! 🏡 Congratulations again on your new home. Could you tell us in 10 seconds how your experience was? ${npsUrl(id)}\n\nThank you!\n${ctx.lo?.name || 'Tony Valdes'}`
-      : `¡Hola ${ctx.borrower.first_name}! 🏡 Felicidades otra vez por tu casa. ¿Nos cuentas en 10 segundos cómo fue tu experiencia? ${npsUrl(id)}\n\n¡Gracias!\n${ctx.lo?.name || 'Tony Valdes'}`;
+      ? `Hi ${ctx.borrower.first_name}! 🏡 Congratulations again on your new home. Could you tell us in 10 seconds how your experience was? ${npsUrl(id)}\n\nThank you!\n${ctx.lo?.name || brand().advisor}`
+      : `¡Hola ${ctx.borrower.first_name}! 🏡 Felicidades otra vez por tu casa. ¿Nos cuentas en 10 segundos cómo fue tu experiencia? ${npsUrl(id)}\n\n¡Gracias!\n${ctx.lo?.name || brand().advisor}`;
     const avail = channelsAvailable();
     const ch = ctx.borrower.email && avail.email ? 'email' : ctx.borrower.phone && avail.sms ? 'sms' : null;
     if (ch) { await sendMessage({ loanId: id, channel: ch, to: ch === 'email' ? ctx.borrower.email : ctx.borrower.phone, subject: en ? 'How did we do?' : '¿Cómo te atendimos?', body }); n++; }
@@ -334,7 +335,7 @@ export async function runConditionReminders() {
     const r = list[0];
     const items = list.map((x) => `• ${x.name}${x.due_date ? ` (para el ${x.due_date})` : ''}`).join('\n');
     const lo = db.prepare('SELECT u.name, u.phone FROM loans l LEFT JOIN users u ON u.id = l.lo_id WHERE l.id = ?').get(r.loan_id);
-    const body = `Hola ${r.pname.split(' ')[0]},\n\nPara avanzar con el préstamo de ${r.first_name} ${r.li ? r.li + '.' : ''}${r.property_address ? ` (${r.property_address})` : ''} necesitamos de tu parte:\n\n${items}\n\nPuedes responder este correo con lo que tengas. ¡Gracias por tu ayuda!\n\n${lo?.name || 'Tony Valdes'}${lo?.phone ? ` · ${lo.phone}` : ''}`;
+    const body = `Hola ${r.pname.split(' ')[0]},\n\nPara avanzar con el préstamo de ${r.first_name} ${r.li ? r.li + '.' : ''}${r.property_address ? ` (${r.property_address})` : ''} necesitamos de tu parte:\n\n${items}\n\nPuedes responder este correo con lo que tengas. ¡Gracias por tu ayuda!\n\n${lo?.name || brand().advisor}${lo?.phone ? ` · ${lo.phone}` : ''}`;
     const res = await sendBulkEmail({ to: r.pemail, subject: `Pendientes para el cierre de ${r.first_name} ${r.li ? r.li + '.' : ''}`, body, unsubscribe: null });
     if (res.ok) {
       for (const x of list) db.prepare("UPDATE items SET partner_reminded_at = datetime('now') WHERE id = ?").run(x.id);

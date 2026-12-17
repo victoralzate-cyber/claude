@@ -11,6 +11,7 @@ import { Logo } from '../components/Brand';
 import { PageLoader } from '../components/ui';
 import { LetterDoc, LetterPrintStyle } from '../components/LetterDoc';
 import { ContactFields, contactError, emptyContact, useLang, useVisit, utmFromSession } from './PublicShell';
+import { useBrand, brandLine } from '../lib/brand';
 
 const DOWNS = [3.5, 5, 10, 20];
 function pay(price: number, downPct: number, rate: number, taxes = 0, insurance = 0, hoa = 0) {
@@ -112,6 +113,7 @@ export default function OpenHousePage() {
 
 // ---------------- Printable poster for the Realtor ----------------
 export function OpenHousePoster() {
+  const brand = useBrand();
   const { token, code } = useParams();
   const { data, isLoading } = useQuery({ queryKey: ['partner-oh', token], queryFn: () => api.get<any>(`/api/partner/${token}/open-houses`) });
   if (isLoading) return <PageLoader />;
@@ -139,7 +141,7 @@ export function OpenHousePoster() {
         </div>
         <div className="w-full border-t border-stone-200 px-10 py-5 text-sm text-stone-600">
           <div className="font-semibold text-ink-950">{data.partner.name}{data.partner.company ? ` · ${data.partner.company}` : ''}{data.partner.phone ? ` · ${formatPhone(data.partner.phone)}` : ''}</div>
-          <div className="mt-1 text-xs">Financiamiento: Tony Valdes Loans · NMLS #1593970 · Loan Factory NMLS #320841 · Equal Housing Opportunity</div>
+          <div className="mt-1 text-xs">Financiamiento: {brandLine(brand)}</div>
         </div>
       </article>
     </div>

@@ -55,7 +55,7 @@ export function loanToMismo(loanId, { sensitive = false } = {}) {
   ].filter(Boolean).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <MESSAGE xmlns="http://www.mismo.org/residential/2009/schemas" MISMOReferenceModelIdentifier="3.4.032420160128">
-<ABOUT_VERSIONS><ABOUT_VERSION>${el('CreatedDatetime', new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'))}${el('DataVersionName', 'TVL CRM export (beta)')}</ABOUT_VERSION></ABOUT_VERSIONS>
+<ABOUT_VERSIONS><ABOUT_VERSION>${el('CreatedDatetime', new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'))}${el('DataVersionName', 'CRM export (beta)')}</ABOUT_VERSION></ABOUT_VERSIONS>
 <DEAL_SETS><DEAL_SET><DEALS><DEAL>${property}${loan}${wrap('PARTIES', parties)}</DEAL></DEALS></DEAL_SET></DEAL_SETS>
 </MESSAGE>
 `;

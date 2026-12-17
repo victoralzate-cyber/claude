@@ -32,7 +32,7 @@ Este mes te comparto 3 cosas que te pueden ayudar:
 ¿Quieres saber cuánto puedes comprar o si te conviene refinanciar? Pre-califícate en 2 minutos: {aplicar}
 
 Un abrazo,
-Tony Valdes`;
+{asesor}`;
 const monthName = () => new Intl.DateTimeFormat('es', { month: 'long', year: 'numeric' }).format(new Date());
 const MARKET = (rate: string) => `Hola {nombre},
 
@@ -46,18 +46,18 @@ Este es tu Reporte del mercado de ${monthName()} 🏡
 ¿Quieres saber cuánto puedes comprar o si te conviene refinanciar? Pre-califícate en 2 minutos: {aplicar}
 
 Un abrazo,
-Tony Valdes`;
+{asesor}`;
 
 // Ready-made series the LO can start from and edit.
 const SERIES_TEMPLATES: { name: string; segment: string; steps: Step[] }[] = [
   { name: 'Bienvenida a leads nuevos', segment: 'leads', steps: [
-    { delay_days: 0, subject: '¡Bienvenido, {nombre}! Así funciona el camino a tu casa 🏡', body: 'Hola {nombre},\n\nGracias por escribirnos. Comprar casa en EE. UU. es más fácil cuando tienes un plan. Estos son los 3 primeros pasos:\n\n• Saber cuánto puedes comprar.\n• Revisar tu crédito y tus ingresos.\n• Elegir el programa correcto (FHA, Convencional, sin W-2, ITIN y más).\n\nEl primer paso toma 2 minutos: {aplicar}\n\nUn abrazo,\nTony Valdes' },
-    { delay_days: 3, subject: '¿Cuánto necesitas de inicial? (te sorprenderá)', body: 'Hola {nombre},\n\nMuchas familias creen que necesitan el 20 %, pero hay programas desde 3 % y 3.5 %, y ayudas para la inicial en varios estados.\n\nHaz tus números aquí: {calculadora}\n\nSi quieres, lo revisamos juntos por WhatsApp.\n\nTony Valdes' },
-    { delay_days: 7, subject: '3 errores que frenan una aprobación', body: 'Hola {nombre},\n\nAntes de aplicar, evita esto:\n\n• Abrir tarjetas o financiar un carro.\n• Mover dinero grande sin poder explicarlo.\n• Cambiar de trabajo sin avisar.\n\n¿Listo para dar el paso? {aplicar}\n\nTony Valdes' },
+    { delay_days: 0, subject: '¡Bienvenido, {nombre}! Así funciona el camino a tu casa 🏡', body: 'Hola {nombre},\n\nGracias por escribirnos. Comprar casa en EE. UU. es más fácil cuando tienes un plan. Estos son los 3 primeros pasos:\n\n• Saber cuánto puedes comprar.\n• Revisar tu crédito y tus ingresos.\n• Elegir el programa correcto (FHA, Convencional, sin W-2, ITIN y más).\n\nEl primer paso toma 2 minutos: {aplicar}\n\nUn abrazo,\n{asesor}' },
+    { delay_days: 3, subject: '¿Cuánto necesitas de inicial? (te sorprenderá)', body: 'Hola {nombre},\n\nMuchas familias creen que necesitan el 20 %, pero hay programas desde 3 % y 3.5 %, y ayudas para la inicial en varios estados.\n\nHaz tus números aquí: {calculadora}\n\nSi quieres, lo revisamos juntos por WhatsApp.\n\n{asesor}' },
+    { delay_days: 7, subject: '3 errores que frenan una aprobación', body: 'Hola {nombre},\n\nAntes de aplicar, evita esto:\n\n• Abrir tarjetas o financiar un carro.\n• Mover dinero grande sin poder explicarlo.\n• Cambiar de trabajo sin avisar.\n\n¿Listo para dar el paso? {aplicar}\n\n{asesor}' },
   ] },
   { name: 'Clientes cerrados: cuidarlos y pedir referidos', segment: 'clientes', steps: [
-    { delay_days: 30, subject: '¿Cómo va todo en tu casa nueva, {nombre}?', body: 'Hola {nombre},\n\nYa pasó un mes desde tu cierre. ¿Cómo te sientes en tu casa? Si tienes cualquier duda con tu primer pago o tu escrow, escríbeme.\n\nUn abrazo,\nTony Valdes' },
-    { delay_days: 60, subject: 'Un favor que me ayuda mucho 🙏', body: 'Hola {nombre},\n\nSi conoces a alguien que quiera comprar o refinanciar, me encantaría ayudarle con el mismo cuidado que a ti. Que me escriba o que use este enlace: {aplicar}\n\n¡Gracias por tu confianza!\nTony Valdes' },
+    { delay_days: 30, subject: '¿Cómo va todo en tu casa nueva, {nombre}?', body: 'Hola {nombre},\n\nYa pasó un mes desde tu cierre. ¿Cómo te sientes en tu casa? Si tienes cualquier duda con tu primer pago o tu escrow, escríbeme.\n\nUn abrazo,\n{asesor}' },
+    { delay_days: 60, subject: 'Un favor que me ayuda mucho 🙏', body: 'Hola {nombre},\n\nSi conoces a alguien que quiera comprar o refinanciar, me encantaría ayudarle con el mismo cuidado que a ti. Que me escriba o que use este enlace: {aplicar}\n\n¡Gracias por tu confianza!\n{asesor}' },
   ] },
 ];
 
@@ -168,7 +168,7 @@ export function CampaignsTab({ settings, save }: { settings: Record<string, stri
 
       <Card>
         <CardHeader title="Series automáticas" subtitle="Correos que salen solos, uno tras otro, a cada persona que entra a un segmento. Se detienen si se da de baja o sale del segmento."
-          action={<Button size="sm" variant="primary" icon={<Plus className="size-4" />} onClick={() => setSeries({ name: '', segment: 'leads', include_existing: false, steps: [{ delay_days: 0, subject: '', body: 'Hola {nombre},\n\n\n\nUn abrazo,\nTony Valdes' }] })}>Nueva serie</Button>} />
+          action={<Button size="sm" variant="primary" icon={<Plus className="size-4" />} onClick={() => setSeries({ name: '', segment: 'leads', include_existing: false, steps: [{ delay_days: 0, subject: '', body: 'Hola {nombre},\n\n\n\nUn abrazo,\n{asesor}' }] })}>Nueva serie</Button>} />
         {data.series.length ? <ul className="divide-y divide-stone-100">{data.series.map((s) => (
           <li key={s.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
             <Workflow className="size-5 shrink-0 text-stone-400" />
@@ -193,7 +193,7 @@ export function CampaignsTab({ settings, save }: { settings: Record<string, stri
           </div>}
       </Card>
 
-      <Note>Quien hace clic en un enlace de tus correos queda marcado como <strong>interesado</strong>: se anota en su expediente y te creamos una tarea para llamarlo hoy. Variables: <code>{'{nombre}'}</code>, <code>{'{aplicar}'}</code>, <code>{'{calculadora}'}</code>.</Note>
+      <Note>Quien hace clic en un enlace de tus correos queda marcado como <strong>interesado</strong>: se anota en su expediente y te creamos una tarea para llamarlo hoy. Variables: <code>{'{nombre}'}</code>, <code>{'{asesor}'}</code>, <code>{'{empresa}'}</code>, <code>{'{aplicar}'}</code>, <code>{'{calculadora}'}</code>.</Note>
 
       <Modal size="lg" open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Editar campaña' : 'Nueva campaña'} footer={<><Button onClick={() => setEdit(null)}>Cancelar</Button><Button variant="primary" onClick={submit}>Guardar borrador</Button></>}>
         {edit && <div className="space-y-3">
@@ -324,7 +324,7 @@ function SeriesEditor({ value, segments, onClose, onSaved }: { value: Partial<Se
             <Field label="Asunto"><Input value={st.subject} onChange={(e) => setStep(i, { subject: e.target.value })} /></Field>
             <Field className="mt-2" label="Mensaje"><Textarea rows={7} value={st.body} onChange={(e) => setStep(i, { body: e.target.value })} /></Field>
           </li>))}</ol>
-        {steps.length < 12 && <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setS({ ...s, steps: [...steps, { delay_days: 3, subject: '', body: 'Hola {nombre},\n\n\n\nUn abrazo,\nTony Valdes' }] })}>Agregar correo</Button>}
+        {steps.length < 12 && <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setS({ ...s, steps: [...steps, { delay_days: 3, subject: '', body: 'Hola {nombre},\n\n\n\nUn abrazo,\n{asesor}' }] })}>Agregar correo</Button>}
         <p className="flex items-center gap-1.5 text-xs text-stone-500"><ExternalLink className="size-3.5" /> A cada correo se le agregan solos la dirección física y el enlace para darse de baja.</p>
       </div>
     </Modal>

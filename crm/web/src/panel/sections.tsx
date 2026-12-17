@@ -264,8 +264,8 @@ export function ContactTab({ data, onSaved }: { data: Overview; onSaved: () => v
             : <p>Hoy la web está en <strong className="text-ink-900">{data.domain.publicUrl}/web</strong>. Cuando conectes tu dominio:</p>}
           {!data.domain.webHost && <ol className="list-decimal space-y-1 pl-5">
             <li>En tu proveedor de dominio crea un registro <strong>A</strong> de <code>@</code> (y de <code>www</code>) hacia la IP de tu VPS.</li>
-            <li>En Easypanel → servicio <code>tvl-crm</code> → Dominios, agrega <code>tonyvaldesloans.com</code> y <code>www.tonyvaldesloans.com</code> (puerto 3000).</li>
-            <li>En Entorno agrega <code>WEB_HOST=tonyvaldesloans.com</code> y dale Implementar.</li>
+            <li>En Easypanel → servicio de este CRM → Dominios, agrega <code>tudominio.com</code> y <code>www.tudominio.com</code> (puerto 3000).</li>
+            <li>En Entorno agrega <code>WEB_HOST=tudominio.com</code> y dale Implementar.</li>
           </ol>}
         </div>
       </Card>

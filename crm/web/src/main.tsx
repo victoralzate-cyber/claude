@@ -8,6 +8,7 @@ import { SessionProvider, useSession } from './lib/session';
 import Shell from './components/Shell';
 import Login from './pages/Login';
 import { registerSw } from './lib/push';
+import { BrandTheme } from './lib/brand';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Pipeline = lazy(() => import('./pages/Pipeline'));
@@ -111,6 +112,7 @@ registerSw();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={qc}>
+      <BrandTheme />
       <ToastProvider>
         <ConfirmProvider>
           <BrowserRouter>

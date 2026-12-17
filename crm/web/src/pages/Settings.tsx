@@ -8,6 +8,7 @@ import { useMeta, useSession, stageName } from '../lib/session';
 import { fdatetime, relTime } from '../lib/format';
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, PageLoader, Select, Switch, Textarea, copyText, useConfirm, useToast } from '../components/ui';
 import { PageHeader } from '../components/bits';
+import BrandSettings from './BrandSettings';
 import { useAi, AiInboxSettings } from '../components/ai';
 import type { Automation, Template, User as U } from '../lib/types';
 
@@ -19,6 +20,7 @@ export default function Settings() {
   const nav = [
     { to: 'profile', label: 'Mi perfil', icon: User, show: true },
     { to: 'security', label: 'Seguridad', icon: Shield, show: true },
+    { to: 'marca', label: 'Marca', icon: Sparkles, show: admin },
     { to: 'company', label: 'Empresa', icon: Building2, show: admin },
     { to: 'users', label: 'Usuarios', icon: Users, show: admin },
     { to: 'templates', label: 'Plantillas', icon: MessageSquareText, show: staff },
@@ -45,6 +47,7 @@ export default function Settings() {
             <Route index element={<Navigate to="profile" replace />} />
             <Route path="profile" element={<Profile />} />
             <Route path="security" element={<Security />} />
+            {admin && <Route path="marca" element={<BrandSettings />} />}
             {admin && <Route path="company" element={<Company />} />}
             {admin && <Route path="users" element={<UsersAdmin />} />}
             {staff && <Route path="templates" element={<Templates canEdit={manager} />} />}

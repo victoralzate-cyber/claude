@@ -11,6 +11,7 @@ import { analyze, DEFAULTS, type Kind, type Verdict } from '../lib/investor';
 import { PublicShell, ContactFields, contactError, emptyContact, inputCls, useLang, useVisit, utmFromSession, type Lang } from './PublicShell';
 import { Logo } from '../components/Brand';
 import { PageLoader } from '../components/ui';
+import { useBrand, brandLine } from '../lib/brand';
 
 const KIND_UI: Record<Kind, { es: string; en: string; icon: any }> = {
   dscr: { es: 'Renta larga (DSCR)', en: 'Long-term rental (DSCR)', icon: Building2 },
@@ -78,6 +79,11 @@ function Results({ kind, r, lang }: { kind: Kind; r: ReturnType<typeof analyze>;
 }
 
 export default function Analyzer() {
+  const brand = useBrand();
+  if (brand.company && !brand.modules.investor) return <div className="grid min-h-screen place-items-center p-6 text-center text-stone-600">Esta herramienta no está disponible.</div>;
+  return <AnalyzerPage />;
+}
+function AnalyzerPage() {
   const [lang, setLang] = useLang();
   const es = lang === 'es';
   useVisit('analizador');
@@ -147,6 +153,7 @@ export default function Analyzer() {
 }
 
 export function AnalyzerReport() {
+  const brand = useBrand();
   const { token } = useParams();
   const [lang, setLang] = useLang();
   const es = lang === 'es';
@@ -192,7 +199,7 @@ export function AnalyzerReport() {
           </div>
           <footer className="border-t border-stone-100 px-6 py-4 text-[11px] leading-relaxed text-stone-500">
             <p>{DISCLAIMER[lang]}</p>
-            <p className="mt-1 font-semibold">{data.company?.name || 'Tony Valdes Loans'}{data.company?.nmls ? ` · NMLS #${data.company.nmls}` : ''} · Equal Housing Opportunity</p>
+            <p className="mt-1 font-semibold">{data.company?.name || brand.company}{data.company?.nmls ? ` · NMLS #${data.company.nmls}` : ''} · Equal Housing Opportunity</p>
           </footer>
         </article>
       </div>

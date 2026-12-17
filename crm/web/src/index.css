@@ -71,3 +71,12 @@ input, select, textarea { font-size: 16px; }
 .nav-scroll { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.15) transparent; }
 .nav-scroll::-webkit-scrollbar { width: 6px; }
 .nav-scroll::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.15); border-radius: 3px; }
+
+/* White label: accent color chosen in Ajustes → Marca (the "gold" utilities take the brand's accent). */
+html[data-theme="blue"] { --color-gold-50: #eff6ff; --color-gold-100: #dbeafe; --color-gold-200: #bfdbfe; --color-gold-300: #93c5fd; --color-gold-400: #60a5fa; --color-gold-500: #3b82f6; --color-gold-600: #2563eb; --color-gold-700: #1d4ed8; --color-gold-800: #1e40af; }
+html[data-theme="green"] { --color-gold-50: #ecfdf5; --color-gold-100: #d1fae5; --color-gold-200: #a7f3d0; --color-gold-300: #6ee7b7; --color-gold-400: #34d399; --color-gold-500: #10b981; --color-gold-600: #059669; --color-gold-700: #047857; --color-gold-800: #065f46; }
+html[data-theme="red"] { --color-gold-50: #fff1f2; --color-gold-100: #ffe4e6; --color-gold-200: #fecdd3; --color-gold-300: #fda4af; --color-gold-400: #fb7185; --color-gold-500: #f43f5e; --color-gold-600: #e11d48; --color-gold-700: #be123c; --color-gold-800: #9f1239; }
+html[data-theme="purple"] { --color-gold-50: #f5f3ff; --color-gold-100: #ede9fe; --color-gold-200: #ddd6fe; --color-gold-300: #c4b5fd; --color-gold-400: #a78bfa; --color-gold-500: #8b5cf6; --color-gold-600: #7c3aed; --color-gold-700: #6d28d9; --color-gold-800: #5b21b6; }
+html[data-theme="teal"] { --color-gold-50: #f0fdfa; --color-gold-100: #ccfbf1; --color-gold-200: #99f6e4; --color-gold-300: #5eead4; --color-gold-400: #2dd4bf; --color-gold-500: #14b8a6; --color-gold-600: #0d9488; --color-gold-700: #0f766e; --color-gold-800: #115e59; }
+html[data-theme]:not([data-theme="gold"]) .bg-brand-gold { background-image: linear-gradient(100deg, var(--color-gold-600) 0%, var(--color-gold-400) 55%, var(--color-gold-300) 100%); }
+html[data-theme]:not([data-theme="gold"]) .text-brand-gold { background-image: linear-gradient(100deg, var(--color-gold-600), var(--color-gold-400) 60%, var(--color-gold-300)); }

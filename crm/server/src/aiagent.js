@@ -1,5 +1,5 @@
 // Inbox assistant: answers WhatsApp / SMS / Messenger / Instagram messages with Claude when nobody on the team is available.
-// Off by default (setting ai_inbox_mode). It steps aside as soon as a person on the team writes, and hands off to Tony when asked.
+// Off by default (setting ai_inbox_mode). It steps aside as soon as a person on the team writes, and hands off to the loan officer when asked.
 import { db, getSettings } from './db.js';
 import { inboxTurn, aiStatus, analyzeDocument, AiError, AI_DOC_MIME } from './ai.js';
 import { readFile } from './crypto.js';
@@ -7,6 +7,7 @@ import { sendMessage } from './notify.js';
 import { logActivity } from './loans.js';
 import { localNow } from './growth.js';
 import { PROGRAMS, STAGES } from './domain.js';
+import { brand } from './brand.js';
 
 const DEBOUNCE_MS = Number(process.env.AI_INBOX_DELAY_MS || 8000); // waits so several quick messages get one answer
 const MAX_PER_DAY = 12;          // AI replies per conversation per day
@@ -74,8 +75,8 @@ export async function aiReply(loanId, channel, sender) {
   if (out.handoff) {
     db.prepare("UPDATE ai_threads SET paused_until = datetime('now', ?) WHERE loan_id = ?").run(`+${HANDOFF_PAUSE_H} hours`, loanId);
     db.prepare("INSERT INTO tasks (loan_id, title, notes, due_date, priority, assigned_to, automated) VALUES (?,?,?,date('now'),'high',?,1)")
-      .run(loanId, `🤖→👤 ${PLACEHOLDER.test(l.first_name) ? 'Cliente' : l.first_name} necesita a Tony (${channel})`, out.handoff_reason || null, l.lo_id ?? null);
-    logActivity(loanId, 'note', `🤖 La IA pasó la conversación a Tony: ${out.handoff_reason || 'lo pidió el cliente'}. La IA no responderá en ${HANDOFF_PAUSE_H} h.`, { actor: 'Asistente IA' });
+      .run(loanId, `🤖→👤 ${PLACEHOLDER.test(l.first_name) ? 'Cliente' : l.first_name} necesita a ${brand().short} (${channel})`, out.handoff_reason || null, l.lo_id ?? null);
+    logActivity(loanId, 'note', `🤖 La IA pasó la conversación a ${brand().short}: ${out.handoff_reason || 'lo pidió el cliente'}. La IA no responderá en ${HANDOFF_PAUSE_H} h.`, { actor: 'Asistente IA' });
   }
   return { ok: true, status: r.status, handoff: out.handoff };
 }

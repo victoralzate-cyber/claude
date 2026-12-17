@@ -10,6 +10,7 @@ import { logActivity } from './loans.js';
 import { aiStatus, draftNewsletter } from './ai.js';
 import { localNow } from './growth.js';
 import { notifyUser } from './pro.js';
+import { brand } from './brand.js';
 
 // ---------- segments ----------
 export const SEGMENTS = {
@@ -40,7 +41,7 @@ export function campaignFooter(lang = 'es') {
 }
 function personalize(body, who, unsub) {
   const s = getSettings();
-  const text = body.replace(/\{nombre\}/g, who.first_name || '').replace(/\{empresa\}/g, s.company_name)
+  const text = body.replace(/\{nombre\}/g, who.first_name || '').replace(/\{empresa\}/g, s.company_name).replace(/\{asesor\}/g, brand(s).advisor)
     .replace(/\{aplicar\}/g, `${config.publicUrl}/apply?from=newsletter`).replace(/\{calculadora\}/g, `${config.publicUrl}/calculadora`);
   return `${text}\n\n—\n${campaignFooter()}\nPara no recibir más correos: ${unsub}`;
 }
@@ -237,7 +238,7 @@ Este es tu Reporte del mercado de ${month} 🏡
 ¿Quieres saber cuánto puedes comprar o si te conviene refinanciar? Pre-califícate en 2 minutos: {aplicar}
 
 Un abrazo,
-Tony Valdes`;
+${brand().advisor}`;
 
 // ---------- scheduler ----------
 let ticking = false;

@@ -100,7 +100,7 @@ export default function Inbox() {
             ) : threads.map((t) => {
               const C = CH[t.last_channel] || CH.portal;
               return (
-                <button key={t.loan_id} onClick={() => select({ loan: String(t.loan_id) })} className={clsx('flex w-full gap-3 border-b border-stone-100 px-4 py-3 text-left transition hover:bg-stone-50', loanSel === t.loan_id && 'bg-gold-50/70 shadow-[inset_3px_0_0_#b07908]')}>
+                <button key={t.loan_id} onClick={() => select({ loan: String(t.loan_id) })} className={clsx('flex w-full gap-3 border-b border-stone-100 px-4 py-3 text-left transition hover:bg-stone-50', loanSel === t.loan_id && 'bg-gold-50/70 shadow-[inset_3px_0_0_var(--color-gold-600)]')}>
                   <Avatar name={nm(t)} size="sm" />
                   <div className="min-w-0 flex-1">
                     <div className="flex justify-between gap-2"><span className={clsx('truncate text-sm', t.unread ? 'font-bold text-ink-950' : 'font-semibold text-ink-900')}>{nm(t)}</span><span className={clsx('shrink-0 text-[11px]', t.unread ? 'font-semibold text-gold-700' : 'text-stone-400')}>{relTime(t.last_at)}</span></div>

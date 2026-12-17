@@ -11,6 +11,7 @@ import { prepareDrafts, pendingDrafts, recentResults, decide, candidates } from 
 import { cleanInput, analyze, KINDS, PROGRAM_OF } from '../investor.js';
 import { partnerByToken, createOpenHouse, openHouse, partnerOpenHouses, publicOpenHouse, letterLoans, partnerLetters, requestLetter, letterRequests, decideLetter, publicLetter } from '../realtor.js';
 import { createPublicLead } from './public.js';
+import { brand } from '../brand.js';
 
 const STAFF = requireUser();
 const MANAGERS = requireUser(['admin', 'lo']);
@@ -150,6 +151,7 @@ export default async function innovRoutes(app) {
   const invDefaults = () => { const s = getSettings(); const m = Number(s.market_rate_30y); return { rate: Number(s.investor_rate) || (m > 0 ? Math.round((m + 1.25) * 8) / 8 : 7.5), flipRate: Number(s.investor_flip_rate) || 11 }; };
   app.get('/api/public/investor/defaults', async () => { const s = getSettings(); return { ...invDefaults(), kinds: KINDS, company: { name: s.company_name, nmls: s.company_nmls, phone: s.company_phone, disclaimer: s.disclaimer } }; });
   app.post('/api/public/investor', { config: { rateLimit: { max: 6, timeWindow: '10 minutes' } }, bodyLimit: 16 * 1024 }, async (req, reply) => {
+    if (!brand().modules.investor) return reply.code(404).send({ error: 'No disponible' });
     const d = req.body || {};
     if (d.website) return { ok: true };
     const kind = KINDS[d.kind] ? d.kind : 'dscr';

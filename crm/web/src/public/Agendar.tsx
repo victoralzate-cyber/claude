@@ -4,15 +4,16 @@ import clsx from 'clsx';
 import { CalendarDays, Check, Loader2, Phone, MessageCircle, ShieldCheck, ExternalLink, PartyPopper, ArrowLeft } from 'lucide-react';
 import { api } from '../lib/api';
 import { Logo } from '../components/Brand';
+import { useBrand, brandLine } from '../lib/brand';
 
 type Lang = 'es' | 'en' | 'pt';
 type Booking = { provider: '' | 'calendly' | 'google' | 'link'; url: string; phone: string; whatsapp: string };
 type Ref = { ref: string; name: string; email: string; phone: string };
 
 const T = {
-  es: { title: 'Agenda tu cita con Tony', sub: 'Asesoría gratis y sin compromiso, por teléfono o videollamada.', step1: 'Primero, tus datos', step2: 'Escoge el día y la hora', name: 'Nombre completo', phone: 'Teléfono', email: 'Correo', goal: '¿En qué te ayudo?', time: 'Mejor horario para llamarte (opcional)', consent: 'Acepto que Tony Valdes Loans me contacte por llamada, SMS (pueden ser automatizados), WhatsApp o correo sobre mi consulta. No es condición de compra. Pueden aplicar tarifas de mensajes y datos. Responde STOP para cancelar.', next: 'Continuar al calendario', open: 'Abrir el calendario', booked: 'Ya agendé mi cita', doneT: '¡Cita agendada!', doneD: 'Te llegará la confirmación a tu correo. Tony revisará tu caso antes de la llamada.', noCal: '¡Recibimos tu solicitud!', noCalD: 'Te llamamos en las próximas horas para confirmar el día y la hora de tu cita.', prefer: '¿Prefieres hablar ya?', call: 'Llamar', wa: 'WhatsApp', back: 'Volver a la página', safe: 'Tu información está protegida y nunca se vende.', err: 'Revisa tu nombre, teléfono y la casilla de autorización.' },
-  en: { title: 'Book your appointment with Tony', sub: 'Free, no-obligation consultation by phone or video call.', step1: 'First, your details', step2: 'Pick a day and time', name: 'Full name', phone: 'Phone', email: 'Email', goal: 'How can I help?', time: 'Best time to call you (optional)', consent: 'I agree that Tony Valdes Loans may contact me by call, SMS (may be automated), WhatsApp or email about my inquiry. Not a condition of purchase. Message and data rates may apply. Reply STOP to opt out.', next: 'Continue to calendar', open: 'Open the calendar', booked: 'I booked my appointment', doneT: 'Appointment booked!', doneD: 'You will receive the confirmation by email. Tony will review your case before the call.', noCal: 'We received your request!', noCalD: 'We will call you within a few hours to confirm the day and time of your appointment.', prefer: 'Rather talk now?', call: 'Call', wa: 'WhatsApp', back: 'Back to the website', safe: 'Your information is protected and never sold.', err: 'Check your name, phone and the authorization box.' },
-  pt: { title: 'Agende sua consulta com Tony', sub: 'Consultoria grátis e sem compromisso, por telefone ou videochamada.', step1: 'Primeiro, seus dados', step2: 'Escolha o dia e o horário', name: 'Nome completo', phone: 'Telefone', email: 'E-mail', goal: 'Como posso ajudar?', time: 'Melhor horário para ligar (opcional)', consent: 'Autorizo a Tony Valdes Loans a me contatar por ligação, SMS (podem ser automatizados), WhatsApp ou e-mail sobre minha consulta. Não é condição de compra. Podem ser cobradas tarifas de mensagens e dados. Responda STOP para cancelar.', next: 'Continuar para o calendário', open: 'Abrir o calendário', booked: 'Já agendei minha consulta', doneT: 'Consulta agendada!', doneD: 'Você receberá a confirmação por e-mail. Tony revisará seu caso antes da ligação.', noCal: 'Recebemos sua solicitação!', noCalD: 'Vamos ligar nas próximas horas para confirmar o dia e o horário da sua consulta.', prefer: 'Prefere falar agora?', call: 'Ligar', wa: 'WhatsApp', back: 'Voltar ao site', safe: 'Suas informações são protegidas e nunca vendidas.', err: 'Verifique seu nome, telefone e a caixa de autorização.' },
+  es: { title: 'Agenda tu cita con {short}', sub: 'Asesoría gratis y sin compromiso, por teléfono o videollamada.', step1: 'Primero, tus datos', step2: 'Escoge el día y la hora', name: 'Nombre completo', phone: 'Teléfono', email: 'Correo', goal: '¿En qué te ayudo?', time: 'Mejor horario para llamarte (opcional)', consent: 'Acepto que {empresa} me contacte por llamada, SMS (pueden ser automatizados), WhatsApp o correo sobre mi consulta. No es condición de compra. Pueden aplicar tarifas de mensajes y datos. Responde STOP para cancelar.', next: 'Continuar al calendario', open: 'Abrir el calendario', booked: 'Ya agendé mi cita', doneT: '¡Cita agendada!', doneD: 'Te llegará la confirmación a tu correo. {short} revisará tu caso antes de la llamada.', noCal: '¡Recibimos tu solicitud!', noCalD: 'Te llamamos en las próximas horas para confirmar el día y la hora de tu cita.', prefer: '¿Prefieres hablar ya?', call: 'Llamar', wa: 'WhatsApp', back: 'Volver a la página', safe: 'Tu información está protegida y nunca se vende.', err: 'Revisa tu nombre, teléfono y la casilla de autorización.' },
+  en: { title: 'Book your appointment with {short}', sub: 'Free, no-obligation consultation by phone or video call.', step1: 'First, your details', step2: 'Pick a day and time', name: 'Full name', phone: 'Phone', email: 'Email', goal: 'How can I help?', time: 'Best time to call you (optional)', consent: 'I agree that {empresa} may contact me by call, SMS (may be automated), WhatsApp or email about my inquiry. Not a condition of purchase. Message and data rates may apply. Reply STOP to opt out.', next: 'Continue to calendar', open: 'Open the calendar', booked: 'I booked my appointment', doneT: 'Appointment booked!', doneD: 'You will receive the confirmation by email. {short} will review your case before the call.', noCal: 'We received your request!', noCalD: 'We will call you within a few hours to confirm the day and time of your appointment.', prefer: 'Rather talk now?', call: 'Call', wa: 'WhatsApp', back: 'Back to the website', safe: 'Your information is protected and never sold.', err: 'Check your name, phone and the authorization box.' },
+  pt: { title: 'Agende sua consulta com {short}', sub: 'Consultoria grátis e sem compromisso, por telefone ou videochamada.', step1: 'Primeiro, seus dados', step2: 'Escolha o dia e o horário', name: 'Nome completo', phone: 'Telefone', email: 'E-mail', goal: 'Como posso ajudar?', time: 'Melhor horário para ligar (opcional)', consent: 'Autorizo a {empresa} a me contatar por ligação, SMS (podem ser automatizados), WhatsApp ou e-mail sobre minha consulta. Não é condição de compra. Podem ser cobradas tarifas de mensagens e dados. Responda STOP para cancelar.', next: 'Continuar para o calendário', open: 'Abrir o calendário', booked: 'Já agendei minha consulta', doneT: 'Consulta agendada!', doneD: 'Você receberá a confirmação por e-mail. {short} revisará seu caso antes da ligação.', noCal: 'Recebemos sua solicitação!', noCalD: 'Vamos ligar nas próximas horas para confirmar o dia e o horário da sua consulta.', prefer: 'Prefere falar agora?', call: 'Ligar', wa: 'WhatsApp', back: 'Voltar ao site', safe: 'Suas informações são protegidas e nunca vendidas.', err: 'Verifique seu nome, telefone e a caixa de autorização.' },
 };
 // Values match the website form, so the CRM maps each goal to its own program and follow-up.
 const GOALS: { v: string; es: string; en: string; pt: string }[] = [
@@ -29,6 +30,7 @@ const GOALS: { v: string; es: string; en: string; pt: string }[] = [
 const fmt = (d: string) => (d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : d);
 
 export default function Agendar() {
+  const brand = useBrand();
   const params = new URLSearchParams(location.search);
   const rawFrom = params.get('from') || '';
   const from = /^[a-z0-9-]{2,40}$/.test(rawFrom) ? rawFrom : 'web-agendar';
@@ -38,7 +40,7 @@ export default function Agendar() {
   const next = /^[a-z-]{2,30}$/.test(params.get('next') || '') ? `/web/${params.get('next')}` : null;
   const embed = params.get('embed') === '1';
   const [lang, setLang] = useState<Lang>(() => { const q = params.get('lang'); if (q === 'es' || q === 'en' || q === 'pt') return q; try { const l = localStorage.getItem('tvl-lang'); return l === 'en' || l === 'pt' ? l : 'es'; } catch { return 'es'; } });
-  const t = T[lang];
+  const t = Object.fromEntries(Object.entries(T[lang]).map(([k, v]) => [k, typeof v === 'string' ? v.replace(/\{empresa\}/g, brand.company).replace(/\{short\}/g, brand.short || (lang === 'en' ? 'us' : lang === 'pt' ? 'nós' : 'nosotros')) : v])) as typeof T[Lang];
   const { data: cfg } = useQuery({ queryKey: ['booking'], queryFn: () => api.get<Booking>('/api/public/booking') });
   const [lead, setLead] = useState<Ref | null>(() => { try { return JSON.parse(sessionStorage.getItem('tvl-ref') || 'null'); } catch { return null; } });
   const [f, setF] = useState({ nombre: '', telefono: '', email: '', objetivo: GOALS[0].v, horario: '', consent: false, website: '' });
@@ -95,8 +97,8 @@ export default function Agendar() {
     if (cfg.provider === 'google' && /^https:\/\/calendar\.google\.com\//.test(cfg.url)) { const u = new URL(cfg.url); u.searchParams.set('gv', 'true'); return u.toString(); }
     return '';
   })();
-  const phone = cfg?.phone?.replace(/\D/g, '').slice(-10) || '7708656771';
-  const wa = cfg?.whatsapp?.replace(/\D/g, '').slice(-10) || '7708653002';
+  const phone = cfg?.phone?.replace(/\D/g, '').slice(-10) || (brand.company === 'Tony Valdes Loans' ? '7708656771' : '');
+  const wa = cfg?.whatsapp?.replace(/\D/g, '').slice(-10) || (brand.company === 'Tony Valdes Loans' ? '7708653002' : '');
   const inp = 'h-12 w-full rounded-xl border border-stone-300 bg-white px-4 text-[16px] outline-none focus:border-gold-500 focus:ring-3 focus:ring-gold-200/60';
 
   return (
@@ -107,7 +109,7 @@ export default function Agendar() {
           <div className="flex rounded-lg bg-ink-800 p-0.5 text-xs">{(['es', 'en', 'pt'] as const).map((k) => <button key={k} onClick={() => setLang(k)} aria-pressed={lang === k} className={clsx('rounded-md px-2.5 py-1 font-semibold uppercase', lang === k ? 'bg-gold-400 text-ink-950' : 'text-stone-400')}>{k}</button>)}</div>
         </div>
         <div className="mx-auto max-w-5xl px-5 pt-8 pb-24">
-          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide text-gold-300 uppercase"><CalendarDays className="size-4" />NMLS #1593970</span>
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide text-gold-300 uppercase"><CalendarDays className="size-4" />{brand.advisorNmls ? `NMLS #${brand.advisorNmls}` : brand.company}</span>
           <h1 className="mt-4 text-[32px] leading-tight font-extrabold text-balance sm:text-[42px]">{t.title}</h1>
           <p className="mt-3 max-w-2xl text-lg text-stone-300">{t.sub}</p>
           <ol className="mt-6 flex flex-wrap gap-3 text-sm font-semibold">
@@ -152,7 +154,7 @@ export default function Agendar() {
             </div>
           )}
         </div>
-        {!embed && <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-sm">
+        {!embed && phone.length === 10 && <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-sm">
           <span className="font-semibold text-stone-600">{t.prefer}</span>
           <a href={`tel:+1${phone}`} onClick={() => track('call')} className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-4 font-semibold ring-1 ring-stone-300 hover:ring-stone-400"><Phone className="size-4" />{t.call} {fmt(phone)}</a>
           <a href={`https://wa.me/1${wa}`} onClick={() => track('whatsapp')} target="_blank" rel="noopener" className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-600 px-4 font-semibold text-white hover:bg-emerald-700"><MessageCircle className="size-4" />{t.wa} {fmt(wa)}</a>

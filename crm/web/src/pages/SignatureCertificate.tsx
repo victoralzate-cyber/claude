@@ -21,7 +21,7 @@ export default function SignatureCertificate() {
       </div>
       <article className="overflow-hidden bg-white shadow-xl ring-1 ring-stone-200 print:shadow-none print:ring-0">
         <div className="flex items-center justify-between bg-ink-950 px-10 py-6 print:py-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}>
-          <img src="/brand/logo.png" alt="Tony Valdes Loans" className="w-[150px]" />
+          <img src="/brand/logo.png" alt="Logo" className="w-[150px]" />
           <div className="text-right text-white"><div className="font-display text-lg font-extrabold">Documento firmado electrónicamente</div><div className="text-sm text-gold-300">Préstamo {data.loan.number}</div></div>
         </div>
         <div className="h-[4px] bg-brand-gold" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />

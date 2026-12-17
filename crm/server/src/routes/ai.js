@@ -6,6 +6,7 @@ import { renderTemplate, loanContext } from '../notify.js';
 import { aiStatus, chatTurn, suggestReply, reviewLoan, AiError } from '../ai.js';
 import { analyzeFile, aiReply, setAiPause, aiThread, inboxAiActive } from '../aiagent.js';
 import { createPublicLead, bookingRef } from './public.js';
+import { brand } from '../brand.js';
 
 const STAFF = requireUser();
 const MANAGERS = requireUser(['admin', 'lo']);
@@ -56,7 +57,7 @@ export default async function aiRoutes(app) {
       db.prepare('INSERT INTO chat_sessions (id, page, lang, ip) VALUES (?,?,?,?)').run(s.id, page, s.lang, req.ip);
       db.prepare("INSERT INTO site_events (page, type, day, n) VALUES (?, 'chat', date('now'), 1) ON CONFLICT(page, type, day) DO UPDATE SET n = n + 1").run(page);
     }
-    if (s.turns >= 30) return reply.code(429).send({ error: 'Llegaste al límite de este chat. Agenda una llamada con Tony y seguimos.' });
+    if (s.turns >= 30) return reply.code(429).send({ error: `Llegaste al límite de este chat. Agenda una llamada con ${brand().short} y seguimos.` });
     const history = JSON.parse(s.messages);
     history.push({ role: 'user', content: text });
     let out;

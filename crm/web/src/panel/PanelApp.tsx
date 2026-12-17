@@ -11,6 +11,7 @@ import { ForgotForm } from '../public/ResetPassword';
 import { OverviewTab, TextsTab, ContactTab, ImagesTab, type Overview } from './sections';
 import { SectionsPage, LinksPage, AnnouncePage, ReviewsPage, StylesPage, AccountPage } from './extras';
 import { LandingsPage } from './landings';
+import { useBrand, brandLine } from '../lib/brand';
 
 const BASE = '/web/panel';
 const NAV = [
@@ -33,11 +34,12 @@ const PanelCtx = createContext<Ctx>({ user: null, setUser: () => {}, logout: asy
 export const usePanel = () => useContext(PanelCtx);
 
 export default function PanelApp() {
+  const brand = useBrand();
+  useEffect(() => { document.title = `Panel de la página web${brand.company ? ' · ' + brand.company : ''}`; }, [brand.company]);
   const [user, setUser] = useState<PanelUser | null>(null);
   const [loading, setLoading] = useState(true);
   const qc = useQueryClient();
   useEffect(() => {
-    document.title = 'Panel de la página web · Tony Valdes Loans';
     const sso = new URLSearchParams(location.hash.slice(1)).get('sso');
     if (sso) history.replaceState(null, '', location.pathname + location.search);
     (sso ? api.post('/api/panel/sso', { t: sso }).catch(() => api.get('/api/panel/me')) : api.get('/api/panel/me'))
@@ -120,7 +122,7 @@ function PanelShell() {
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to ? `${BASE}/${n.to}` : BASE} end={n.end}
             className={({ isActive }) => clsx('group flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-medium transition-colors',
-              isActive ? 'bg-white/[0.08] text-white shadow-[inset_3px_0_0_#dfbd45]' : 'text-indigo-100/60 hover:bg-white/[0.05] hover:text-white')}>
+              isActive ? 'bg-white/[0.08] text-white shadow-[inset_3px_0_0_var(--color-gold-400)]' : 'text-indigo-100/60 hover:bg-white/[0.05] hover:text-white')}>
             {({ isActive }) => (<><n.icon className={clsx('size-[18px]', isActive ? 'text-gold-300' : 'text-indigo-200/40 group-hover:text-indigo-100')} /><span className="flex-1">{n.label}</span></>)}
           </NavLink>
         ))}

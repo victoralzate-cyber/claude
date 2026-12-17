@@ -57,6 +57,7 @@ export const MILESTONES = [
 ];
 
 import { checklistKeys, docText } from './doclib.js';
+import { brand } from './brand.js';
 
 // Each program's checklist comes from the document library (src/doclib.js).
 const P = (name, group) => ({ name, group });
@@ -81,8 +82,8 @@ export const PROGRAMS = {
 };
 for (const k of Object.keys(PROGRAMS)) PROGRAMS[k].docs = checklistKeys(k).map((d) => docText(d).name);
 
-// Regla Diamond: primary residence → Ruta A (Loan Factory, agency); any investment / rental → Ruta B (TVL Direct, Non-QM).
-export const ROUTES = { A: 'Ruta A · Loan Factory', B: 'Ruta B · TVL Direct' };
+// Regla Diamond: primary residence → Ruta A (partner lender, agency); any investment / rental → Ruta B (own Non-QM brand). Names come from Ajustes → Marca.
+export const ROUTES = { get A() { return brand().routeA; }, get B() { return brand().routeB; } };
 export const routeOf = (program, occupancy) => (occupancy === 'investment' || PROGRAMS[program]?.group === 'Inversión' ? 'B' : 'A');
 export const CLIENT_TYPES = {
   A: 'TYPE-A · Primer comprador residencial', B: 'TYPE-B · Dueño: refi / HELOC', C: 'TYPE-C · Inversionista doméstico', D: 'TYPE-D · Inversionista extranjero (FN)',
@@ -98,7 +99,7 @@ export function suggestType(l) {
   if (['bankstatement', 'p1099'].includes(l.program)) return 'E';
   return 'A';
 }
-export const LENDER_CATEGORIES = { nonqm: 'Non-QM DSCR', hard: 'Hard Money (Fix & Flip, construcción, bridge, multifamily)', private: 'Private Money', commercial: 'Commercial', agency: 'Conventional (Loan Factory)' };
+export const LENDER_CATEGORIES = { nonqm: 'Non-QM DSCR', hard: 'Hard Money (Fix & Flip, construcción, bridge, multifamily)', private: 'Private Money', commercial: 'Commercial', get agency() { return brand().agencyLabel; } };
 export const LEAD_SOURCES = ['Facebook / Instagram Ads', 'Google', 'TikTok / YouTube', 'Referido de cliente', 'Realtor', 'Investy360', 'Web / Formulario', 'WhatsApp', 'Redes sociales (mensaje directo)', 'Evento / Seminario', 'Radio / TV', 'Otro'];
 export const PARTNER_TYPES = { realtor: 'Realtor', title: 'Title / Escrow', insurance: 'Seguros', cpa: 'CPA / Contador', builder: 'Builder / Contratista', appraiser: 'Appraiser', other: 'Otro' };
 export const ROLES = { admin: 'Administrador', lo: 'Loan Officer', processor: 'Processor', assistant: 'Asistente' }; // The website is managed from its own panel (/web/panel) with separate users.
@@ -128,7 +129,7 @@ export const DEFAULT_AUTOMATIONS = [
 
 export const DEFAULT_TEMPLATES = [
   { key: 'welcome', name: 'Bienvenida (lead nuevo)', channel: 'any', subject: 'Gracias por contactarnos, {nombre}',
-    body: '¡Hola {nombre}! 👋 Soy {lo_nombre} de Tony Valdes Loans. Recibí tu información sobre {programa}. ¿Tienes 10 minutos hoy para una llamada rápida? Te explico tus opciones sin compromiso.\n\nTu portal seguro: {portal}' },
+    body: '¡Hola {nombre}! 👋 Soy {lo_nombre} de {empresa}. Recibí tu información sobre {programa}. ¿Tienes 10 minutos hoy para una llamada rápida? Te explico tus opciones sin compromiso.\n\nTu portal seguro: {portal}' },
   { key: 'docs', name: 'Solicitud de documentos', channel: 'any', subject: 'Documentos para tu préstamo',
     body: 'Hola {nombre}, para avanzar con tu {programa} necesito estos documentos:\n\n{documentos_pendientes}\n\nSúbelos de forma segura aquí: {portal}\n\n¡Vamos avanzando! 💪' },
   { key: 'preapproved', name: 'Pre-aprobación lista', channel: 'any', subject: '🎉 ¡Estás pre-aprobado!',

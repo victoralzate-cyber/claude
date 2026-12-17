@@ -5,8 +5,10 @@ import clsx from 'clsx';
 import { CheckCircle2, Gift, Star } from 'lucide-react';
 import { api } from '../lib/api';
 import { PublicShell, useLang } from './PublicShell';
+import { useBrand, brandLine } from '../lib/brand';
 
 export default function Nps() {
+  const brand = useBrand();
   const { ref = '' } = useParams();
   const [lang, setLang] = useLang();
   const es = lang === 'es';
@@ -22,7 +24,7 @@ export default function Nps() {
     setBusy(true); setErr('');
     try { setDone(await api.post(`/api/public/nps/${ref}`, { score, comment })); } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   }
-  const company = data?.company || 'Tony Valdes Loans';
+  const company = data?.company || brand.company;
   return (
     <PublicShell lang={lang} setLang={setLang} badge={<><Star className="size-4" />{es ? 'Tu opinión' : 'Your feedback'}</>}
       title={error ? (es ? 'Este enlace no es válido' : 'This link is not valid') : es ? `${data?.first_name ? data.first_name + ', ¿' : '¿'}cómo te fue con nosotros?` : `${data?.first_name ? data.first_name + ', how' : 'How'} was your experience?`}

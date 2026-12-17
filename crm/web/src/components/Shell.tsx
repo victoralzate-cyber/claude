@@ -11,6 +11,8 @@ import { Logo, Mark } from './Brand';
 import NewLoanModal from './NewLoanModal';
 import AlertBell from './AlertBell';
 import HelpPanel, { searchHelp } from './Help';
+import { useBrand } from '../lib/brand';
+import { SetupWizard } from '../pages/BrandSettings';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -40,12 +42,13 @@ export default function Shell({ children }: { children: ReactNode }) {
   const [help, setHelp] = useState<string | null | false>(false);
   const loc = useLocation();
   const webOnly = user!.role === 'web';
-  const navItems = NAV;
+  const brand = useBrand();
+  const navItems = NAV.filter((n) => n.to !== '/redes' || brand.modules.social);
   const { data: tasks } = useQuery({ queryKey: ['tasks', 'mine', 'open'], queryFn: () => api.get('/api/tasks' + qs({ scope: 'mine', status: 'open' })), enabled: !webOnly });
   const today = new Date(); const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   const { data: inbox } = useQuery<{ unread: number }>({ queryKey: ['inbox-count'], queryFn: () => api.get('/api/inbox/count'), refetchInterval: 20_000, enabled: !webOnly });
   const unread = inbox?.unread ?? 0;
-  const { data: social } = useQuery<{ comments: number; failed: number }>({ queryKey: ['social-badge'], queryFn: () => api.get('/api/social/badge'), refetchInterval: 60_000, enabled: !webOnly });
+  const { data: social } = useQuery<{ comments: number; failed: number }>({ queryKey: ['social-badge'], queryFn: () => api.get('/api/social/badge'), refetchInterval: 60_000, enabled: !webOnly && brand.modules.social });
   const socialN = (social?.comments ?? 0) + (social?.failed ?? 0);
   const due = (tasks || []).filter((x: any) => x.due_date && x.due_date <= t).length;
 
@@ -76,7 +79,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         {navItems.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end}
             className={({ isActive }) => clsx('group flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-medium transition-colors [@media(max-height:900px)]:py-[7px]',
-              isActive ? 'bg-white/[0.08] text-white shadow-[inset_3px_0_0_#dfbd45]' : 'text-indigo-100/60 hover:bg-white/[0.05] hover:text-white')}>
+              isActive ? 'bg-white/[0.08] text-white shadow-[inset_3px_0_0_var(--color-gold-400)]' : 'text-indigo-100/60 hover:bg-white/[0.05] hover:text-white')}>
             {({ isActive }) => (<>
               <n.icon className={clsx('size-[18px]', isActive ? 'text-gold-300' : 'text-indigo-200/40 group-hover:text-indigo-100')} />
               <span className="flex-1">{n.label}</span>
@@ -87,7 +90,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           </NavLink>
         ))}
       </nav>
-      {user!.role === 'admin' && (
+      {user!.role === 'admin' && brand.modules.web && (
         <button onClick={openWebPanel} title="Abre el panel de la página web sin volver a escribir la clave (solo administradores)"
           className="group relative mt-2 flex shrink-0 items-center gap-3 rounded-lg border border-white/10 px-3 py-2 text-[13px] font-medium text-indigo-100/70 transition-colors hover:bg-white/[0.05] hover:text-white">
           <Globe className="size-[18px] text-gold-300/80" /><span className="flex-1 text-left">Panel de la web</span><ExternalLink className="size-3.5 opacity-60" />
@@ -108,6 +111,7 @@ export default function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-full">
+      <SetupWizard />
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] lg:block">{sidebar}</aside>
       {mobile && (
         <div className="fixed inset-0 z-40 lg:hidden">

@@ -3,6 +3,7 @@ import { ImagePlus, X } from 'lucide-react';
 import { formatPhone } from '../lib/format';
 import { Card, Field, Input, Select, Textarea } from './ui';
 import { Logo } from './Brand';
+import { useBrand, brandLine } from '../lib/brand';
 
 export type FlyerData = {
   partner: { id: number; name: string; company?: string; phone?: string; email?: string; license?: string };
@@ -45,6 +46,7 @@ export function paymentExample(f: FlyerState) {
 }
 
 export function FlyerEditor({ data, f, setF, canEditRate, to, setTo }: { data: FlyerData; f: FlyerState; setF: (f: FlyerState) => void; canEditRate: boolean; to: string; setTo: (t: 'apply' | 'calculadora') => void }) {
+  const brand = useBrand();
   const set = (k: keyof FlyerState, v: any) => setF({ ...f, [k]: v });
   const [photoErr, setPhotoErr] = useState('');
   function onPhoto(file?: File) {
@@ -76,7 +78,7 @@ export function FlyerEditor({ data, f, setF, canEditRate, to, setTo }: { data: F
           <Field label="HOA / mes"><Input inputMode="numeric" value={f.hoa} onChange={(e) => set('hoa', e.target.value)} placeholder="0" /></Field>
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#03002e]" checked={f.showPayment} onChange={(e) => set('showPayment', e.target.checked)} />Mostrar pago mensual estimado</label>
-        {f.showPayment && !pay && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{!canEditRate && !data.rate ? 'Tony todavía no configuró la tasa de ejemplo para flyers. El flyer sale sin pago estimado.' : 'Para mostrar el pago escribe precio, tasa y APR (el APR es obligatorio por ley cuando anuncias un pago).'}</p>}
+        {f.showPayment && !pay && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{!canEditRate && !data.rate ? `${brand.short || 'El Loan Officer'} todavía no configuró la tasa de ejemplo para flyers. El flyer sale sin pago estimado.` : 'Para mostrar el pago escribe precio, tasa y APR (el APR es obligatorio por ley cuando anuncias un pago).'}</p>}
       </>}
       <Field label="Título"><Input value={f.title} onChange={(e) => set('title', e.target.value)} /></Field>
       <Field label="Subtítulo"><Input value={f.sub} onChange={(e) => set('sub', e.target.value)} /></Field>
@@ -87,6 +89,7 @@ export function FlyerEditor({ data, f, setF, canEditRate, to, setTo }: { data: F
 }
 
 export function FlyerSheet({ data, f, to }: { data: FlyerData; f: FlyerState; to: string }) {
+  const brand = useBrand();
   const { partner: p, lo, company } = data;
   const pay = paymentExample(f);
   const property = f.preset === 'propiedad';
@@ -125,7 +128,7 @@ export function FlyerSheet({ data, f, to }: { data: FlyerData; f: FlyerState; to
         </div>
         <footer className="space-y-1 bg-stone-100 px-10 py-3 text-[9.5px] leading-snug text-stone-500">
           {pay && <p>* {pay.disclosure}</p>}
-          <p>{company.name}{company.nmls ? ` · NMLS #${company.nmls}` : ''} · Loan Factory NMLS #320841 · Equal Housing Opportunity. {company.disclaimer}</p>
+          <p>{company.name}{company.nmls ? ` · NMLS #${company.nmls}` : ''}{brand.partner ? ` · ${brand.partner}${brand.partnerNmls ? ` NMLS #${brand.partnerNmls}` : ''}` : ''} · Equal Housing Opportunity. {company.disclaimer}</p>
         </footer>
       </div>
     </article>

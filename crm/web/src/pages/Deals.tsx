@@ -8,6 +8,7 @@ import { api, qs } from '../lib/api';
 import { useMeta, useSession } from '../lib/session';
 import { money, formatPhone, waLink, fmtTime } from '../lib/format';
 import { Badge, Button, Card, Empty, Field, Input, Modal, MoneyInput, PageLoader, Select, Textarea, useConfirm, useToast } from '../components/ui';
+import { useBrand, brandLine } from '../lib/brand';
 
 export type Stage = { id: number; name: string; color: string; position: number; open_count?: number; auto_count?: number };
 export type Pipe = { id: number; name: string; color: string; kind?: string | null; stages: Stage[]; open: { n: number; v: number } };
@@ -132,6 +133,7 @@ function DealCardBody({ deal: d }: { deal: Deal }) {
 }
 
 function NewDeal({ pipe, tvre, stageId, onClose, onCreated }: { pipe: Pipe; tvre: Tvre | null; stageId: number | null; onClose: () => void; onCreated: (id: number) => void }) {
+  const brand = useBrand();
   const meta = useMeta(); const { user } = useSession(); const toast = useToast();
   const [f, setF] = useState<any>({});
   const [mode, setMode] = useState<'borrower' | 'partner' | 'new_b' | 'new_p'>('new_b');
@@ -196,7 +198,7 @@ function NewDeal({ pipe, tvre, stageId, onClose, onCreated }: { pipe: Pipe; tvre
         {tvre && <div className="grid gap-3 rounded-lg bg-teal-50/60 p-3 sm:grid-cols-2">
           {tvre.fields.filter((x) => ['tipo_operacion', 'objetivo', 'primer_comprador', 'fuente', 'financiamiento', 'presupuesto_max'].includes(x.key)).map((x) => (
             <TvreInput key={x.key} field={x} value={f.data?.[x.key]} onChange={(v) => setF({ ...f, data: { ...(f.data || {}), [x.key]: v } })} />))}
-          <p className="text-xs text-teal-900 sm:col-span-2">Comprador o inversionista sin pre-aprobación: al llegar a <b>Calificación</b> se crea solo su préstamo en TVL (cross-sell) y se le avisa al Loan Officer.</p>
+          <p className="text-xs text-teal-900 sm:col-span-2">Comprador o inversionista sin pre-aprobación: al llegar a <b>Calificación</b> se crea solo su préstamo en {brand.company} (cross-sell) y se le avisa al Loan Officer.</p>
         </div>}
         <Field label="Notas"><Textarea rows={2} value={f.notes || ''} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
         {pipe.stages.find((s) => s.id === f.stage_id)?.auto_count ? <p className="flex items-center gap-1.5 rounded-lg bg-gold-50 px-3 py-2 text-xs text-gold-900"><Zap className="size-3.5" />Al crearla se activan las automatizaciones de la etapa.</p> : null}
@@ -305,6 +307,7 @@ function TvreForm({ tvre, data, onChange }: { tvre: Tvre; data: Record<string, a
 
 type Summary = { byType: Record<string, number>; month: { closed: number; net: number }; year: { closed: number; net: number }; upcoming: { id: number; title: string; date: string; stage: string }[]; dueDiligence: { id: number; title: string; date: string }[]; crossSell: { buyers: number; financed: number; pct: number | null }; sources: { source: string; closed: number }[] };
 function TvreSummary({ pipe, onOpen }: { pipe: Pipe; onOpen: (id: number) => void }) {
+  const brand = useBrand();
   const [show, setShow] = useState(() => localStorage.getItem('tvre_summary') !== '0');
   const { data } = useQuery<Summary>({ queryKey: ['tvre-summary', pipe.id], queryFn: () => api.get('/api/tvre/summary' + qs({ pipeline: pipe.id })) });
   const toggle = () => { localStorage.setItem('tvre_summary', show ? '0' : '1'); setShow(!show); };
@@ -315,7 +318,7 @@ function TvreSummary({ pipe, onOpen }: { pipe: Pipe; onOpen: (id: number) => voi
       {show && data && <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         <Tile label="Cerrados este mes" value={data.month.closed} sub={<>Comisión neta {money(data.month.net)}</>} />
         <Tile label="Cerrados en el año" value={data.year.closed} sub={<>Comisión neta {money(data.year.net)}</>} />
-        <Tile label="Cross-sell a TVL" value={data.crossSell.pct == null ? '—' : `${data.crossSell.pct}%`} sub={`${data.crossSell.financed} de ${data.crossSell.buyers} compradores cerrados financiaron con TVL`} />
+        <Tile label={`Cross-sell a ${brand.company}`} value={data.crossSell.pct == null ? '—' : `${data.crossSell.pct}%`} sub={`${data.crossSell.financed} de ${data.crossSell.buyers} compradores cerrados financiaron con ${brand.company}`} />
         <Tile label="Abiertas por tipo" value={Object.values(data.byType).reduce((a, b) => a + b, 0)} sub={Object.entries(data.byType).map(([k, v]) => `${k} ${v}`).join(' · ') || 'Sin oportunidades'} />
         <div className="col-span-2 rounded-xl bg-white p-3 ring-1 ring-stone-200"><div className="mb-1 text-[11px] font-semibold tracking-wide text-stone-500 uppercase">Cierres próximos 30 días</div>
           {data.upcoming.length ? <ul className="space-y-0.5 text-sm">{data.upcoming.slice(0, 5).map((x) => <li key={x.id}><button className="hover:underline" onClick={() => onOpen(x.id)}><b className="tabular">{x.date.slice(5)}</b> · {x.title} <span className="text-stone-400">({x.stage})</span></button></li>)}</ul> : <p className="text-sm text-stone-400">Ninguno con fecha estimada</p>}</div>

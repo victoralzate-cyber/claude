@@ -11,6 +11,7 @@ import { listLenders } from '../lenders.js';
 import { LENDER_CATEGORIES } from '../domain.js';
 import { TVRE_FIELDS, TVRE_LOST, parseData, isTvre, runTvre, tvreLost, tvreSummary } from '../tvre.js';
 import { STAGES, BASE_STAGES, applyStageConfig, routeOf } from '../domain.js';
+import { brand } from '../brand.js';
 
 const STAFF = requireUser();
 const MANAGERS = requireUser(['admin', 'lo']);
@@ -66,7 +67,7 @@ function dealRow(id) {
 export default async function flowRoutes(app) {
   // ---------- pipelines ----------
   app.get('/api/pipelines', { preHandler: STAFF }, async () => {
-    const pipes = db.prepare('SELECT * FROM pipelines ORDER BY position, id').all();
+    const pipes = db.prepare('SELECT * FROM pipelines ORDER BY position, id').all().filter((p) => p.kind !== 'tvre' || brand().modules.realestate);
     const stages = db.prepare(`SELECT s.*, (SELECT COUNT(*) FROM deals d WHERE d.stage_id = s.id AND d.status = 'open') AS open_count,
       (SELECT COUNT(*) FROM deal_automations a WHERE a.stage_id = s.id AND a.active = 1) AS auto_count FROM pipeline_stages s ORDER BY position, id`).all();
     return pipes.map((p) => ({ ...p, stages: stages.filter((s) => s.pipeline_id === p.id),
@@ -291,7 +292,7 @@ export default async function flowRoutes(app) {
     const stage = db.prepare("SELECT id FROM pipeline_stages WHERE pipeline_id = ? ORDER BY position, id LIMIT 1").get(pipe.id);
     const inv = l.occupancy === 'investment';
     const data = cleanData({ tipo_operacion: inv ? 'Inversionista' : 'Comprador', objetivo: inv ? undefined : 'Vivienda principal', fuente: 'Lead to Loan',
-      financiamiento: routeOf(l.program, l.occupancy) === 'B' ? 'TVL (Non-QM)' : 'Loan Factory',
+      financiamiento: routeOf(l.program, l.occupancy) === 'B' ? brand().nonqmOption : brand().agencyOption,
       preaprobacion_estado: ['preapproved', 'contract', 'processing', 'underwriting', 'conditional', 'ctc'].includes(l.stage) ? 'Aprobada' : 'En proceso', presupuesto_max: l.purchase_price || undefined });
     data.vos_id = l.number;
     const owner = Number(req.body?.owner_id) || req.user.id;

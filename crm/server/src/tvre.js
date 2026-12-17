@@ -1,4 +1,4 @@
-// TVRE (Tony Valdes Real Estate): one pipeline for buyers, sellers and investors. The type of client is a field.
+// TVRE (real-estate pipeline; name from Ajustes → Marca): one pipeline for buyers, sellers and investors. The type of client is a field.
 // Opportunity data lives in deals.data (JSON); the engine below runs the 9 automations of the TVRE spec.
 import { db, getSettings } from './db.js';
 import { notifyUser, assignLead } from './pro.js';
@@ -6,6 +6,7 @@ import { createLoan, logActivity } from './loans.js';
 import { enroll } from './funnels.js';
 import { ROUTES, routeOf } from './domain.js';
 import { dealEvent, moveDeal, enterDealStage } from './flows.js';
+import { brand } from './brand.js';
 
 const O = (...xs) => xs;
 export const TVRE_FIELDS = [
@@ -26,7 +27,7 @@ export const TVRE_FIELDS = [
   { key: 'precio_oferta', label: 'Precio de oferta', group: 'Propiedad', type: 'money' },
   { key: 'precio_final', label: 'Precio final', group: 'Propiedad', type: 'money' },
   // financing (bridge with TVL)
-  { key: 'financiamiento', label: 'Financiamiento', group: 'Financiamiento', type: 'select', options: O('TVL (Non-QM)', 'Loan Factory', 'Otro lender', 'Cash') },
+  { key: 'financiamiento', label: 'Financiamiento', group: 'Financiamiento', type: 'select', get options() { const b = brand(); return O(b.nonqmOption, b.agencyOption, 'Otro lender', 'Cash'); } },
   { key: 'preaprobacion_estado', label: 'Pre-aprobación', group: 'Financiamiento', type: 'select', options: O('No iniciada', 'En proceso', 'Aprobada', 'Vencida') },
   { key: 'preaprobacion_vence', label: 'Pre-aprobación vence', group: 'Financiamiento', type: 'date' },
   // key dates
@@ -116,6 +117,7 @@ function loanFor(deal, d, { stage = 'lead', source = 'TVRE · Real Estate' } = {
 
 /** Runs the TVRE automations for one deal or for every TVRE deal. Safe to call often: each step happens once. */
 export function runTvre({ dealId = null } = {}) {
+  if (!brand().modules.realestate) return 0;
   const pids = tvrePipelines();
   if (!pids.length) return 0;
   const rows = db.prepare(`SELECT d.*, s.key AS stage_key FROM deals d LEFT JOIN pipeline_stages s ON s.id = d.stage_id
@@ -153,12 +155,12 @@ export function runTvre({ dealId = null } = {}) {
           const l = db.prepare('SELECT number, program, occupancy, lo_id FROM loans WHERE id = ?').get(loanId);
           d.vos_id = l.number; if (!d.preaprobacion_estado || d.preaprobacion_estado === 'No iniciada') d.preaprobacion_estado = 'En proceso'; saveData(deal.id, d);
           const route = ROUTES[routeOf(l.program, l.occupancy)];
-          dealEvent(deal.id, 'auto', `Cross-sell a TVL: préstamo ${l.number} (${route})`);
+          dealEvent(deal.id, 'auto', `Cross-sell a ${brand().company}: préstamo ${l.number} (${route})`);
           for (const u of new Set([l.lo_id, ...admins()].filter(Boolean))) notifyUser(u, { title: `🏠→💰 Cross-sell TVRE: ${who(deal)}`, body: `Comprador sin pre-aprobación · ${route}`, url: `/loans/${loanId}` }).catch(() => 0);
           db.prepare("INSERT INTO tasks (loan_id, title, due_date, priority, assigned_to, automated) VALUES (?,?,date('now'),'high',?,1)")
             .run(loanId, `📞 Cross-sell TVRE: llamar a ${who(deal)} para su pre-aprobación (${route})`, l.lo_id);
           db.prepare("INSERT INTO tasks (loan_id, title, due_date, priority, assigned_to, automated) VALUES (?,?,date('now'),'high',?,1)")
-            .run(loanId, '⚖️ Entregar la divulgación de Affiliated Business Arrangement (AfBA): Tony es agente y loan officer en la misma transacción', l.lo_id);
+            .run(loanId, `⚖️ Entregar la divulgación de Affiliated Business Arrangement (AfBA): ${brand().short} es agente y loan officer en la misma transacción`, l.lo_id);
           n++;
         }
       }
@@ -248,7 +250,7 @@ export function tvreSummary(pid) {
   const sum = (xs) => Math.round(xs.reduce((a, x) => a + (num(x.d.comision_neta) || 0), 0));
   const closedIn = (p) => won.filter((x) => (x.d.fecha_cierre_real || x.updated_at).startsWith(p));
   const buyersWon = won.filter((x) => BUYERS.includes(x.d.tipo_operacion));
-  const financed = buyersWon.filter((x) => ['TVL (Non-QM)', 'Loan Factory'].includes(x.d.financiamiento) || x.loan_id);
+  const financed = buyersWon.filter((x) => (x.d.financiamiento && !['Otro lender', 'Cash'].includes(x.d.financiamiento)) || x.loan_id);
   const bySourceWon = count(won, (x) => x.d.fuente);
   return {
     byType: count(open, (x) => x.d.tipo_operacion),

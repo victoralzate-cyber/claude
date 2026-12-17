@@ -16,6 +16,7 @@ import { AiFileButton, MismoButton, AiReviewButton } from '../components/ai';
 import { CallNotesButton } from '../components/CallNotes';
 import { CreditPlanCard } from './GrowthPlus';
 import type { Loan, Item, FileRec, Task, Activity, Partner, Template, Borrower } from '../lib/types';
+import { useBrand, brandLine } from '../lib/brand';
 
 type Sig = { id: number; title: string; status: string; signer_name?: string; signed_at?: string; created_at: string };
 type Detail = { signatures: Sig[]; loan: Loan; borrower: Borrower; coBorrower?: Borrower; realtor?: Partner; title?: Partner; items: Item[]; files: FileRec[]; tasks: Task[]; activities: Activity[]; history: any[]; otherLoans: any[]; portalUrl: string };
@@ -355,6 +356,7 @@ function lenderHint(meta: any, f: any) {
 
 // ============ DETAILS (editable) ============
 function Details({ loan, refresh }: { loan: Loan; refresh: () => void }) {
+  const brand = useBrand();
   const meta = useMeta();
   const toast = useToast();
   const [f, setF] = useState<any>(loan);
@@ -392,10 +394,10 @@ function Details({ loan, refresh }: { loan: Loan; refresh: () => void }) {
           <Field label="Origen del lead"><Select value={f.source ?? ''} onChange={s('source')}><option value="">—</option>{meta?.sources.map((x) => <option key={x}>{x}</option>)}</Select></Field>
         </div>
       </Card>
-      <Card><CardHeader title="Clasificación" subtitle={`${meta?.routes?.[routeOf(meta, f)] || ''} · Regla Diamond: vivienda principal → Ruta A (Loan Factory); inversión → Ruta B (TVL Direct)`} />
+      <Card><CardHeader title="Clasificación" subtitle={`${meta?.routes?.[routeOf(meta, f)] || ''} · Regla Diamond: vivienda principal → ${meta?.routes?.A || 'Ruta A'}; inversión → ${meta?.routes?.B || 'Ruta B'}`} />
         <div className={sec}>
           <Field label="Tipo de cliente" hint={!f.client_type ? `Sugerido: TYPE-${suggestType(meta, f)}` : undefined} className="sm:col-span-2"><Select value={f.client_type ?? ''} onChange={s('client_type')}><option value="">— Sin asignar —</option>{meta?.clientTypes && Object.entries(meta.clientTypes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
-          <Field label="Escalación" hint="Verde: normal · Amarillo: atención · Rojo: Tony decide"><Select value={f.escalation ?? ''} onChange={s('escalation')}><option value="">—</option>{meta?.escalation && Object.entries(meta.escalation).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+          <Field label="Escalación" hint={`Verde: normal · Amarillo: atención · Rojo: ${brand.short || 'el Loan Officer'} decide`}><Select value={f.escalation ?? ''} onChange={s('escalation')}><option value="">—</option>{meta?.escalation && Object.entries(meta.escalation).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
         </div>
       </Card>
       <Card><CardHeader title="Fechas clave" subtitle="Se usan para las alertas del dashboard" />

@@ -34,7 +34,7 @@ export default function PartnerReport() {
         <div className="relative overflow-hidden bg-ink-950 px-10 pt-8 pb-7 text-white print:pt-5 print:pb-4" style={color}>
           <img src="/brand/mark.png" alt="" aria-hidden className="absolute -top-8 -right-8 w-[240px] opacity-[0.07]" />
           <div className="relative flex flex-col items-center text-center">
-            <img src="/brand/logo.png" alt="Tony Valdes Loans" className="w-[190px] print:w-[150px]" />
+            <img src="/brand/logo.png" alt="Logo" className="w-[190px] print:w-[150px]" />
             <div className="mt-5 font-display text-2xl font-extrabold">Reporte de clientes referidos</div>
             <div className="mt-1 text-gold-300">{p.name}{p.company ? ` · ${p.company}` : ''}</div>
             <div className="mt-1 text-xs text-indigo-100/70">Actualizado el {new Date().toLocaleDateString('es-US', { day: 'numeric', month: 'long', year: 'numeric' })}</div>

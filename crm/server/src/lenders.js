@@ -1,6 +1,7 @@
 // Lenders catalog: who takes which scenario, with notes and restrictions (business data only, no personal contacts).
 import { db, getSettings } from './db.js';
 import { LENDER_CATEGORIES } from './domain.js';
+import { brand } from './brand.js';
 
 const SEED = [
   { name: 'Champions Funding', category: 'nonqm', programs: 'DSCR 1–4 unidades, DSCR 5–8 unidades', foreign_national: 0,
@@ -15,14 +16,15 @@ const SEED = [
   { name: 'Logan Finance', category: 'nonqm', programs: 'Open Road DSCR, Legacy DSCR, Foreign National', foreign_national: 1,
     notes: 'Solo inversión/DSCR. Open Road: ciudadanos/residentes, DSCR ≥ 1.00 o 0.75–0.99. Legacy DSCR: NPR con visa + SSN (tiers Elite/Standard/Low Ratio). Foreign National: sin score, activos extranjeros, 2da vivienda + inversión, primer comprador permitido, 12 meses de reservas.',
     restrictions: 'Open Road: sin primer comprador, sin rural; STR máx. $1.5M / 70% LTV / 700 FICO.' },
-  { name: 'Loan Factory', category: 'agency', programs: 'Convencional, FHA, VA, USDA, Jumbo', foreign_national: 0,
-    notes: 'Ruta A: vivienda principal. Préstamos tradicionales a través de Loan Factory.', restrictions: '' },
+  { name: '{partner}', category: 'agency', programs: 'Convencional, FHA, VA, USDA, Jumbo', foreign_national: 0,
+    notes: 'Ruta A: vivienda principal. Préstamos tradicionales a través de {partner}.', restrictions: '' },
 ];
 
 export function seedLenders() {
   if (getSettings().lenders_seeded || db.prepare('SELECT 1 FROM lenders').get()) return;
   db.transaction(() => {
-    SEED.forEach((l, i) => db.prepare('INSERT INTO lenders (name, category, programs, notes, restrictions, foreign_national, position) VALUES (?,?,?,?,?,?,?)')
+    const partner = brand().partner;
+    SEED.filter((l) => partner || l.name !== '{partner}').map((l) => ({ ...l, name: l.name.replace('{partner}', partner), notes: l.notes.replace('{partner}', partner) })).forEach((l, i) => db.prepare('INSERT INTO lenders (name, category, programs, notes, restrictions, foreign_national, position) VALUES (?,?,?,?,?,?,?)')
       .run(l.name, l.category, l.programs, l.notes, l.restrictions, l.foreign_national, i));
     db.prepare("INSERT INTO settings (key, value) VALUES ('lenders_seeded', '1') ON CONFLICT(key) DO UPDATE SET value = '1'").run();
   })();

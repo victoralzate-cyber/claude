@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import { ArrowRight, Calculator, Home, Phone, Share2, Wallet } from 'lucide-react';
 import { api } from '../lib/api';
 import { Logo } from '../components/Brand';
+import { useBrand, brandLine } from '../lib/brand';
 
 const pmt = (P: number, ratePct: number, months: number) => { const r = ratePct / 100 / 12; return r ? (P * r) / (1 - Math.pow(1 + r, -months)) : P / months; };
 const money = (n: number) => (isFinite(n) ? n : 0).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
@@ -34,6 +35,7 @@ const T = {
 };
 
 export default function PublicCalculator() {
+  const brand = useBrand();
   const q = new URLSearchParams(location.search);
   const embed = q.get('embed') === '1';
   const n = (k: string, d: number) => (q.has(k) && !isNaN(Number(q.get(k))) ? Number(q.get(k)) : d);
@@ -46,7 +48,7 @@ export default function PublicCalculator() {
   const [copied, setCopied] = useState(false);
   const t = T[lang];
   const set = (k: keyof typeof v) => (x: number) => setV({ ...v, [k]: x });
-  useEffect(() => { document.title = `${t.title} · Tony Valdes Loans`; }, [t.title]);
+  useEffect(() => { document.title = `${t.title}${brand.company ? ' · ' + brand.company : ''}`; }, [t.title, brand.company]);
 
   const r = useMemo(() => {
     const loanFor = (price: number) => price * (1 - v.down / 100);

@@ -16,6 +16,8 @@ import bcrypt from 'bcryptjs';
 import { sendChat } from '../flows.js';
 import { localToday } from '../alerts.js';
 import { createPanelLink } from '../panelauth.js';
+import { brand } from '../brand.js';
+import { invalidateSite } from '../site.js';
 
 const STAFF = requireUser();
 const ADMIN = requireUser(['admin']);
@@ -69,7 +71,7 @@ export default async function api(app) {
     inbound: { twilio: !!config.twilio, email: !!imapConfig(), webhook: `${config.publicUrl}/api/webhooks/twilio` },
     social: { ...metaStatus(), webhook: `${config.publicUrl}/api/webhooks/meta` },
     users: db.prepare(`SELECT id, name, role, email, phone, nmls, title FROM users WHERE active = 1 AND role <> 'web' ORDER BY name`).all(),
-    publicUrl: config.publicUrl,
+    publicUrl: config.publicUrl, brand: brand(),
   }));
 
   // ---------- dashboard ----------
@@ -854,6 +856,7 @@ export default async function api(app) {
   app.put('/api/settings', { preHandler: ADMIN }, async (req) => {
     const ins = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
     for (const [k, v] of Object.entries(req.body || {})) if (/^[a-z_]+$/.test(k)) ins.run(k, String(v ?? ''));
+    if (Object.keys(req.body || {}).some((k) => /^(company_|brand_|mod_|site_)/.test(k))) invalidateSite();
     audit(req, 'update', 'settings');
     return { ok: true };
   });
@@ -900,7 +903,7 @@ export default async function api(app) {
   app.post('/api/me/2fa/setup', { preHandler: STAFF }, async (req) => {
     const secret = newTotpSecret();
     db.prepare('UPDATE users SET totp_secret = ?, totp_enabled = 0 WHERE id = ?').run(encryptText(secret), req.user.id);
-    const uri = `otpauth://totp/${encodeURIComponent('TVL CRM:' + req.user.email)}?secret=${secret}&issuer=${encodeURIComponent('TVL CRM')}`;
+    const uri = `otpauth://totp/${encodeURIComponent(brand().company + ' CRM:' + req.user.email)}?secret=${secret}&issuer=${encodeURIComponent(brand().company + ' CRM')}`;
     return { secret, qr: await QRCode.toDataURL(uri, { margin: 1, width: 220 }) };
   });
   app.post('/api/me/2fa/enable', { preHandler: STAFF }, async (req, reply) => {

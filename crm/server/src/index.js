@@ -32,6 +32,8 @@ import aiRoutes from './routes/ai.js';
 import opsRoutes from './routes/ops.js';
 import innovRoutes from './routes/innov.js';
 import socialRoutes from './routes/social.js';
+import brandRoutes from './routes/brand.js';
+import { brand, brandAsset } from './brand.js';
 import { startSocialScheduler, mediaFile } from './social.js';
 import { startBackupScheduler } from './backup.js';
 import { startGrowthScheduler } from './growth.js';
@@ -68,6 +70,20 @@ export async function build() {
     crossOriginEmbedderPolicy: false,
     hsts: config.production ? { maxAge: 31536000, includeSubDomains: true } : false,
   });
+  // White label: an uploaded logo / icon (or the neutral initials for a new brand) answers /brand/* before the shipped files.
+  app.addHook('onRequest', async (req, reply) => {
+    if (!req.url.startsWith('/brand/')) return;
+    const a = brandAsset(req.url.slice(7).split('?')[0]);
+    if (a) return reply.header('Cache-Control', 'public, max-age=300').header('Cross-Origin-Resource-Policy', 'cross-origin').type(a.mime).send(a.buf);
+  });
+  app.get('/manifest.webmanifest', async (req, reply) => {
+    const b = brand();
+    return reply.header('Cache-Control', 'no-cache').type('application/manifest+json').send(JSON.stringify({
+      name: `${b.company} · CRM`, short_name: `${b.company.length > 12 ? b.prefix : b.company} CRM`, description: `Centro de operaciones de ${b.company}`,
+      start_url: '/', scope: '/', display: 'standalone', background_color: '#03002e', theme_color: '#03002e', lang: 'es',
+      icons: [{ src: '/brand/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' }, { src: '/brand/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
+    }));
+  });
   // Brand assets are embedded in emails, so they must be loadable cross-origin.
   app.addHook('onSend', async (req, reply, payload) => {
     if (req.url.startsWith('/brand/')) reply.header('Cross-Origin-Resource-Policy', 'cross-origin');
@@ -90,6 +106,7 @@ export async function build() {
   await app.register(growthRoutes);
   await app.register(innovRoutes);
   await app.register(socialRoutes);
+  await app.register(brandRoutes);
   await app.register(campaignRoutes);
   await app.register(proRoutes);
   await app.register(flowRoutes);
@@ -130,7 +147,11 @@ export async function build() {
   let spaIndex = null;
   const sendSpa = (reply) => {
     if (!spaIndex && fs.existsSync(path.join(config.webDist, 'index.html'))) spaIndex = fs.readFileSync(path.join(config.webDist, 'index.html'));
-    return spaIndex ? reply.header('Cache-Control', 'no-cache').type('text/html').send(spaIndex) : reply.code(404).send('');
+    if (!spaIndex) return reply.code(404).send('');
+    const b = brand(); const e = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const html = spaIndex.toString('utf8').replace('Tony Valdes Loans · CRM', `${e(b.company)} · CRM`).replace('content="TVL CRM"', `content="${e(b.company.length > 12 ? b.prefix : b.company)} CRM"`)
+      .replace('<html lang="es">', `<html lang="es" data-theme="${b.theme}">`);
+    return reply.header('Cache-Control', 'no-cache').type('text/html').send(html);
   };
   // Public website (/web): base pages from crm/site, with the edits made in the admin panel applied.
   if (fs.existsSync(SITE_DIR)) {
@@ -141,6 +162,11 @@ export async function build() {
     app.get('/web/assets/img/:file', async (req, reply) => {
       const o = imageOverride(req.params.file);
       if (o) return reply.header('Cache-Control', 'public, max-age=86400').type(o.mime).send(fs.createReadStream(o.file));
+      // White label: the template's logo images show the brand's logo until the panel replaces them.
+      if (['ee0af94c8437.png', '19977d7d72f1.png'].includes(baseImage(req.params.file))) {
+        const b = brandAsset('logo.png');
+        if (b) return reply.header('Cache-Control', 'public, max-age=300').type(b.mime).send(b.buf);
+      }
       const f = path.join(SITE_DIR, 'assets/img', baseImage(req.params.file));
       if (!/^[\w-]+\.(png|jpe?g|webp|svg|gif)$/.test(req.params.file) || !fs.existsSync(f)) return reply.code(404).send('');
       const ext = path.extname(f).slice(1);
@@ -161,6 +187,7 @@ export async function build() {
       ].join('; ');
     };
     const sendPage = (name, reply) => {
+      if (!brand().modules.web) return reply.redirect('/');
       if (landingOff(name)) return reply.redirect('/web');
       const html = renderPage(name);
       if (html == null) return reply.redirect('/web');
@@ -176,7 +203,7 @@ export async function build() {
 
   // Serve the web app (SPA) in production
   if (fs.existsSync(config.webDist)) {
-    await app.register(fstatic, { root: config.webDist, wildcard: false, maxAge: '1h', immutable: false });
+    await app.register(fstatic, { root: config.webDist, wildcard: false, index: false, maxAge: '1h', immutable: false });
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api/')) return reply.code(404).send({ error: 'No encontrado' });
       sendSpa(reply);
@@ -201,7 +228,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   seedLenders();
   startBackupScheduler();
   const users = db.prepare('SELECT COUNT(*) n FROM users').get().n;
-  console.log(`TVL CRM escuchando en ${config.publicUrl} (puerto ${config.port})`);
+  console.log(`CRM escuchando en ${config.publicUrl} (puerto ${config.port})`);
   if (!users) console.log('⚠️  No hay usuarios. Crea el administrador con: npm run create-admin');
   const stop = async () => { await app.close(); db.close(); process.exit(0); };
   process.on('SIGTERM', stop); process.on('SIGINT', stop);

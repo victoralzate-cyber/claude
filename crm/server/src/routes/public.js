@@ -15,6 +15,7 @@ import { registerWebinar, joinWebinar, webinarOfPage, getWebinar } from '../webi
 import { landingOff, basePage } from '../site.js';
 import { referrerByCode, creditReferral, ensureRefCode, referralUrl } from '../growth.js';
 import { portalPlan } from '../creditpath.js';
+import { brand } from '../brand.js';
 
 const ALLOWED_MIME = /^(application\/pdf|image\/(jpeg|png|heic|heif|webp)|application\/(msword|vnd\.openxmlformats-officedocument\.[\w.]+|vnd\.ms-excel)|text\/csv)$/;
 const companyInfo = () => {
@@ -312,7 +313,7 @@ export default async function publicRoutes(app) {
   // ---------- appointments (Calendly or Google Calendar) ----------
   app.get('/api/public/booking', async () => {
     const s = getSettings(); const url = (s.site_booking_url || '').trim();
-    return { provider: bookingProvider(url), url, phone: s.site_phone || '', whatsapp: s.site_whatsapp || '' };
+    return { provider: bookingProvider(url), url, phone: s.site_phone || s.company_phone || '', whatsapp: s.site_whatsapp || s.site_phone || s.company_phone || '' };
   });
   app.post('/api/public/booked', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } }, bodyLimit: 4096 }, async (req, reply) => {
     const id = checkBookingRef(req.body?.ref);
@@ -409,7 +410,7 @@ export function createPublicLead(d, ip, trusted = {}) {
     const p = db.prepare('SELECT name, email, portal_token FROM partners WHERE id = ?').get(realtor.id);
     const oh = d.funnel === 'open-house';
     if (p?.email) sendNotice('email', p.email, `Nuevo cliente desde tu ${oh ? 'Open House' : 'flyer'}: ${first} ${last ? last[0] + '.' : ''}`.trim(),
-      `Hola ${p.name.split(' ')[0]},\n\n${first} ${last ? last[0] + '.' : ''} acaba de ${oh ? `registrarse en tu Open House (${String(d.goal_text || '').replace(/^Open House: /, '')})` : 'pre-calificarse con tu flyer o tu link'}. Tony ya lo está contactando y lo verás en tu portal de aliados${p.portal_token ? `:\n${config.publicUrl}/r/${p.portal_token}` : '.'}\n\n¡Gracias por la confianza!\n${getSettings().company_name}`);
+      `Hola ${p.name.split(' ')[0]},\n\n${first} ${last ? last[0] + '.' : ''} acaba de ${oh ? `registrarse en tu Open House (${String(d.goal_text || '').replace(/^Open House: /, '')})` : 'pre-calificarse con tu flyer o tu link'}. ${brand().short} ya lo está contactando y lo verás en tu portal de aliados${p.portal_token ? `:\n${config.publicUrl}/r/${p.portal_token}` : '.'}\n\n¡Gracias por la confianza!\n${getSettings().company_name}`);
   }
   const l = db.prepare('SELECT portal_token FROM loans WHERE id = ?').get(id);
   return { ok: true, portal: `/p/${l.portal_token}`, id };
