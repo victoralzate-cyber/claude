@@ -401,6 +401,25 @@ const MIGRATIONS = [
   );
   CREATE INDEX offer_letters_status ON offer_letters (status);
   `,
+  // 20: social media content calendar (publishes to Facebook / Instagram through Meta) and comments inbox
+  `
+  CREATE TABLE social_posts (
+    id INTEGER PRIMARY KEY, title TEXT, caption TEXT NOT NULL DEFAULT '', platforms TEXT NOT NULL DEFAULT 'facebook,instagram', link TEXT,
+    media TEXT NOT NULL DEFAULT '[]', add_footer INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'draft', scheduled_at TEXT,
+    results TEXT NOT NULL DEFAULT '{}', error TEXT, ai INTEGER NOT NULL DEFAULT 0, notes TEXT,
+    created_by INTEGER REFERENCES users(id), approved_by INTEGER REFERENCES users(id), published_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX social_posts_due ON social_posts (status, scheduled_at);
+  CREATE TABLE social_media (id INTEGER PRIMARY KEY, file TEXT NOT NULL UNIQUE, mime TEXT NOT NULL, kind TEXT NOT NULL, size INTEGER NOT NULL, name TEXT, created_by INTEGER REFERENCES users(id), created_at TEXT NOT NULL DEFAULT (datetime('now')));
+  CREATE TABLE social_comments (
+    id INTEGER PRIMARY KEY, platform TEXT NOT NULL, ext_id TEXT NOT NULL UNIQUE, post_ext_id TEXT, post_id INTEGER REFERENCES social_posts(id) ON DELETE SET NULL,
+    post_caption TEXT, post_link TEXT, parent_ext_id TEXT, author_id TEXT, author_name TEXT, text TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'new', reply_text TEXT, private_text TEXT, replied_by INTEGER REFERENCES users(id), replied_at TEXT, error TEXT,
+    commented_at TEXT NOT NULL DEFAULT (datetime('now')), created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX social_comments_status ON social_comments (status, commented_at);
+  `,
 ];
 
 function migrate() {
@@ -433,6 +452,7 @@ function migrate() {
     reminders_enabled: '0', reminder_channels: 'email,sms', reminder_docs_days: '3', reminder_closing_days: '3', reminder_hour: '10', reminder_tz: 'America/New_York', inbox_notify_lo: '1', social_autolead: '1', sequences_enabled: '1', review_url: '', site_tools: '1',
     market_rate_30y: '', refi_threshold: '0.75', refi_alerts_auto: '0', referral_reward: '', celebrations_enabled: '0', celebration_channels: 'email,sms', site_pixel_id: '', site_ga4_id: '', site_reviews: '1', ai_chat_enabled: '1', ai_inbox_mode: 'off', ai_inbox_channels: 'whatsapp,messenger,instagram,sms', ai_inbox_start: '9', ai_inbox_end: '18', ai_auto_analyze: '0', flyer_apr: '', notify_realtor_leads: '1', newsletter_reminder: '1',
     equity_reports: '0', equity_day: '5', equity_appreciation: '4', equity_max_cltv: '80', reactivation_enabled: '1', reactivation_days: '60', reactivation_weekly: '20', investor_rate: '', investor_flip_rate: '11',
+    social_footer: '{empresa} · NMLS {nmls} · Equal Housing Opportunity', social_hashtags: '#TonyValdesLoans #PrestamosHipotecarios #CasaPropia', social_default_time: '10:00',
   };
   const ins = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(defaults)) ins.run(k, v);

@@ -252,6 +252,18 @@ export const HELP: HelpTopic[] = [
     steps: ['El Realtor elige al cliente (solo los ya pre-aprobados), escribe dirección y precio.', 'Te llega la alerta y una tarea de prioridad alta.', 'En "Cartas para ofertas" revisa: si dice "Supera la pre-aprobación", confirma antes.', 'Pulsa "Aprobar carta", ajusta el monto y la vigencia y emite. O "No emitir" con un motivo (sin datos privados).'],
     tips: ['La carta queda registrada en la actividad del préstamo.', 'La carta normal (sin oferta) sigue en el préstamo → "Carta pre-aprobación".'],
     to: '/cartas', tags: 'carta pre aprobacion oferta realtor preaprobacion letter' },
+  { id: 'redes-calendario', group: 'Conseguir clientes', icon: '📱', title: 'Calendario de contenido: publicar en Facebook e Instagram',
+    what: 'Planeas el mes, la IA te escribe los textos, tú apruebas y el CRM publica solo en tu página de Facebook y tu Instagram a la hora elegida.',
+    where: 'Menú → "Redes sociales" → Calendario de contenido.',
+    steps: ['Toca un día (o "Nueva publicación"). Elige Facebook, Instagram o ambas.', 'Escribe el texto o pulsa "Escribir con IA" con el tema. Sube fotos JPG (hasta 10 = carrusel) o un video MP4 (Reel).', 'Revisa la vista previa. El pie legal (empresa + NMLS) se agrega solo.', 'Pulsa "Aprobar y programar" para la fecha y hora elegidas, o "Publicar ahora".', 'Si algo falla te llega una alerta y la publicación queda en rojo con el motivo; corrige y "Reintentar".'],
+    tips: ['"Ideas del mes con IA" arma 8 a 20 borradores con fecha y hora; nada sale sin tu aprobación.', 'Instagram exige foto o video y solo acepta JPG.', 'Asistentes y processors preparan borradores; solo el Loan Officer o el administrador aprueban.', 'No publiques tasas ni pagos concretos: si lo haces, necesitas la divulgación completa (Reg Z).'],
+    to: '/redes', tags: 'redes sociales calendario contenido facebook instagram publicar programar post reel carrusel meta' },
+  { id: 'redes-comentarios', group: 'Conseguir clientes', icon: '💬', title: 'Responder comentarios de Facebook e Instagram',
+    what: 'Los comentarios de tus publicaciones llegan a una bandeja: respondes en público, le mandas un mensaje privado o lo ocultas, sin abrir Facebook ni Instagram.',
+    where: 'Menú → "Redes sociales" → Comentarios. El número rosado del menú son los comentarios sin responder.',
+    steps: ['Abre "Sin responder".', 'Pulsa "Sugerir con IA" o escribe tu respuesta.', 'Marca "También enviarle un mensaje privado" para llevar la conversación al DM (una vez, hasta 7 días).', 'Pulsa "Responder". El spam se oculta con "Ocultar".'],
+    tips: ['Nunca hables de crédito o ingresos en público.', 'Si responde el privado, entra como lead a Conversaciones.', '"Traer comentarios" revisa tus últimas 12 publicaciones, también las que hiciste fuera del CRM.', 'Los mensajes directos (DM) se responden en Conversaciones.'],
+    to: '/redes?tab=comentarios', tags: 'comentarios responder facebook instagram ocultar spam mensaje privado dm redes' },
 ];
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

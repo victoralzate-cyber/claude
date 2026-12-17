@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { MessagesSquare, LayoutDashboard, KanbanSquare, Users, Handshake, CheckSquare, BarChart3, Calculator, Settings, Search, Plus, LogOut, Menu, X, FileText, Building2, HelpCircle, BookOpen, Funnel, Sprout, CalendarDays, ShieldCheck, Globe, ExternalLink } from 'lucide-react';
+import { MessagesSquare, LayoutDashboard, KanbanSquare, Users, Handshake, CheckSquare, BarChart3, Calculator, Settings, Search, Plus, LogOut, Menu, X, FileText, Building2, HelpCircle, BookOpen, Funnel, Sprout, CalendarDays, ShieldCheck, Globe, ExternalLink, Share2 } from 'lucide-react';
 import { useSession, useMeta, stageName } from '../lib/session';
 import { api, qs } from '../lib/api';
 import { money } from '../lib/format';
@@ -21,6 +21,7 @@ const NAV = [
   { to: '/contacts', label: 'Clientes', icon: Users },
   { to: '/funnels', label: 'Embudos', icon: Funnel },
   { to: '/crecimiento', label: 'Crecimiento', icon: Sprout },
+  { to: '/redes', label: 'Redes sociales', icon: Share2, badge: 'social' },
   { to: '/partners', label: 'Aliados', icon: Handshake },
   { to: '/cartas', label: 'Cartas para ofertas', icon: FileText },
   { to: '/control', label: 'Control', icon: ShieldCheck },
@@ -44,6 +45,8 @@ export default function Shell({ children }: { children: ReactNode }) {
   const today = new Date(); const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   const { data: inbox } = useQuery<{ unread: number }>({ queryKey: ['inbox-count'], queryFn: () => api.get('/api/inbox/count'), refetchInterval: 20_000, enabled: !webOnly });
   const unread = inbox?.unread ?? 0;
+  const { data: social } = useQuery<{ comments: number; failed: number }>({ queryKey: ['social-badge'], queryFn: () => api.get('/api/social/badge'), refetchInterval: 60_000, enabled: !webOnly });
+  const socialN = (social?.comments ?? 0) + (social?.failed ?? 0);
   const due = (tasks || []).filter((x: any) => x.due_date && x.due_date <= t).length;
 
   useEffect(() => setMobile(false), [loc.pathname]);
@@ -78,6 +81,7 @@ export default function Shell({ children }: { children: ReactNode }) {
               <n.icon className={clsx('size-[18px]', isActive ? 'text-gold-300' : 'text-indigo-200/40 group-hover:text-indigo-100')} />
               <span className="flex-1">{n.label}</span>
               {n.badge === 'inbox' && unread > 0 && <span className="rounded-full bg-emerald-500 px-1.5 text-[11px] font-bold text-white tabular">{unread}</span>}
+              {n.badge === 'social' && socialN > 0 && <span className={`rounded-full px-1.5 text-[11px] font-bold text-white tabular ${social?.failed ? 'bg-red-500' : 'bg-pink-500'}`}>{socialN}</span>}
               {n.badge === 'tasks' && due > 0 && <span className="rounded-full bg-gold-400 px-1.5 text-[11px] font-bold text-ink-950 tabular">{due}</span>}
             </>)}
           </NavLink>

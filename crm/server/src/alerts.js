@@ -44,11 +44,12 @@ export const ALERT_GROUPS = [
   { key: 'signature', label: '✍️ Firmas pendientes', help: 'Documentos enviados a firmar hace más de 3 días' },
   { key: 'deal', label: '🗂 Oportunidades quietas', help: 'Deals de otros pipelines que no se mueven' },
   { key: 'tvre', label: '🏠 Real Estate (TVRE)', help: 'Due diligence, acuerdos por vencer y cierres de la parte inmobiliaria' },
+  { key: 'social', label: '📱 Redes sociales', help: 'Comentarios sin responder en Facebook/Instagram y publicaciones que no salieron' },
   { key: 'license', label: '🗺️ Estado sin licencia', help: 'Préstamos con propiedad en un estado donde no tienes licencia' },
   { key: 'health', label: '🩺 Salud del sistema', help: 'Solo administradores: email/SMS sin configurar, respaldo atrasado, mensajes que fallaron' },
   { key: 'digest', label: '☀️ Resumen de la mañana', help: 'Push y correo con todo lo del día' },
 ];
-const GROUP_OF = (kind) => kind.startsWith('appt') ? 'appt' : kind.startsWith('task') || kind === 'afternoon' ? 'task' : kind.startsWith('lead') ? 'lead'
+const GROUP_OF = (kind) => kind.startsWith('social') ? 'social' : kind.startsWith('appt') ? 'appt' : kind.startsWith('task') || kind === 'afternoon' ? 'task' : kind.startsWith('lead') ? 'lead'
   : kind === 'unanswered' ? 'reply' : kind === 'digest' ? 'digest' : kind === 'closing_overdue' ? 'closing' : kind === 'docs_review' || kind === 'conditions' ? 'docs' : kind.startsWith('health') ? 'health' : kind;
 const alertOff = (kind) => String(getSettings().alert_off || '').split(',').includes(GROUP_OF(kind));
 export const alertSettings = () => { const s = getSettings(); return Object.fromEntries(Object.keys(ALERT_DEFAULTS).map((k) => [k, s[k] ?? ALERT_DEFAULTS[k]])); };
@@ -185,6 +186,14 @@ export function alertsFor(userId) {
     for (const r of db.prepare(`SELECT l.id, l.property_state, l.created_at, b.first_name, b.last_name FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE ${myLoans} AND l.property_state IS NOT NULL AND trim(l.property_state) != ''`).all(userId, userId, isAdmin ? 1 : 0)) {
       const st = String(r.property_state).trim().toUpperCase();
       if (!lic.includes(st)) push('danger', 'license', `Estado sin licencia (${st}): ${who2(r)}`, `Licencias: ${lic.join(', ')}. Refiérelo o confirma con compliance antes de avanzar`, `/loans/${r.id}`, r.created_at);
+    }
+  }
+  // social media (Loan Officers and admins)
+  if (['admin', 'lo'].includes(user?.role)) {
+    const c = db.prepare("SELECT COUNT(*) n, MIN(commented_at) since FROM social_comments WHERE status = 'new' AND commented_at > datetime('now','-14 days')").get();
+    if (c.n) push(c.n >= 5 ? 'warn' : 'info', 'social_comments', `${c.n} comentario${c.n > 1 ? 's' : ''} sin responder en redes`, 'Facebook / Instagram: responder rápido sube el alcance y convierte', '/redes?tab=comentarios', c.since);
+    for (const p of db.prepare("SELECT id, title, error, updated_at FROM social_posts WHERE status IN ('failed','partial') AND updated_at > datetime('now','-7 days') LIMIT 5").all()) {
+      push('danger', 'social_failed', `No salió la publicación: ${p.title || 'sin título'}`, String(p.error || '').slice(0, 160), `/redes?post=${p.id}`, p.updated_at);
     }
   }
   // system health (admins)

@@ -9,6 +9,7 @@ import { recordInbound } from './inbox.js';
 import { sendNotice } from './notify.js';
 import { queueAiReply } from './aiagent.js';
 import { assignLead, announceLead } from './pro.js';
+import { handleSocialComment } from './social.js';
 
 const M = config.meta;
 export const metaStatus = () => ({
@@ -27,7 +28,7 @@ export function validMetaSignature(raw, header) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-async function graph(path, { method = 'GET', body, token = M.pageToken } = {}) {
+export async function graph(path, { method = 'GET', body, token = M.pageToken } = {}) {
   const url = `${M.graph}/${path}${path.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(token || '')}`;
   const res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
   const data = await res.json().catch(() => ({}));
@@ -133,7 +134,10 @@ export async function handleMetaWebhook(payload) {
     if (payload.object === 'page' || payload.object === 'instagram') {
       const platform = payload.object === 'instagram' ? 'instagram' : 'messenger';
       for (const ev of entry.messaging || []) await handleMessaging(platform, ev).catch((e) => console.error('Meta msg:', e.message));
-      for (const ch of entry.changes || []) if (ch.field === 'leadgen') await handleLeadgen(ch.value).catch((e) => console.error('Lead Ads:', e.message));
+      for (const ch of entry.changes || []) {
+        if (ch.field === 'leadgen') await handleLeadgen(ch.value).catch((e) => console.error('Lead Ads:', e.message));
+        else if (ch.field === 'feed' || ch.field === 'comments') await handleSocialComment(platform === 'instagram' ? 'instagram' : 'facebook', ch.value).catch((e) => console.error('Comentario:', e.message));
+      }
     } else if (payload.object === 'whatsapp_business_account') {
       for (const ch of entry.changes || []) if (ch.field === 'messages') await handleWhatsappCloud(ch.value).catch((e) => console.error('WA Cloud:', e.message));
     }

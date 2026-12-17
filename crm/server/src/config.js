@@ -57,6 +57,7 @@ export const config = {
     verifyToken: env.META_VERIFY_TOKEN || null,
     pageToken: env.META_PAGE_TOKEN || null,
     pageId: env.META_PAGE_ID || null,
+    igId: env.META_IG_ID || null,
     graph: env.META_GRAPH_BASE || `https://graph.facebook.com/${env.META_GRAPH_VERSION || 'v21.0'}`,
     waToken: env.WHATSAPP_CLOUD_TOKEN || null,
     waPhoneId: env.WHATSAPP_PHONE_ID || null,

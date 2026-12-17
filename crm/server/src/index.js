@@ -31,6 +31,8 @@ import { startProScheduler } from './pro.js';
 import aiRoutes from './routes/ai.js';
 import opsRoutes from './routes/ops.js';
 import innovRoutes from './routes/innov.js';
+import socialRoutes from './routes/social.js';
+import { startSocialScheduler, mediaFile } from './social.js';
 import { startBackupScheduler } from './backup.js';
 import { startGrowthScheduler } from './growth.js';
 import { SITE_DIR, renderPage, renderScript, imageOverride, sitePages, landingOff, baseImage } from './site.js';
@@ -87,6 +89,7 @@ export async function build() {
   await app.register(siteRoutes);
   await app.register(growthRoutes);
   await app.register(innovRoutes);
+  await app.register(socialRoutes);
   await app.register(campaignRoutes);
   await app.register(proRoutes);
   await app.register(flowRoutes);
@@ -107,6 +110,12 @@ export async function build() {
       handleMetaWebhook(payload).catch((e) => req.log.error(e));
       return reply.send('EVENT_RECEIVED');
     });
+  });
+  // Photos and videos for Facebook / Instagram posts: Meta downloads them from these unguessable public links.
+  app.get('/m/:file', async (req, reply) => {
+    const f = mediaFile(req.params.file);
+    if (!f) return reply.code(404).send('');
+    return reply.header('Cache-Control', 'public, max-age=604800').header('X-Robots-Tag', 'noindex').type(f.mime).send(fs.createReadStream(f.file));
   });
   app.get('/api/health', async () => ({ ok: true, db: !!db.prepare('SELECT 1 x').get() }));
 
@@ -183,6 +192,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   startImapPoller();
   startSequenceScheduler();
   startGrowthScheduler();
+  startSocialScheduler();
   startProScheduler();
   startFlowScheduler();
   startAlertScheduler();

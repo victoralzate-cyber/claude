@@ -47,6 +47,7 @@ const OpenHousePage = lazy(() => import('./public/RealtorKit'));
 const OpenHousePoster = lazy(() => import('./public/RealtorKit').then((m) => ({ default: m.OpenHousePoster })));
 const OfferLetterPage = lazy(() => import('./public/RealtorKit').then((m) => ({ default: m.OfferLetterPage })));
 const OfferLetters = lazy(() => import('./pages/OfferLetters'));
+const Social = lazy(() => import('./pages/Social'));
 const Analyzer = lazy(() => import('./public/Analyzer'));
 const AnalyzerReport = lazy(() => import('./public/Analyzer').then((m) => ({ default: m.AnalyzerReport })));
 
@@ -95,6 +96,7 @@ function Staff() {
           <Route path="/funnels" element={<Funnels />} />
           <Route path="/crecimiento" element={<Growth />} />
           <Route path="/cartas" element={<OfferLetters />} />
+          <Route path="/redes" element={<Social />} />
           <Route path="/partners/:id/flyer" element={<Flyer />} />
           <Route path="/settings/*" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
