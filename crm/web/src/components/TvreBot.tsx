@@ -258,6 +258,48 @@ const STATUS_TXT: Record<string, string> = { approved: 'Aprobado', change: 'Por 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Ajustes → Asistente WhatsApp → Panel de pruebas: chat like a client, quick scenarios and real tests from the team's phones. */
+type Check = {
+  connection: { meta_cloud: boolean; meta_webhook: boolean; twilio: boolean; webhook_meta: string; webhook_twilio: string };
+  channel_on: boolean; phones: number; last_any_in: string | null; optout: boolean;
+  last_in: null | { at: string; body: string }; last_bot: null | { at: string; body: string; status: string; error: string | null };
+  session: null | { status: string; reason: string | null; at: string };
+};
+/** Step-by-step check of a real test: where the message stopped. */
+function TestCheck() {
+  const { data, refetch, isFetching } = useQuery({ queryKey: ['tvre-bot-check'], queryFn: () => api.get<Check>('/api/tvre-bot/test-check'), refetchInterval: 15000 });
+  if (!data) return null;
+  const c = data.connection;
+  const connected = (c.meta_cloud && c.meta_webhook) || c.twilio;
+  const sent = data.last_bot && data.last_bot.status !== 'not_sent';
+  const steps: { ok: boolean | null; title: string; detail: string }[] = [
+    { ok: connected, title: 'WhatsApp principal conectado al CRM', detail: connected ? (c.meta_cloud ? 'Conectado por Meta (WhatsApp Cloud API).' : 'Conectado por Twilio.')
+      : c.meta_cloud && !c.meta_webhook ? 'Falta el webhook de Meta: en Entorno faltan META_APP_SECRET y META_VERIFY_TOKEN.'
+      : 'No hay número de WhatsApp conectado. Sin esto los mensajes de WhatsApp no llegan al CRM y el asistente no puede contestar. Hay que conectar el número principal (Meta WhatsApp Cloud API o Twilio).' },
+    { ok: data.channel_on, title: 'WhatsApp marcado en "Canales donde responde"', detail: data.channel_on ? 'Sí.' : 'Márcalo en la pestaña Configuración.' },
+    { ok: data.phones > 0, title: 'Número de prueba guardado', detail: data.phones ? `${data.phones} número(s).` : 'Escribe tu número arriba y haz clic fuera del campo para guardarlo.' },
+    { ok: data.last_in ? true : connected ? false : null, title: 'Tu mensaje llegó al CRM', detail: data.last_in ? `${relTime(data.last_in.at)}: “${data.last_in.body}”`
+      : connected ? `No ha llegado ningún mensaje de tu número.${data.last_any_in ? ` (El último WhatsApp de cualquier cliente llegó ${relTime(data.last_any_in)}.)` : ' Ningún WhatsApp ha llegado nunca: revisa que el webhook esté configurado con esta dirección: ' + (c.meta_cloud ? c.webhook_meta : c.webhook_twilio)}` : 'Primero conecta WhatsApp.' },
+    { ok: data.last_bot ? !!sent : data.last_in ? false : null, title: 'El asistente contestó', detail: data.last_bot ? (sent ? `${relTime(data.last_bot.at)}: “${data.last_bot.body}”` : `Intentó contestar pero WhatsApp rechazó el envío: ${data.last_bot.error || 'sin detalle'}`)
+      : data.last_in ? 'Llegó tu mensaje pero no contestó: escribe una frase con palabra clave (ej. “quiero un préstamo”) o toca “Reiniciar mis pruebas”.' : 'Pendiente.' },
+  ];
+  return (
+    <div className="space-y-2 rounded-xl bg-stone-50 p-4 ring-1 ring-stone-200">
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-semibold text-stone-700">Revisar mi prueba real</p>
+        <Button icon={<RotateCcw className="size-4" />} disabled={isFetching} onClick={() => refetch()}>Revisar de nuevo</Button>
+      </div>
+      {steps.map((st, i) => (
+        <div key={i} className="flex gap-2 text-sm">
+          <span className="w-5 shrink-0 text-center">{st.ok === true ? '✅' : st.ok === false ? '❌' : '⏳'}</span>
+          <div className="min-w-0"><p className="font-medium">{st.title}</p><p className="break-words text-stone-600">{st.detail}</p></div>
+        </div>
+      ))}
+      {data.optout && <p className="text-sm text-amber-700">Tu número quedó dado de baja (STOP). Toca “Reiniciar mis pruebas” para quitarla.</p>}
+      {data.session && <p className="text-xs text-stone-500">Última conversación de prueba: {({ active: 'en curso', paused: 'en pausa', human: 'pasó a una persona', done: 'terminó', optout: 'de baja' } as Record<string, string>)[data.session.status] || data.session.status}{data.session.reason ? ` (${data.session.reason})` : ''}, {relTime(data.session.at)}.</p>}
+    </div>
+  );
+}
+
 function TestPanel({ module, testPhones, onSaveCfg, onEdit }: { module: boolean; testPhones: string; onSaveCfg: (p: Record<string, unknown>) => void; onEdit: (id: number) => void }) {
   const toast = useToast();
   const [start, setStart] = useState<'auto' | 'loan' | 'menu'>('auto');
@@ -431,6 +473,7 @@ function TestPanel({ module, testPhones, onSaveCfg, onEdit }: { module: boolean;
             <Input value={phones} onChange={(e) => setPhones(e.target.value)} onBlur={() => phones !== testPhones && onSaveCfg({ test_phones: phones })} placeholder="305 555 0100" />
           </Field>
           <Button icon={<RotateCcw className="size-4" />} onClick={resetPhones}>Reiniciar mis pruebas</Button>
+          <div className="md:col-span-2"><TestCheck /></div>
           <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-600 md:col-span-2">
             <li>Desde uno de esos números, escríbele al WhatsApp de la empresa una frase con palabra clave, por ejemplo “quiero un préstamo” o “quiero vender mi casa”.</li>
             <li>Contesta las preguntas. Todo queda en Conversaciones con la marca 💰 o 🏠, y se crean el préstamo, la oportunidad y las tareas como con un cliente real.</li>

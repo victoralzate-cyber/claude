@@ -2,8 +2,10 @@
 import { db, audit, getSettings } from '../db.js';
 import { requireUser } from '../auth.js';
 import { brand } from '../brand.js';
+import { config } from '../config.js';
+import { metaStatus } from '../meta.js';
 import {
-  TEXTS, requiredIds, textList, approvals, textHash, allApproved, botSettings, botActive, BIZ, bizOn, bizActive, requiredFor, approvedFor, botName, DEFAULT_NAMES, bizOf, rawTrigger, optionsOf, isTestSender, advance, newState, renderText, opData, loanData, QUESTIONS,
+  TEXTS, requiredIds, textList, approvals, textHash, allApproved, botSettings, botActive, BIZ, bizOn, bizActive, requiredFor, approvedFor, botName, DEFAULT_NAMES, bizOf, rawTrigger, optionsOf, isTestSender, testPhones, botSettings as cfgOf, advance, newState, renderText, opData, loanData, QUESTIONS,
   startBot, botForLoan, setBotStatus,
 } from '../tvrebot.js';
 
@@ -142,6 +144,33 @@ export default async function tvreBotRoutes(app) {
         const d = loanData(op);
         return { préstamo: 'Lead de financiamiento', programa_sugerido: d.program, propósito: d.purpose, ocupación: d.occupancy, puntaje: `${d.score}/100`, ...Object.fromEntries(d.summary.split('\n').filter(Boolean).map((l) => l.split(': '))) };
       }),
+    };
+  });
+
+  // Panel de pruebas: step-by-step check of a real test from the team's phones
+  app.get('/api/tvre-bot/test-check', { preHandler: ADMIN }, async () => {
+    const S = getSettings();
+    const meta = metaStatus();
+    const tw = config.twilio;
+    const phones = testPhones(S);
+    const last10 = (x) => String(x || '').replace(/\D/g, '').slice(-10);
+    const recent = db.prepare("SELECT id, direction, sender, recipient, body, status, error, created_at FROM messages WHERE channel = 'whatsapp' ORDER BY id DESC LIMIT 2000").all();
+    const mine = (m) => phones.includes(last10(m.direction === 'in' ? m.sender : m.recipient));
+    const lastIn = recent.find((m) => m.direction === 'in' && mine(m)) || null;
+    const lastBot = recent.find((m) => m.direction === 'out' && mine(m) && ['tvre-bot', 'tvl-bot'].includes(m.sender)) || null;
+    const lastAnyIn = recent.find((m) => m.direction === 'in') || null;
+    const sess = db.prepare('SELECT sender, status, handoff_reason, updated_at FROM tvre_bot ORDER BY id DESC').all().find((r) => phones.includes(last10(r.sender))) || null;
+    const optout = db.prepare('SELECT phone FROM borrowers WHERE opt_out = 1 AND phone IS NOT NULL').all().some((b) => phones.includes(last10(b.phone)));
+    const short = (m) => m && { at: m.created_at, body: String(m.body || '').slice(0, 120), status: m.status, error: m.error || null };
+    return {
+      connection: {
+        meta_cloud: meta.whatsappCloud, meta_webhook: meta.webhook, twilio: !!tw?.whatsappFrom,
+        webhook_meta: `${config.publicUrl}/api/webhooks/meta`, webhook_twilio: `${config.publicUrl}/api/webhooks/twilio`,
+      },
+      channel_on: cfgOf(S).channels.includes('whatsapp'),
+      phones: phones.length,
+      last_in: short(lastIn), last_bot: short(lastBot), last_any_in: lastAnyIn ? lastAnyIn.created_at : null,
+      session: sess && { status: sess.status, reason: sess.handoff_reason, at: sess.updated_at }, optout,
     };
   });
 
