@@ -208,6 +208,8 @@ Q.L09.opts = Q.B07.opts;
 Q.I01b.opts = Q.I01.opts.slice(0, 6);
 Q.I06.opts = Q.B07.opts;
 export const QUESTIONS = Q;
+/** Numbered options of a question in the client's language (for the test panel's quick replies). */
+export const optionsOf = (qid, lang = 'es') => (Q[qid]?.opts || []).map((o, i) => ({ n: i + 1, label: lang === 'en' ? o[2] : o[1] }));
 
 const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[–—]/g, '-').replace(/[^\p{L}\p{N}+&\- ]+/gu, ' ').replace(/\s+/g, ' ').trim();
 export const OPT_OUT = /^\s*(stop|stopall|unsubscribe|cancel|end|quit|baja|parar|para|cancelar|no mas|no más)\s*[.!]*\s*$/i;
@@ -494,6 +496,18 @@ export const botSettings = (s = getSettings()) => ({
 });
 /** True when at least one of the two businesses is on with all its texts approved. */
 export const botActive = (s = getSettings()) => bizActive('loan', s) || bizActive('re', s);
+// test numbers: the team's own phones, answered even while a business is off or its texts are pending
+const digits = (x) => String(x || '').replace(/\D/g, '').slice(-10);
+export const testPhones = (s = getSettings()) => String(s.tvre_bot_test_phones || '').split(',').map(digits).filter((d) => d.length === 10);
+export const isTestSender = (sender, s = getSettings()) => { const d = digits(toOf(String(sender || ''))); return d.length === 10 && testPhones(s).includes(d); };
+/** Whether a business answers this sender: its switch is on and approved, or the sender is a test number. */
+export const activeFor = (biz, sender, s = getSettings()) => bizActive(biz, s) || (isTestSender(sender, s) && (biz === 'loan' || brand(s).modules.realestate));
+/** Which business a first message opens by keywords, whether or not it is on. */
+export function rawTrigger(body, cfg = botSettings()) {
+  if (hasAny(body, cfg.loanKeywords)) return 'loan';
+  if (hasAny(body, cfg.keywords)) return brand().modules.realestate ? 're' : 'loan';
+  return null;
+}
 
 const getSession = (sender) => db.prepare('SELECT * FROM tvre_bot WHERE sender = ?').get(sender);
 const saveSession = (id, f) => {
@@ -509,8 +523,8 @@ function contextFor(sess) {
     needName: !b || PLACEHOLDER.test(b.first_name || ''),
     needContact: ['messenger', 'instagram'].includes(sess.channel) && !(b?.phone || b?.email),
     askLang: botSettings().askLang,
-    re: bizActive('re'),
-    loan: bizActive('loan'),
+    re: activeFor('re', sess.sender),
+    loan: activeFor('loan', sess.sender),
   };
 }
 const toOf = (sender) => (sender.includes(':') ? sender.split(':').slice(1).join(':') : sender);
@@ -690,14 +704,11 @@ function mergeData(dealId, patch) {
 const looksEnglish = (t) => /\b(buy|sell|real estate|house|home|invest|hello|hi|want|looking|loan|mortgage|refinance)\b/i.test(t) && !/\b(comprar|vender|casa|hola|quiero|invertir|prestamo|préstamo|hipoteca)\b/i.test(t);
 const hasAny = (body, list) => { const t = ` ${norm(body)} `; return list.some((k) => t.includes(` ${k} `)); };
 /** Which intake a message opens: 'loan', 're' (general menu) or null. Without the real-estate module every intake is a loan intake. */
-function triggerOf(body, cfg) {
-  const re = brand().modules.realestate;
-  let t = null;
-  if (hasAny(body, cfg.loanKeywords)) t = 'loan';
-  else if (hasAny(body, cfg.keywords)) t = re ? 're' : 'loan';
-  return t && bizActive(t) ? t : null; // each business answers only while its own switch is on
+function triggerOf(body, cfg, sender) {
+  const t = rawTrigger(body, cfg);
+  return t && activeFor(t, sender) ? t : null; // each business answers only while its own switch is on (or for a test number)
 }
-const matchesTrigger = (body, cfg) => !!triggerOf(body, cfg);
+const matchesTrigger = (body, cfg, sender) => !!triggerOf(body, cfg, sender);
 const nowSql = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
 const hoursAgo = (t) => (t ? (Date.now() - new Date(t.replace(' ', 'T') + 'Z').getTime()) / 36e5 : Infinity);
 
@@ -711,7 +722,7 @@ function humanTookOver(sess) {
 export async function startBot({ loanId = null, channel, sender, lang = null, byUser = null, entry = null }) {
   const b = loanId ? db.prepare('SELECT b.id, b.language FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.id = ?').get(loanId) : null;
   const st = newState(lang || b?.language || 'es', entry === 'loan' || !brand().modules.realestate ? 'loan' : null);
-  if (st.entry === 'loan') st.ops[0].re = bizActive('re'); // can offer an agent while the real-estate assistant is on
+  if (st.entry === 'loan') st.ops[0].re = activeFor('re', sender); // can offer an agent while the real-estate assistant is on
   db.prepare(`INSERT INTO tvre_bot (sender, channel, loan_id, borrower_id, status, state, deal_ids, reminders, created_at, updated_at, last_in_at)
     VALUES (?,?,?,?,'active',?, '[]', 0, datetime('now'), datetime('now'), datetime('now'))
     ON CONFLICT(sender) DO UPDATE SET channel = excluded.channel, loan_id = excluded.loan_id, borrower_id = excluded.borrower_id, status = 'active', state = excluded.state,
@@ -752,7 +763,7 @@ async function handleIncoming({ loanId, channel, sender, body }) {
   if (sess?.status === 'human') return hoursAgo(sess.updated_at) < 72; // a person is handling it: keep the AI quiet for 3 days
   if (live) {
     const state = parseJson(sess.state, newState());
-    if (!bizActive(bizOf(state)) && !OPT_OUT.test(body)) return false; // that business's switch was turned off
+    if (!activeFor(bizOf(state), sender) && !OPT_OUT.test(body)) return false; // that business's switch was turned off
     const r = advance(state, body, { ...contextFor(sess), resume: sess.status === 'paused' });
     const deals = applyEvents(sess, r.state, r.events);
     const status = r.state.done ? ({ handoff: 'human', optout: 'optout' }[r.state.outcome] || 'done') : 'active';
@@ -762,10 +773,10 @@ async function handleIncoming({ loanId, channel, sender, body }) {
     return true;
   }
   const cfg = botSettings();
-  if (!botActive() || !cfg.channels.includes(channel) || OPT_OUT.test(body) || !matchesTrigger(body, cfg)) return false;
+  if (!cfg.channels.includes(channel) || OPT_OUT.test(body) || !matchesTrigger(body, cfg, sender)) return false;
   const b = loanId ? db.prepare('SELECT b.opt_out FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.id = ?').get(loanId) : null;
   if (b?.opt_out) return false;
-  await startBot({ loanId, channel, sender, lang: looksEnglish(body) ? 'en' : null, entry: triggerOf(body, cfg) });
+  await startBot({ loanId, channel, sender, lang: looksEnglish(body) ? 'en' : null, entry: triggerOf(body, cfg, sender) });
   return true;
 }
 
@@ -774,7 +785,7 @@ export function botOwns(sender, body = '') {
   const sess = sender && getSession(sender);
   if (sess && (['active', 'paused'].includes(sess.status) || (sess.status === 'human' && hoursAgo(sess.updated_at) < 72))) return true;
   const cfg = botSettings();
-  return matchesTrigger(body, cfg);
+  return matchesTrigger(body, cfg, sender);
 }
 
 // ---------- reminders when the client stops answering ----------
@@ -792,9 +803,9 @@ async function sendWaTemplate(sess, lang) {
 }
 
 export async function runBotReminders() {
-  if (!botActive()) return 0;
-  const cfg = botSettings();
   const s = getSettings();
+  if (!botActive(s) && !testPhones(s).length) return 0;
+  const cfg = botSettings();
   const { hour } = localNow(s.reminder_tz || 'America/New_York');
   if (hour < 9 || hour >= 20) return 0; // quiet hours (TCPA: never before 8 am or after 9 pm local)
   let n = 0;
@@ -804,7 +815,7 @@ export async function runBotReminders() {
     const b = sess.borrower_id ? db.prepare('SELECT opt_out FROM borrowers WHERE id = ?').get(sess.borrower_id) : null;
     if (b?.opt_out) { saveSession(sess.id, { status: 'optout' }); continue; }
     const state = parseJson(sess.state, newState());
-    if (!bizActive(bizOf(state))) continue; // that business's assistant is off
+    if (!activeFor(bizOf(state), sess.sender)) continue; // that business's assistant is off
     if (sess.reminders >= cfg.maxReminders || !state.q) {
       saveSession(sess.id, { status: 'paused' });
       for (const d of parseJson(sess.deal_ids, []).filter(Boolean)) mergeData(d, { estado_asistente: 'En pausa · sin respuesta' });
