@@ -7,6 +7,7 @@ import { notifyUser } from './pro.js';
 import { inboxAiActive } from './aiagent.js';
 import { localNow } from './growth.js';
 import { brand } from './brand.js';
+import { botOwns } from './tvrebot.js';
 
 const sqlNow = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
 const sqlAt = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
@@ -250,6 +251,7 @@ function renderAuto(rule, { loanId, name, english }) {
 export function handleAutoReply({ channel, sender, body, loanId, messageId }) {
   if (!['sms', 'whatsapp', 'messenger', 'instagram'].includes(channel) || !sender || OPT_OUT.test(body)) return;
   if (inboxAiActive(channel)) return;
+  if (botOwns(sender, body)) return; // the real-estate assistant handles this conversation
   let borrower = null;
   if (loanId) borrower = db.prepare('SELECT b.first_name, b.language, b.opt_out FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.id = ?').get(loanId);
   if (borrower?.opt_out) return;

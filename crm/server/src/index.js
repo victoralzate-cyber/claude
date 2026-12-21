@@ -33,6 +33,8 @@ import opsRoutes from './routes/ops.js';
 import innovRoutes from './routes/innov.js';
 import socialRoutes from './routes/social.js';
 import brandRoutes from './routes/brand.js';
+import tvreBotRoutes from './routes/tvrebot.js';
+import { startBotScheduler } from './tvrebot.js';
 import { brand, brandAsset } from './brand.js';
 import { startSocialScheduler, mediaFile } from './social.js';
 import { startBackupScheduler } from './backup.js';
@@ -107,6 +109,7 @@ export async function build() {
   await app.register(innovRoutes);
   await app.register(socialRoutes);
   await app.register(brandRoutes);
+  await app.register(tvreBotRoutes);
   await app.register(campaignRoutes);
   await app.register(proRoutes);
   await app.register(flowRoutes);
@@ -224,6 +227,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   startFlowScheduler();
   startAlertScheduler();
   startTvreScheduler();
+  startBotScheduler();
   startWebinarScheduler();
   seedLenders();
   startBackupScheduler();

@@ -420,6 +420,17 @@ const MIGRATIONS = [
   );
   CREATE INDEX social_comments_status ON social_comments (status, commented_at);
   `,
+  // 21: real-estate WhatsApp assistant (TVRE): one conversation state per sender
+  `
+  CREATE TABLE tvre_bot (
+    id INTEGER PRIMARY KEY, sender TEXT NOT NULL UNIQUE, channel TEXT NOT NULL, loan_id INTEGER REFERENCES loans(id) ON DELETE SET NULL,
+    borrower_id INTEGER REFERENCES borrowers(id) ON DELETE SET NULL, status TEXT NOT NULL DEFAULT 'active', state TEXT NOT NULL DEFAULT '{}',
+    deal_ids TEXT NOT NULL DEFAULT '[]', reminders INTEGER NOT NULL DEFAULT 0, handoff_reason TEXT,
+    last_in_at TEXT, last_out_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX tvre_bot_loan ON tvre_bot (loan_id);
+  CREATE INDEX tvre_bot_status ON tvre_bot (status);
+  `,
 ];
 
 function migrate() {

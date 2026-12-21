@@ -8,6 +8,7 @@ import { logActivity } from './loans.js';
 import { localNow } from './growth.js';
 import { PROGRAMS, STAGES } from './domain.js';
 import { brand } from './brand.js';
+import { botIncoming, botOwns } from './tvrebot.js';
 
 const DEBOUNCE_MS = Number(process.env.AI_INBOX_DELAY_MS || 8000); // waits so several quick messages get one answer
 const MAX_PER_DAY = 12;          // AI replies per conversation per day
@@ -33,6 +34,18 @@ const hoursAgo = (t) => (t ? (Date.now() - new Date(t.replace(' ', 'T') + 'Z').g
 
 /** Called after an inbound message is stored. Schedules one AI answer for the conversation. */
 export function queueAiReply(loanId, channel, sender) {
+  if (sender) {
+    // the real-estate assistant answers first when it owns (or opens) this conversation
+    const key = channel === 'messenger' || channel === 'instagram' ? `${channel}:${sender}` : sender;
+    const last = db.prepare("SELECT body FROM messages WHERE sender = ? AND direction = 'in' ORDER BY id DESC LIMIT 1").get(key)?.body || '';
+    if (botOwns(key, last)) {
+      botIncoming({ loanId, channel, sender: key, body: last }).then((handled) => { if (!handled) queueAi(loanId, channel, sender); }).catch((e) => console.error('TVRE bot:', e.message));
+      return;
+    }
+  }
+  queueAi(loanId, channel, sender);
+}
+function queueAi(loanId, channel, sender) {
   if (!loanId || !inboxAiActive(channel)) return;
   clearTimeout(timers.get(loanId));
   timers.set(loanId, setTimeout(() => {

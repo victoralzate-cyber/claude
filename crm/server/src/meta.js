@@ -165,6 +165,13 @@ export async function sendWhatsappCloud(to, text) {
   await graph(`${M.waPhoneId}/messages`, { method: 'POST', token: M.waToken, body: { messaging_product: 'whatsapp', to: d.length === 10 ? '1' + d : d, type: 'text', text: { body: text.slice(0, 4096), preview_url: true } } });
 }
 
+/** Sends an approved WhatsApp template (needed to write after the 24 h window). code: template language, e.g. es or en_US. */
+export async function sendWhatsappTemplate(to, name, code = 'es') {
+  if (!(M.waToken && M.waPhoneId)) throw new Error('WhatsApp Cloud API no configurado');
+  const d = String(to).replace(/\D/g, '');
+  await graph(`${M.waPhoneId}/messages`, { method: 'POST', token: M.waToken, body: { messaging_product: 'whatsapp', to: d.length === 10 ? '1' + d : d, type: 'template', template: { name, language: { code } } } });
+}
+
 /** Quick connectivity check for the settings page. */
 export async function testMeta() {
   const out = {};
