@@ -242,17 +242,31 @@ function EditText({ t, onClose, onSaved }: { t: Text; onClose: () => void; onSav
 
 type SimMsg = { from: 'bot' | 'me' | 'sys'; text: string; id?: number; status?: string };
 type SimRes = { state: any; trigger: 'loan' | 're' | null; business?: 'loan' | 're'; name?: string; company?: string; live?: boolean; replies: { id: number; text: string; status?: string }[]; options: { n: number; label: string }[]; events: any[]; data: Record<string, any>[] };
-type Scenario = { key: string; label: string; re?: boolean; first: string; answers: Record<string, string> };
+type Scenario = { key: string; group: 'loan' | 're' | 'special'; label: string; first: string; answers: Record<string, string>; lang?: 'es' | 'en'; channel?: string };
 const SCENARIOS: Scenario[] = [
-  { key: 'buy', label: '💰 Préstamo para comprar casa', first: 'Hola, quiero un préstamo para comprar casa', answers: { L01: '1', L02: '1', L03: 'FL', L08: '2', L08b: '1', L10: '1' } },
-  { key: 'refi', label: '💰 Refinanciamiento cash-out', first: 'Hola, quiero refinanciar mi casa', answers: { L01: '3', L02: '1', L03: 'FL', L06: '2', L10: '1' } },
-  { key: 'dscr', label: '💰 Inversionista DSCR', first: 'Necesito un préstamo DSCR', answers: { L01: '1', L02: '2', L03: 'TX', L10: '2' } },
-  { key: 'home', label: '🏠 Comprador de vivienda', re: true, first: 'Hola, quiero comprar casa', answers: { Q00: '1', Q01: '1', B02: 'Orlando, FL' } },
-  { key: 'sell', label: '🏠 Vendedor que ya tiene agente', re: true, first: 'Quiero vender mi casa', answers: { Q00: '2', S08: '1' } },
-  { key: 'human', label: '🙋 Pide hablar con una persona', first: 'Hola, quiero un préstamo', answers: { L01: 'quiero hablar con una persona' } },
-  { key: 'stop', label: '⛔ Escribe STOP', first: 'Hola, quiero un préstamo', answers: { L01: 'STOP' } },
+  { key: 'buy', group: 'loan', label: '💰 Préstamo para comprar casa', first: 'Hola, quiero un préstamo para comprar casa', answers: { L01: '1', L02: '1', L03: 'FL', L08: '2', L08b: '1', L10: '1' } },
+  { key: 'refi', group: 'loan', label: '🔄 Refinanciamiento cash-out', first: 'Hola, quiero refinanciar mi casa', answers: { L01: '3', L02: '1', L03: 'FL', L06: '2', L10: '1' } },
+  { key: 'self', group: 'loan', label: '💼 Refinanciar siendo self-employed', first: 'Quiero refinanciar, soy independiente', answers: { L01: '2', L02: '1', L03: 'FL', L06: '2', L10: '1' } },
+  { key: 'dscr', group: 'loan', label: '📈 Inversionista DSCR', first: 'Necesito un préstamo DSCR', answers: { L01: '1', L02: '2', L03: 'TX', L10: '2' } },
+  { key: 'const', group: 'loan', label: '🏗️ Préstamo de construcción', first: 'Necesito un préstamo de construcción', answers: { L01: '4', L02: '1', L03: 'FL', L10: '1' } },
+  { key: 'flip', group: 'loan', label: '🔨 Préstamo Fix & Flip', first: 'Busco un préstamo para fix and flip', answers: { L01: '5', L02: '2', L03: 'FL', L10: '1' } },
+  { key: 'later', group: 'loan', label: '⏳ Contesta “Después” al final', first: 'Hola, quiero un préstamo', answers: { L01: '1', L03: 'FL', L10: '2' } },
+  { key: 'home', group: 're', label: '🏠 Comprador de vivienda', first: 'Hola, quiero comprar casa', answers: { Q00: '1', Q01: '1', B02: 'Orlando, FL' } },
+  { key: 'cross', group: 're', label: '🏠➜💰 Comprador que pide ayuda con el préstamo', first: 'Hola, quiero comprar casa', answers: { Q00: '1', Q01: '1', B02: 'Orlando, FL', B06: '3', F01: '1', B09: '1', L03: 'FL', L10: '1' } },
+  { key: 'inv', group: 're', label: '📊 Inversionista que necesita financiamiento', first: 'Hola, quiero comprar casa', answers: { Q00: '1', Q01: '2', I05: '2', F01: '1', I09: '1', L03: 'FL', L10: '1' } },
+  { key: 'sellok', group: 're', label: '🏡 Vendedor sin agente', first: 'Quiero vender mi casa', answers: { Q00: '2', S02: 'Miami, FL', S05: '450K' } },
+  { key: 'sell', group: 're', label: '🏡 Vendedor que ya tiene agente', first: 'Quiero vender mi casa', answers: { Q00: '2', S08: '2' } },
+  { key: 'both', group: 're', label: '🔁 Quiere comprar y vender', first: 'Quiero vender mi casa', answers: { Q00: '3', Q02: '2', Q01: '1', S02: 'Miami, FL', B02: 'Orlando, FL' } },
+  { key: 'menu4', group: 're', label: '4️⃣ Menú → opción 4 (préstamo)', first: 'Hola, quiero comprar casa', answers: { Q00: '4', L01: '1', L02: '1', L03: 'FL', L10: '1' } },
+  { key: 'en', group: 'special', label: '🇺🇸 Cliente que escribe en inglés', first: 'Hi, I need a mortgage loan', lang: 'en', answers: { L: '2', L01: '2', L02: '1', L03: 'FL', L06: '1', L10: '1' } },
+  { key: 'words', group: 'special', label: '🔤 Responde con palabras, no con números', first: 'Hola, quiero un préstamo', answers: { L: 'español', L01: 'refinanciar', L02: 'vivienda', L03: 'Florida', L04: 'no sé', L06: '1099', L09: 'pronto', L10: 'sí' } },
+  { key: 'miss', group: 'special', label: '❓ No se le entiende dos veces', first: 'Hola, quiero un préstamo', answers: { L01: 'mmm no sé qué poner' } },
+  { key: 'msgr', group: 'special', label: '💬 Messenger sin teléfono', first: 'Hola, quiero un préstamo', channel: 'messenger', answers: { L01: '1', L02: '1', L03: 'FL', L10: '1' } },
+  { key: 'human', group: 'special', label: '🙋 Pide hablar con una persona', first: 'Hola, quiero un préstamo', answers: { L01: 'quiero hablar con una persona' } },
+  { key: 'stop', group: 'special', label: '⛔ Escribe STOP', first: 'Hola, quiero un préstamo', answers: { L01: 'STOP' } },
 ];
-const FREE: Record<string, string> = { N: 'Ana Prueba', C: '305 555 0100' };
+const GROUP_LABEL = { loan: 'Préstamos', re: 'Bienes raíces', special: 'Situaciones especiales' };
+const FREE: Record<string, string> = { N: 'Ana Prueba', C: '305 555 0100', B05: '3' };
 const ROUTE: Record<string, string> = { BUY_HOME: 'comprador de vivienda', BUY_INV: 'comprador inversionista', SELL: 'vendedor', LOAN: 'lead de préstamo' };
 const STATUS_TXT: Record<string, string> = { approved: 'Aprobado', change: 'Por cambiar', review: 'Por revisar' };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -318,9 +332,9 @@ function TestPanel({ module, testPhones, onSaveCfg, onEdit }: { module: boolean;
   useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight, behavior: 'smooth' }); }, [msgs]);
   useEffect(() => setPhones(testPhones), [testPhones]);
 
-  async function call(input: string | null, st: any, entry: string): Promise<SimRes | null> {
+  async function call(input: string | null, st: any, entry: string, ov: { lang?: string; channel?: string } = {}): Promise<SimRes | null> {
     try {
-      return await api.post<SimRes>('/api/tvre-bot/simulate', { state: st, text: input, lang, entry, channel, needName });
+      return await api.post<SimRes>('/api/tvre-bot/simulate', { state: st, text: input, lang: ov.lang || lang, entry, channel: ov.channel || channel, needName });
     } catch (e: any) { toast(e.message, 'error'); return null; }
   }
   function apply(input: string | null, r: SimRes) {
@@ -357,8 +371,10 @@ function TestPanel({ module, testPhones, onSaveCfg, onEdit }: { module: boolean;
   async function openFromButton() { reset(); await send('', null); }
   async function runScenario(sc: Scenario) {
     reset(); setBusy(true);
+    const ov = { lang: sc.lang || 'es', channel: sc.channel || 'whatsapp' };
+    setLang(ov.lang as 'es' | 'en'); setChannel(ov.channel); setStart('auto');
     try {
-      let r = await call(sc.first, null, 'auto');
+      let r = await call(sc.first, null, 'auto', ov);
       if (!r || !r.trigger) { setMsgs([{ from: 'me', text: sc.first }, { from: 'sys', text: 'La frase de este escenario no activa el asistente con las palabras clave actuales (o ese negocio está apagado en el módulo).' }]); return; }
       apply(sc.first, r);
       for (let i = 0; i < 40 && r && r.state && !r.state.done && r.state.q; i++) {
@@ -366,7 +382,7 @@ function TestPanel({ module, testPhones, onSaveCfg, onEdit }: { module: boolean;
         const q = r.state.q as string;
         const ans = sc.answers[q] ?? FREE[q] ?? (r.options.length ? '1' : 'Prueba');
         const st = r.state;
-        r = await call(ans, st, '');
+        r = await call(ans, st, '', ov);
         if (r) apply(ans, r);
       }
     } finally { setBusy(false); }
@@ -407,8 +423,13 @@ function TestPanel({ module, testPhones, onSaveCfg, onEdit }: { module: boolean;
             <div className="space-y-2 border-t border-stone-200 pt-4">
               <p className="font-semibold text-stone-700">Escenarios rápidos</p>
               <p className="text-xs text-stone-500">Se contestan solos, paso a paso.</p>
-              {SCENARIOS.filter((sc) => !sc.re || module).map((sc) => (
-                <button key={sc.key} type="button" disabled={busy} onClick={() => runScenario(sc)} className="block w-full rounded-lg px-3 py-2 text-left ring-1 ring-stone-200 hover:bg-stone-50 disabled:opacity-50">{sc.label}</button>
+              {(['loan', 're', 'special'] as const).filter((g) => g !== 're' || module).map((g) => (
+                <div key={g} className="space-y-1.5 pt-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-stone-400">{GROUP_LABEL[g]}</p>
+                  {SCENARIOS.filter((sc) => sc.group === g).map((sc) => (
+                    <button key={sc.key} type="button" disabled={busy} onClick={() => runScenario(sc)} className="block w-full rounded-lg px-3 py-1.5 text-left text-[13px] ring-1 ring-stone-200 hover:bg-stone-50 disabled:opacity-50">{sc.label}</button>
+                  ))}
+                </div>
               ))}
             </div>
           </div>
