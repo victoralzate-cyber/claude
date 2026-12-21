@@ -6,10 +6,11 @@ import { db, getSettings } from './db.js';
 import { brand } from './brand.js';
 import { sendMessage } from './notify.js';
 import { notifyUser, assignLead } from './pro.js';
-import { logActivity } from './loans.js';
-import { stopEnrollments } from './funnels.js';
+import { logActivity, createLoan } from './loans.js';
+import { stopEnrollments, scoreLead } from './funnels.js';
 import { dealEvent, enterDealStage } from './flows.js';
 import { localNow } from './growth.js';
+import { config } from './config.js';
 
 // ---------- texts (numbering follows the TVRE text review document) ----------
 // use: 'send' = the assistant sends it · 'ref' = reference only (WhatsApp menu) · 'later' = waits for decision A-16 (ads)
@@ -17,7 +18,7 @@ const T = (id, when, es, en, use = 'send') => ({ id, when, es, en, use });
 export const TEXTS = [
   T(1, 'Descripción de la opción “compra y venta” en el menú de WhatsApp (solo referencia: se configura en WhatsApp)', 'Comprar, vender o invertir en una propiedad', 'Buy, sell or invest in a property', 'ref'),
   T(2, 'Recordatorio cuando pasan más de 24 horas sin respuesta (en WhatsApp va como plantilla aprobada por Meta)', 'Hola, soy la asistente virtual de {empresa}. Quedó pendiente tu consulta. ¿Quieres continuar?', 'Hi, I’m the virtual assistant of {empresa}. Your inquiry is still pending. Would you like to continue?'),
-  T(3, 'Bienvenida', '¡Hola! 👋 Soy la asistente virtual de {empresa}. ¿Qué te gustaría hacer? 1) Comprar 2) Vender 3) Comprar y vender 4) Hablar con el equipo', 'Hi! 👋 I’m the virtual assistant of {empresa}. What would you like to do? 1) Buy 2) Sell 3) Buy and sell 4) Talk to the team'),
+  T(3, 'Bienvenida (menú general)', '¡Hola! 👋 Soy la asistente virtual de {empresa}. ¿Qué te gustaría hacer? 1) Comprar 2) Vender 3) Comprar y vender 4) Préstamo o refinanciamiento 5) Hablar con el equipo', 'Hi! 👋 I’m the virtual assistant of {empresa}. What would you like to do? 1) Buy 2) Sell 3) Buy and sell 4) Loan or refinance 5) Talk to the team'),
   T(4, 'Quiere comprar o vender', 'Perfecto. ¿Es una propiedad para vivir tú o tu familia, o una propiedad de inversión? 1) Vivienda principal 2) Inversión 3) Ambas', 'Great. Is this a property for you or your family to live in, or an investment property? 1) Primary home 2) Investment 3) Both'),
   T(5, 'Quiere comprar y vender', 'Entendido, te ayudamos con ambas. ¿Qué necesitas coordinar primero? 1) Comprar 2) Vender 3) Coordinar ambas', 'Understood, we can help with both. What do you need to coordinate first? 1) Buy 2) Sell 3) Coordinate both'),
   T(6, 'Comprar y vender: empieza por la compra', 'Empecemos por la compra. ¿Es una propiedad para vivir tú o tu familia, o de inversión? 1) Vivienda principal 2) Inversión 3) Ambas', 'Let’s start with the purchase. Is it a property for you or your family to live in, or an investment? 1) Primary home 2) Investment 3) Both'),
@@ -74,9 +75,27 @@ export const TEXTS = [
   T(57, 'Pidió no recibir más mensajes (en SMS no se envía: el operador ya confirma la baja)', 'Hemos registrado tu solicitud. No recibirás más mensajes automáticos de nuestra parte.', 'We have registered your request. You will not receive any more automated messages from us.'),
   T(58, 'Escribe desde el anuncio de una propiedad (pendiente de decisión A-16)', '¡Gracias por escribirnos sobre esta propiedad! ¿Prefieres recibir información, coordinar una visita, ver opciones similares o hablar con un agente?', 'Thanks for writing to us about this property! Would you like to get information, schedule a showing, see similar options or talk to an agent?', 'later'),
   T(59, 'Pide información del anuncio; se añade la ficha de la propiedad (pendiente de decisión A-16)', 'Te comparto la información verificada de esta propiedad:', 'Here is the verified information for this property:', 'later'),
+  // ----- TVL: financing (mortgage) intake. Never asks SSN, date of birth, bank data, credit score or immigration status; never quotes rates or payments.
+  T(60, 'Préstamos · bienvenida cuando escribe por un préstamo (incluye NMLS)', '¡Hola! 👋 Soy la asistente virtual de {empresa_tvl}{nmls}. Te hago unas preguntas rápidas para orientarte. ¿Para qué es el préstamo? 1) Comprar 2) Refinanciar 3) Sacar efectivo (cash-out) 4) Construcción 5) Fix & Flip 6) Hablar con el equipo', 'Hi! 👋 I’m the virtual assistant of {empresa_tvl}{nmls}. I’ll ask you a few quick questions to guide you. What is the loan for? 1) Buy 2) Refinance 3) Cash-out 4) Construction 5) Fix & Flip 6) Talk to the team'),
+  T(61, 'Préstamos · eligió “Préstamo o refinanciamiento” en el menú', 'Perfecto, te ayudamos con el financiamiento ({empresa_tvl}{nmls}). ¿Para qué es el préstamo? 1) Comprar 2) Refinanciar 3) Sacar efectivo (cash-out) 4) Construcción 5) Fix & Flip 6) Hablar con el equipo', 'Great, we can help with financing ({empresa_tvl}{nmls}). What is the loan for? 1) Buy 2) Refinance 3) Cash-out 4) Construction 5) Fix & Flip 6) Talk to the team'),
+  T(62, 'Préstamos · ocupación', '¿Vivirás en la propiedad o es una inversión? 1) Vivienda principal 2) Inversión 3) Segunda vivienda', 'Will you live in the property or is it an investment? 1) Primary home 2) Investment 3) Second home'),
+  T(63, 'Préstamos · estado', '¿En qué estado está (o estará) la propiedad?', 'In which state is (or will be) the property?'),
+  T(64, 'Préstamos · precio o valor', '¿Cuál es el precio o valor aproximado de la propiedad? 1) Menos de 300K 2) 300–500K 3) 500K–1M 4) 1M+ 5) No sé', 'What is the approximate price or value of the property? 1) Under 300K 2) 300–500K 3) 500K–1M 4) 1M+ 5) Not sure'),
+  T(65, 'Préstamos · pago inicial (compra, construcción o flip)', '¿Cuánto tienes aproximadamente para el pago inicial? 1) Menos de 5% 2) 5–10% 3) 10–20% 4) 20% o más 5) No sé', 'About how much do you have for the down payment? 1) Under 5% 2) 5–10% 3) 10–20% 4) 20% or more 5) Not sure'),
+  T(66, 'Préstamos · tipo de ingresos', '¿Cómo recibes tus ingresos? 1) W-2 (empleado) 2) Self-employed / 1099 3) Renta de propiedades 4) Otro', 'How do you receive your income? 1) W-2 (employee) 2) Self-employed / 1099 3) Rental income 4) Other'),
+  T(67, 'Préstamos · propiedad identificada (compra, construcción o flip)', '¿Ya tienes una propiedad identificada? 1) Sí 2) Estoy buscando 3) Bajo contrato', 'Have you already found a property? 1) Yes 2) Still looking 3) Under contract'),
+  T(68, 'Préstamos · agente de bienes raíces (solo compra)', '¿Estás trabajando con un agente de bienes raíces? 1) Sí 2) No', 'Are you working with a real estate agent? 1) Yes 2) No'),
+  T(69, 'Préstamos · plazo', '¿Cuándo te gustaría cerrar? 1) En menos de 30 días 2) En 1–3 meses 3) En 3–6 meses 4) Estoy explorando', 'When would you like to close? 1) Within 30 days 2) In 1–3 months 3) In 3–6 months 4) Just exploring'),
+  T(70, 'Préstamos · llamada con el Loan Officer', '¿Agendamos una llamada con el Loan Officer? 1) Sí 2) Después 3) Hablar con una persona', 'Shall we schedule a call with the Loan Officer? 1) Yes 2) Later 3) Talk to a person'),
+  T(71, 'Préstamos · aceptó la llamada (link para agendar)', '¡Perfecto! Elige el día y la hora que te queden mejor aquí: {agendar}', 'Great! Pick the day and time that work best for you here: {agendar}'),
+  T(72, 'Préstamos · no tiene agente: ofrece bienes raíces (RESPA: no es obligatorio)', 'Si quieres, también podemos conectarte con un agente de {empresa} para buscar la propiedad. No es obligatorio: puedes elegir cualquier agente. ¿Te interesa? 1) Sí 2) No', 'If you’d like, we can also connect you with an agent from {empresa} to find the property. It’s not required: you can choose any agent. Are you interested? 1) Yes 2) No'),
+  T(73, 'Bienes raíces → préstamos: aceptó ayuda con el financiamiento', 'Gracias. Ahora unas preguntas rápidas sobre el financiamiento ({empresa_tvl}{nmls}).', 'Thank you. Now a few quick questions about the financing ({empresa_tvl}{nmls}).'),
 ];
 const BY_ID = Object.fromEntries(TEXTS.map((t) => [t.id, t]));
 export const REQUIRED = TEXTS.filter((t) => t.use === 'send').map((t) => t.id);
+// texts used only by the real-estate routes: not required when that module is off (financing-only installs)
+const RE_ONLY = new Set([3, 4, 5, 6, 7, 8, 9, ...Array.from({ length: 39 }, (_, i) => 13 + i), 72, 73]);
+export const requiredIds = (s = getSettings()) => (brand(s).modules.realestate ? REQUIRED : REQUIRED.filter((id) => !RE_ONLY.has(id)));
 
 const parseJson = (v, d) => { try { return JSON.parse(v || '') ?? d; } catch { return d; } };
 const overrides = (s = getSettings()) => parseJson(s.tvre_bot_texts, {});
@@ -96,14 +115,14 @@ export function textList(s = getSettings()) {
 /** True when every text the assistant sends is approved with its current wording. */
 export function allApproved(s = getSettings()) {
   const list = textList(s);
-  return REQUIRED.every((id) => list.find((t) => t.id === id).status === 'approved');
+  return requiredIds(s).every((id) => list.find((t) => t.id === id).status === 'approved');
 }
 
 // ---------- questions ----------
 // opts: [key, Spanish label, English label, ...extra words that also select it]
 const YES = ['YES', 'Sí', 'Yes', 'si', 'claro', 'ok', 'dale', 'por favor', 'yes please', 'sure', 'yep'];
 const Q = {
-  Q00: { text: 3, opts: [['BUY', 'Comprar', 'Buy', 'compra', 'comprar casa'], ['SELL', 'Vender', 'Sell', 'venta', 'vender casa'], ['BOTH', 'Comprar y vender', 'Buy and sell', 'ambas', 'ambos', 'las dos', 'both'], ['HUMAN', 'Hablar con el equipo', 'Talk to the team', 'equipo', 'team']] },
+  Q00: { text: 3, opts: [['BUY', 'Comprar', 'Buy', 'compra', 'comprar casa'], ['SELL', 'Vender', 'Sell', 'venta', 'vender casa'], ['BOTH', 'Comprar y vender', 'Buy and sell', 'ambas', 'ambos', 'las dos', 'both'], ['LOAN', 'Préstamo o refinanciamiento', 'Loan or refinance', 'prestamo', 'financiamiento', 'refinanciar', 'refinanciamiento', 'hipoteca', 'loan', 'refinance', 'mortgage'], ['HUMAN', 'Hablar con el equipo', 'Talk to the team', 'equipo', 'team']] },
   Q02: { text: 5, opts: [['BUY', 'Comprar', 'Buy'], ['SELL', 'Vender', 'Sell'], ['COORD', 'Coordinar ambas', 'Coordinate both', 'ambas', 'both']] },
   Q01: { text: 4, opts: [['HOME', 'Vivienda principal', 'Primary home', 'vivienda', 'vivir', 'casa propia', 'home', 'live'], ['INV', 'Inversión', 'Investment', 'inversion', 'invertir', 'invest'], ['MIXED', 'Ambas', 'Both', 'las dos', 'ambos']] },
   N: { text: 10, free: 'name' },
@@ -148,7 +167,19 @@ const Q = {
   S07: { text: 49, opts: [['MOVE', 'Mudanza', 'Moving', 'me mudo'], ['INV', 'Inversión', 'Investment', 'inversion'], ['NEED', 'Necesidad', 'Need'], ['OTHER', 'Otro', 'Other']] },
   S08: { text: 50, opts: [['NO', 'No', 'No', 'no tengo', 'ninguno'], ['YES', 'Sí', 'Yes', 'si', 'tengo'], ['UNSURE', 'No estoy seguro', 'Not sure', 'no se', 'no estoy segura']] },
   S09: { text: 51, opts: [YES, ['LATER', 'Después', 'Later', 'despues', 'luego', 'ahora no']] },
+  L01: { text: 61, opts: [['PURCHASE', 'Comprar', 'Buy', 'compra', 'purchase'], ['REFI', 'Refinanciar', 'Refinance', 'refinanciamiento', 'refi'], ['CASHOUT', 'Sacar efectivo (cash-out)', 'Cash-out', 'cash out', 'cashout', 'efectivo'], ['CONST', 'Construcción', 'Construction', 'construccion', 'construir'], ['FLIP', 'Fix & Flip', 'Fix & Flip', 'flip'], ['HUMAN', 'Hablar con el equipo', 'Talk to the team', 'equipo', 'team']] },
+  L02: { text: 62, opts: [['PRIMARY', 'Vivienda principal', 'Primary home', 'vivir', 'vivienda', 'primary'], ['INV', 'Inversión', 'Investment', 'inversion', 'invest'], ['SECOND', 'Segunda vivienda', 'Second home', 'segunda', 'vacaciones', 'second']] },
+  L03: { text: 63, free: 'text' },
+  L04: { text: 64, opts: [['U300', 'Menos de 300K', 'Under 300K'], ['300_500', '300–500K', '300–500K', '300-500k'], ['500_1M', '500K–1M', '500K–1M', '500k-1m'], ['1MP', '1M+', '1M+', 'mas de un millon'], ['UNSURE', 'No sé', 'Not sure', 'no se']] },
+  L05: { text: 65, opts: [['U5', 'Menos de 5%', 'Under 5%'], ['5_10', '5–10%', '5–10%', '5-10'], ['10_20', '10–20%', '10–20%', '10-20'], ['20P', '20% o más', '20% or more', '20+', 'mas de 20'], ['UNSURE', 'No sé', 'Not sure', 'no se']] },
+  L06: { text: 66, opts: [['W2', 'W-2 (empleado)', 'W-2 (employee)', 'w2', 'w-2', 'empleado', 'employee'], ['SELF', 'Self-employed / 1099', 'Self-employed / 1099', '1099', 'independiente', 'negocio propio', 'self employed'], ['RENTAL', 'Renta de propiedades', 'Rental income', 'rentas', 'alquileres', 'rental'], ['OTHER', 'Otro', 'Other']] },
+  L07: { text: 67, opts: [YES, ['SEARCH', 'Estoy buscando', 'Still looking', 'buscando', 'looking', 'no'], ['CONTRACT', 'Bajo contrato', 'Under contract', 'contrato']] },
+  L08: { text: 68, opts: [YES, ['NO', 'No', 'No', 'no tengo', 'ninguno']] },
+  L08b: { text: 72, opts: [YES, ['NO', 'No', 'No', 'no gracias', 'no thanks']] },
+  L09: { text: 69, opts: null },
+  L10: { text: 70, opts: [YES, ['LATER', 'Después', 'Later', 'despues', 'luego', 'ahora no'], ['HUMAN', 'Hablar con una persona', 'Talk to a person', 'persona', 'person']] },
 };
+Q.L09.opts = Q.B07.opts;
 Q.I01b.opts = Q.I01.opts.slice(0, 6);
 Q.I06.opts = Q.B07.opts;
 export const QUESTIONS = Q;
@@ -188,9 +219,12 @@ function readRooms(raw) {
 const label = (qid, key, lang = 'es') => { const o = (Q[qid].opts || []).find((x) => x[0] === key); return o ? (lang === 'en' ? o[2] : o[1]) : key; };
 
 // ---------- conversation engine (pure) ----------
-export const newState = (lang = 'es') => ({ q: null, lang, misses: 0, intent: null, first: null, ops: [], cur: 0, id: {}, done: false, outcome: null });
+export const newState = (lang = 'es', entry = null) => entry === 'loan'
+  ? { q: null, lang, misses: 0, intent: 'LOAN', entry: 'loan', first: null, ops: [{ kind: 'loan', profile: null, re: false, a: {} }], cur: 0, id: {}, done: false, outcome: null }
+  : ({ q: null, lang, misses: 0, intent: null, first: null, ops: [], cur: 0, id: {}, done: false, outcome: null });
 
 function routeOf(op) {
+  if (op.kind === 'loan') return 'LOAN';
   if (op.kind === 'sell') return 'SELL';
   return op.profile === 'INV' ? 'BUY_INV' : 'BUY_HOME';
 }
@@ -202,7 +236,18 @@ function routeQuestions(op) {
     const mod = { FLIP: ['X32', ...(a.X32 === 'YES' ? ['X33'] : []), 'X34'], RENT: ['X35'], STR: ['X36'], NEW: ['X37', ...(a.X37 === 'YES' ? ['X38'] : []), 'X39'], MULTI: ['X40'], LAND: ['X41'] }[strat] || [];
     return ['I01', ...(a.I01 === 'SEVERAL' ? ['I01b'] : []), 'I02', 'I03', 'I04', 'I05', ...(['FIN', 'EVAL'].includes(a.I05) ? ['F01'] : []), 'I06', 'I07', 'I08', ...mod, 'I09'];
   }
+  if (routeOf(op) === 'LOAN') {
+    const buying = ['PURCHASE', 'CONST', 'FLIP'].includes(a.L01);
+    return ['L02', 'L03', 'L04', ...(buying ? ['L05'] : []), 'L06', ...(buying ? ['L07'] : []),
+      ...(a.L01 === 'PURCHASE' && !op.fromRe && op.re ? ['L08', ...(a.L08 === 'NO' ? ['L08b'] : [])] : []), 'L09', 'L10'];
+  }
   return ['S01', 'S02', 'S03', 'S04', 'S05', 'S06', 'S07', 'S08', ...(['YES', 'UNSURE'].includes(a.S08) ? [] : ['S09'])];
+}
+/** Loan intake that follows a real-estate route when the client accepts help with financing. */
+function loanFromRe(op) {
+  const strat = op.a.I01 === 'SEVERAL' ? op.a.I01b : op.a.I01;
+  const L01 = strat === 'FLIP' ? 'FLIP' : strat === 'NEW' ? 'CONST' : 'PURCHASE';
+  return { kind: 'loan', profile: 'LOAN', fromRe: true, re: true, a: { L01, L02: op.profile === 'INV' ? 'INV' : 'PRIMARY' } };
 }
 /** Text used for the profile question, which depends on the order of operations. */
 function profileText(s) {
@@ -217,7 +262,7 @@ function nextQ(s, ctx) {
   if (s.intent === 'BOTH' && !s.first) return 'Q02';
   while (s.cur < s.ops.length) {
     const op = s.ops[s.cur];
-    if (!op.profile) return 'Q01';
+    if (!op.profile) return op.kind === 'loan' ? 'L01' : 'Q01';
     if (ctx.needName && !s.id.name) return 'N';
     if (ctx.needContact && !s.id.contact) return 'C';
     if (ctx.askLang && !s.id.lang) return 'L';
@@ -237,7 +282,13 @@ function nextQ(s, ctx) {
 export function advance(state, input, ctx = {}) {
   const s = structuredClone(state);
   const out = [], events = [];
-  const ask = (q) => { s.q = q; out.push(q === 'Q01' ? profileText(s) : Q[q].text); };
+  const ask = (q) => {
+    s.q = q;
+    const op = s.ops[s.cur];
+    if (op?.fromRe && !op.intro) { op.intro = true; out.push(73); } // moving from real estate to the loan questions
+    out.push(q === 'Q01' ? profileText(s) : q === 'L01' && s.entry === 'loan' && !s.welcomed ? 60 : Q[q].text);
+    if (q === 'L01') s.welcomed = true;
+  };
   const handoff = (reason, text = 54) => { s.done = true; s.outcome = 'handoff'; s.q = null; out.push(text); events.push({ type: 'handoff', reason }); };
 
   if (input === null) { ask(nextQ(s, ctx)); return { state: s, out, events }; }
@@ -265,7 +316,8 @@ export function advance(state, input, ctx = {}) {
   if (q === 'Q00') {
     if (value === 'HUMAN') { handoff('Eligió “Hablar con el equipo” en el menú'); return { state: s, out, events }; }
     s.intent = value;
-    if (value !== 'BOTH') s.ops = [{ kind: value === 'BUY' ? 'buy' : 'sell', profile: null, a: {} }];
+    if (value === 'LOAN') { s.welcomed = true; s.ops = [{ kind: 'loan', profile: null, re: !!ctx.re, a: {} }]; }
+    else if (value !== 'BOTH') s.ops = [{ kind: value === 'BUY' ? 'buy' : 'sell', profile: null, a: {} }];
   } else if (q === 'Q02') {
     s.first = value;
     const order = value === 'SELL' ? ['sell', 'buy'] : ['buy', 'sell'];
@@ -274,6 +326,10 @@ export function advance(state, input, ctx = {}) {
     if (value === 'MIXED') { handoff('Respondió “Ambas” (vivienda e inversión): hay que aclarar el objetivo'); return { state: s, out, events }; }
     op.profile = value;
     events.push({ type: 'op', index: s.cur, kind: op.kind, profile: value, route: routeOf(op) });
+  } else if (q === 'L01') {
+    if (value === 'HUMAN') { handoff('Pidió hablar con el equipo (préstamos)'); return { state: s, out, events }; }
+    op.a.L01 = value; op.profile = 'LOAN';
+    events.push({ type: 'op', index: s.cur, kind: 'loan', profile: 'LOAN', route: 'LOAN' });
   } else if (q === 'N') s.id.name = value;
   else if (q === 'C') s.id.contact = value;
   else if (q === 'L') { s.id.lang = value; s.lang = value; }
@@ -282,7 +338,10 @@ export function advance(state, input, ctx = {}) {
     events.push({ type: 'answer', index: s.cur, q, value });
     if (q === 'B09' && value === 'HUMAN') { op.result = 'handoff'; handoff('Pidió hablar con una persona al final de la compra de vivienda'); return { state: s, out, events }; }
     if (q === 'S08' && ['YES', 'UNSURE'].includes(value)) { op.result = 'handoff'; handoff(value === 'YES' ? 'Dice que ya tiene un agente con acuerdo vigente para vender' : 'No está seguro de tener un acuerdo vigente con otro agente', 55); events.at(-1).representation = true; return { state: s, out, events }; }
-    if (['B09', 'I09', 'S09'].includes(q)) op.result = value === 'YES' ? 'consult' : 'later';
+    if (q === 'L10' && value === 'HUMAN') { op.result = 'handoff'; handoff('Pidió hablar con una persona al final de las preguntas del préstamo'); return { state: s, out, events }; }
+    if (['B09', 'I09', 'S09', 'L10'].includes(q)) op.result = value === 'YES' ? 'consult' : 'later';
+    if (q === 'L10' && value === 'YES') out.push(71);
+    if (q === 'F01' && value === 'YES' && !s.ops.some((o) => o.kind === 'loan')) s.ops.splice(s.cur + 1, 0, loanFromRe(op));
   }
 
   const next = nextQ(s, ctx);
@@ -299,7 +358,34 @@ export function advance(state, input, ctx = {}) {
 export function renderText(id, lang = 'es', s = getSettings()) {
   const t = textList(s).find((x) => x.id === id);
   const text = (lang === 'en' ? t.en : t.es) || t.es;
-  return text.replace(/\{empresa\}/g, brand(s).realestate);
+  const b = brand(s);
+  const nmls = b.advisorNmls || (s.company_nmls || '').trim();
+  return text.replace(/\{empresa\}/g, b.realestate).replace(/\{empresa_tvl\}/g, b.company)
+    .replace(/\{nmls\}/g, nmls ? ` · NMLS #${nmls}` : '').replace(/\{agendar\}/g, `${config.publicUrl}/agendar`);
+}
+
+// ---------- what goes into the loan (financing intake) ----------
+const TIMELINE = { P1: 'Lo antes posible', P2: '1–3 meses', P3: '3–6 meses', P4: 'Explorando' };
+const DOWN_PCT = { U5: 3, '5_10': 7, '10_20': 15, '20P': 25 };
+/** Loan fields, a readable summary and the lead score from the financing answers. */
+export function loanData(op) {
+  const a = op.a;
+  const L = (q) => (a[q] != null ? (Q[q].opts ? label(q, a[q]) : a[q]) : null);
+  const occupancy = a.L02 === 'INV' ? 'investment' : a.L02 === 'SECOND' ? 'second' : 'primary';
+  const purpose = a.L01 === 'REFI' ? 'refi' : a.L01 === 'CASHOUT' ? 'cashout' : 'purchase';
+  let program = 'conventional';
+  if (a.L01 === 'FLIP') program = 'fixflip';
+  else if (a.L01 === 'CONST') program = 'construction';
+  else if (occupancy === 'investment') program = 'dscr';
+  else if (purpose !== 'purchase') program = a.L06 === 'SELF' ? 'bankstatement' : 'refi';
+  else if (a.L06 === 'SELF') program = 'bankstatement';
+  else if (a.L05 === 'U5') program = 'fha';
+  const st = String(a.L03 || '').trim();
+  const state = /^[A-Za-z]{2}$/.test(st) ? st.toUpperCase() : null;
+  const lines = [['Para qué', L('L01')], ['Ocupación', L('L02')], ['Estado', a.L03], ['Precio o valor', L('L04')], ['Pago inicial', L('L05')], ['Ingresos', L('L06')],
+    ['Propiedad identificada', L('L07')], ['Agente de bienes raíces', L('L08')], ['Quiere agente nuestro', L('L08b')], ['Plazo', L('L09')], ['Llamada', L('L10')]].filter(([, v]) => v != null);
+  const score = scoreLead({ timeline: TIMELINE[a.L09] || '', purpose, price: DOWN_PCT[a.L05] ? 100 : 0, down_payment: DOWN_PCT[a.L05] || 0, employment: a.L06 ? 'x' : '', phone: 'x', has_realtor: a.L08 === 'YES' ? 'sí' : '' });
+  return { program, purpose, occupancy, property_state: state, summary: lines.map(([k, v]) => `${k}: ${v}`).join('\n'), score };
 }
 
 // ---------- what goes into the opportunity ----------
@@ -369,12 +455,13 @@ export const botSettings = (s = getSettings()) => ({
   on: s.tvre_bot_on === '1',
   channels: String(s.tvre_bot_channels ?? 'whatsapp,sms,messenger,instagram').split(',').filter(Boolean),
   keywords: String(s.tvre_bot_keywords ?? 'compra y venta, bienes raices, real estate, comprar o vender, vender mi casa, comprar casa, quiero vender, quiero invertir').split(',').map((k) => norm(k)).filter(Boolean),
+  loanKeywords: String(s.tvre_bot_loan_keywords ?? 'prestamo, hipoteca, refinanciar, refinanciamiento, preaprobacion, pre aprobacion, precalificar, dscr, cash out, mortgage, loan, refinance, pre-approval').split(',').map((k) => norm(k)).filter(Boolean),
   waitH: Math.min(72, Math.max(1, Number(s.tvre_bot_wait_h) || 4)),
   maxReminders: Math.min(5, Math.max(0, Number(s.tvre_bot_reminders ?? 2))),
   askLang: s.tvre_bot_ask_lang !== '0',
   tplEs: s.tvre_bot_tpl_es || '', tplEn: s.tvre_bot_tpl_en || '',
 });
-export const botActive = (s = getSettings()) => botSettings(s).on && brand(s).modules.realestate && allApproved(s);
+export const botActive = (s = getSettings()) => botSettings(s).on && allApproved(s);
 
 const getSession = (sender) => db.prepare('SELECT * FROM tvre_bot WHERE sender = ?').get(sender);
 const saveSession = (id, f) => {
@@ -390,6 +477,7 @@ function contextFor(sess) {
     needName: !b || PLACEHOLDER.test(b.first_name || ''),
     needContact: ['messenger', 'instagram'].includes(sess.channel) && !(b?.phone || b?.email),
     askLang: botSettings().askLang,
+    re: brand().modules.realestate,
   };
 }
 const toOf = (sender) => (sender.includes(':') ? sender.split(':').slice(1).join(':') : sender);
@@ -435,6 +523,7 @@ function applyEvents(sess, state, events) {
   const deals = parseJson(sess.deal_ids, []);
   const name = state.id.name || clientName(sess.borrower_id) || 'Cliente';
   for (const ev of events) {
+    if (ev.route === 'LOAN' || (ev.index != null && state.ops[ev.index]?.kind === 'loan')) { applyLoan(sess, state, ev, name, pid, deals); continue; }
     if (ev.type === 'op' && pid && !deals[ev.index]) {
       const op = state.ops[ev.index];
       const owner = dealOwner(sess, ev.route);
@@ -469,6 +558,7 @@ function applyEvents(sess, state, events) {
     }
     if (ev.type === 'finish') {
       state.ops.forEach((op, i) => {
+        if (op.kind === 'loan') return finishLoan(sess, op, name);
         const d = deals[i];
         if (!d) return;
         const route = routeOf(op);
@@ -479,7 +569,7 @@ function applyEvents(sess, state, events) {
           addTask(d, owner, title, p1 ? 'high' : 'normal');
         } else mergeData(d, { estado_asistente: 'Seguimiento · respondió “Después”' });
       });
-      if (owner) notifyUser(owner, { title: `🏠 ${name} completó el asistente`, body: ev.outcome === 'qualified' ? 'Quiere una consulta: revisa la oportunidad y agenda.' : 'Respondió “Después”: queda en seguimiento.', url: deals.find(Boolean) && pid ? `/pipeline?p=${pid}&deal=${deals.find(Boolean)}` : '/pipeline' });
+      if (owner && deals.find(Boolean)) notifyUser(owner, { title: `🏠 ${name} completó el asistente`, body: ev.outcome === 'qualified' ? 'Quiere una consulta: revisa la oportunidad y agenda.' : 'Respondió “Después”: queda en seguimiento.', url: deals.find(Boolean) && pid ? `/pipeline?p=${pid}&deal=${deals.find(Boolean)}` : '/pipeline' });
       if (sess.loan_id) logActivity(sess.loan_id, 'note', `🏠 Asistente TVRE: terminó las preguntas (${ev.outcome === 'qualified' ? 'quiere consulta' : 'seguimiento más adelante'}).`, { actor: 'Asistente TVRE' });
     }
     if (ev.type === 'optout') {
@@ -504,6 +594,58 @@ function applyEvents(sess, state, events) {
   if (events.some((e) => ['finish', 'handoff', 'optout'].includes(e.type))) enterStages(deals);
   return deals;
 }
+/** Financing intake: creates or updates the client's loan lead with the answers (only while it is still a lead). */
+function ensureLoan(sess, name) {
+  if (sess.loan_id) return sess.loan_id;
+  let bid = sess.borrower_id;
+  if (!bid) {
+    const [first, ...rest] = (name === 'Cliente' ? 'WhatsApp' : name).split(/\s+/);
+    const phone = ['whatsapp', 'sms'].includes(sess.channel) ? toOf(sess.sender) : null;
+    bid = Number(db.prepare('INSERT INTO borrowers (first_name, last_name, phone, source) VALUES (?,?,?,?)').run(first, rest.join(' '), phone, `Asistente ${sess.channel}`).lastInsertRowid);
+  }
+  const lo = assignLead({ program: 'conventional' }) || db.prepare("SELECT id FROM users WHERE active = 1 AND role IN ('lo','admin') ORDER BY role = 'lo' DESC, id LIMIT 1").get()?.id || null;
+  const loanId = createLoan({ borrower_id: bid, program: 'conventional', purpose: 'purchase', lo_id: lo, source: `Asistente ${sess.channel}` }, lo);
+  saveSession(sess.id, { loan_id: loanId, borrower_id: bid });
+  sess.loan_id = loanId; sess.borrower_id = bid;
+  return loanId;
+}
+function applyLoan(sess, state, ev, name, pid, deals) {
+  const op = state.ops[ev.index ?? state.cur];
+  if (!op) return;
+  if (ev.type === 'op' || ev.type === 'answer') {
+    const loanId = ensureLoan(sess, name);
+    const l = db.prepare('SELECT stage, status FROM loans WHERE id = ?').get(loanId);
+    const d = loanData(op);
+    if (l && l.stage === 'lead' && l.status === 'active') {
+      db.prepare("UPDATE loans SET program = ?, purpose = ?, occupancy = ?, property_state = COALESCE(?, property_state), lead_score = ?, updated_at = datetime('now') WHERE id = ?")
+        .run(d.program, d.purpose, d.occupancy, d.property_state, d.score, loanId);
+    }
+    if (ev.type === 'answer' && ev.q === 'L08b' && ev.value === 'YES' && pid && brand().modules.realestate) {
+      const stage = stageKey(pid, 'nuevo');
+      const data = { tipo_operacion: op.a.L02 === 'INV' ? 'Inversionista' : 'Comprador', objetivo: op.a.L02 === 'INV' ? undefined : 'Vivienda principal', fuente: 'Lead to Loan',
+        zona_interes: op.a.L03, fuente_asistente: `Asistente ${sess.channel}`, estado_asistente: 'Quiere agente (desde préstamos)' };
+      const owner = dealOwner(sess, op.a.L02 === 'INV' ? 'BUY_INV' : 'BUY_HOME');
+      const id = Number(db.prepare('INSERT INTO deals (pipeline_id, stage_id, title, borrower_id, owner_id, data, loan_id) VALUES (?,?,?,?,?,?,?)')
+        .run(pid, stage, `${name} · compra (desde préstamos)`, sess.borrower_id, owner, JSON.stringify(data), loanId).lastInsertRowid);
+      dealEvent(id, 'created', 'Creada por el asistente de WhatsApp: el cliente del préstamo quiere un agente');
+      addTask(id, owner, `🏠 Conectar a ${name} con un agente para buscar la propiedad`, 'high',
+        '⚖️ RESPA: entrega la divulgación de Affiliated Business Arrangement (AfBA); el cliente puede elegir cualquier agente.');
+      deals.push(id);
+    }
+  }
+}
+function finishLoan(sess, op, name) {
+  if (!sess.loan_id) return;
+  const d = loanData(op);
+  const l = db.prepare('SELECT lo_id FROM loans WHERE id = ?').get(sess.loan_id);
+  logActivity(sess.loan_id, 'note', `💬 Precalificación por WhatsApp (asistente):\n${d.summary}\nPrograma sugerido: ${d.program} · Puntaje ${d.score}/100`, { actor: 'Asistente WhatsApp' });
+  if (op.result === 'consult') {
+    db.prepare("INSERT INTO tasks (loan_id, title, notes, due_date, priority, assigned_to, automated) VALUES (?,?,?,date('now'),?,?,1)")
+      .run(sess.loan_id, `📞 Llamar a ${name}: precalificación por WhatsApp (pidió llamada)`, d.summary, op.a.L09 === 'P1' || d.score >= 65 ? 'high' : 'normal', l?.lo_id ?? null);
+  }
+  if (l?.lo_id) notifyUser(l.lo_id, { title: `💬 ${name} completó la precalificación por WhatsApp`, body: op.result === 'consult' ? 'Pidió una llamada: el link para agendar ya se le envió.' : 'Respondió “Después”: queda en seguimiento.', url: `/loans/${sess.loan_id}` });
+}
+
 function mergeData(dealId, patch) {
   const row = db.prepare('SELECT data FROM deals WHERE id = ?').get(dealId);
   if (!row) return;
@@ -511,8 +653,16 @@ function mergeData(dealId, patch) {
   db.prepare("UPDATE deals SET data = ?, updated_at = datetime('now') WHERE id = ?").run(JSON.stringify(d), dealId);
 }
 
-const looksEnglish = (t) => /\b(buy|sell|real estate|house|home|invest|hello|hi|want|looking)\b/i.test(t) && !/\b(comprar|vender|casa|hola|quiero|invertir)\b/i.test(t);
-const matchesTrigger = (body, cfg) => { const t = ` ${norm(body)} `; return cfg.keywords.some((k) => t.includes(` ${k} `)); };
+const looksEnglish = (t) => /\b(buy|sell|real estate|house|home|invest|hello|hi|want|looking|loan|mortgage|refinance)\b/i.test(t) && !/\b(comprar|vender|casa|hola|quiero|invertir|prestamo|préstamo|hipoteca)\b/i.test(t);
+const hasAny = (body, list) => { const t = ` ${norm(body)} `; return list.some((k) => t.includes(` ${k} `)); };
+/** Which intake a message opens: 'loan', 're' (general menu) or null. Without the real-estate module every intake is a loan intake. */
+function triggerOf(body, cfg) {
+  const re = brand().modules.realestate;
+  if (hasAny(body, cfg.loanKeywords)) return 'loan';
+  if (hasAny(body, cfg.keywords)) return re ? 're' : 'loan';
+  return null;
+}
+const matchesTrigger = (body, cfg) => !!triggerOf(body, cfg);
 const nowSql = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
 const hoursAgo = (t) => (t ? (Date.now() - new Date(t.replace(' ', 'T') + 'Z').getTime()) / 36e5 : Infinity);
 
@@ -523,9 +673,10 @@ function humanTookOver(sess) {
 }
 
 /** Starts the assistant for a conversation (keyword or button in Conversaciones). Returns the session. */
-export async function startBot({ loanId = null, channel, sender, lang = null, byUser = null }) {
+export async function startBot({ loanId = null, channel, sender, lang = null, byUser = null, entry = null }) {
   const b = loanId ? db.prepare('SELECT b.id, b.language FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.id = ?').get(loanId) : null;
-  const st = newState(lang || b?.language || 'es');
+  const st = newState(lang || b?.language || 'es', entry === 'loan' || !brand().modules.realestate ? 'loan' : null);
+  if (st.entry === 'loan') st.ops[0].re = !!brand().modules.realestate; // can offer an agent when the real-estate module is on
   db.prepare(`INSERT INTO tvre_bot (sender, channel, loan_id, borrower_id, status, state, deal_ids, reminders, created_at, updated_at, last_in_at)
     VALUES (?,?,?,?,'active',?, '[]', 0, datetime('now'), datetime('now'), datetime('now'))
     ON CONFLICT(sender) DO UPDATE SET channel = excluded.channel, loan_id = excluded.loan_id, borrower_id = excluded.borrower_id, status = 'active', state = excluded.state,
@@ -578,7 +729,7 @@ async function handleIncoming({ loanId, channel, sender, body }) {
   if (!botActive() || !cfg.channels.includes(channel) || OPT_OUT.test(body) || !matchesTrigger(body, cfg)) return false;
   const b = loanId ? db.prepare('SELECT b.opt_out FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.id = ?').get(loanId) : null;
   if (b?.opt_out) return false;
-  await startBot({ loanId, channel, sender, lang: looksEnglish(body) ? 'en' : null });
+  await startBot({ loanId, channel, sender, lang: looksEnglish(body) ? 'en' : null, entry: triggerOf(body, cfg) });
   return true;
 }
 

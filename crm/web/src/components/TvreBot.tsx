@@ -9,7 +9,7 @@ import { Badge, Button, Card, CardHeader, Field, Input, Modal, PageLoader, Selec
 type Text = { id: number; when: string; es: string; en: string; use: 'send' | 'ref' | 'later'; edited: boolean; status: 'approved' | 'change' | 'review'; note: string; by: string | null; at: string | null; default_es: string; default_en: string };
 type BotState = {
   texts: Text[]; required: number[]; counts: { approved: number; change: number; review: number; total: number };
-  settings: { on: boolean; channels: string[]; keywords: string; wait_h: number; reminders: number; ask_lang: boolean; tpl_es: string; tpl_en: string };
+  settings: { on: boolean; channels: string[]; keywords: string; loan_keywords: string; wait_h: number; reminders: number; ask_lang: boolean; tpl_es: string; tpl_en: string };
   all_approved: boolean; active: boolean; module: boolean; company: string; stats: { status: string; n: number }[];
 };
 type LoanBot = { bot: null | { status: string; channel: string; question: number | null; reminders: number; reason: string | null; deals: number[]; pipeline: number | null; updated_at: string }; active: boolean; module: boolean };
@@ -26,13 +26,13 @@ export function TvreBotToggle({ loanId }: { loanId: number }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const { data, refetch } = useQuery({ queryKey: ['tvre-bot-loan', loanId], queryFn: () => api.get<LoanBot>(`/api/loans/${loanId}/tvre-bot`) });
-  if (!data || !data.module || (!data.active && !data.bot)) return null;
+  if (!data || (!data.active && !data.bot)) return null;
   const b = data.bot;
   const st = b ? STATUS[b.status] : null;
-  async function act(action: 'start' | 'stop', channel?: string) {
+  async function act(action: 'start' | 'stop', channel?: string, entry?: 'loan') {
     setOpen(false);
     try {
-      const r = await api.post<{ sent?: { status: string; error?: string } }>(`/api/loans/${loanId}/tvre-bot`, { action, channel });
+      const r = await api.post<{ sent?: { status: string; error?: string } }>(`/api/loans/${loanId}/tvre-bot`, { action, channel, entry });
       refetch(); qc.invalidateQueries({ queryKey: ['conversation', loanId] });
       if (action === 'start') toast(r.sent?.status === 'sent' ? 'Asistente iniciado: se envió la bienvenida' : `Asistente iniciado, pero el mensaje no salió: ${r.sent?.error || 'revisa el canal'}`, r.sent?.status === 'sent' ? 'success' : 'error');
       else toast('El asistente dejó esta conversación: ahora la atiende una persona');
@@ -43,20 +43,22 @@ export function TvreBotToggle({ loanId }: { loanId: number }) {
     <div className="relative">
       <button type="button" onClick={() => setOpen(!open)} title="Asistente de bienes raíces"
         className={clsx('flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold ring-1', live ? 'bg-teal-50 text-teal-800 ring-teal-200' : 'text-stone-500 ring-stone-300')}>
-        <Home className="size-3.5" /><span className="hidden sm:inline">{st ? st.label : 'Asistente TVRE'}</span>
+        <Home className="size-3.5" /><span className="hidden sm:inline">{st ? st.label : 'Asistente WhatsApp'}</span>
       </button>
       {open && (<>
         <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
         <div className="anim-fade absolute right-0 z-20 mt-1 w-72 overflow-hidden rounded-xl border border-stone-200 bg-white py-1 text-sm shadow-xl">
           <p className="px-3 py-2 text-xs text-stone-500">
             {b ? <>Por {CH[b.channel] || b.channel} · {st?.label}{b.question ? ` · espera respuesta al texto ${b.question}` : ''}{b.reminders ? ` · ${b.reminders} recordatorio(s)` : ''}{b.reason ? `. Motivo: ${b.reason}` : ''}. Actualizado {relTime(b.updated_at)}.</>
-              : 'El asistente hace las preguntas de compra, venta o inversión una por una y crea la oportunidad en el pipeline de bienes raíces.'}
+              : 'El asistente hace las preguntas una por una: préstamo (precalificación) o, si está activo bienes raíces, compra, venta o inversión.'}
           </p>
           {b && b.deals.length > 0 && <a href={`/pipeline?p=${b.pipeline}&deal=${b.deals[0]}`} className="block px-3 py-2 hover:bg-stone-50">Ver oportunidad{b.deals.length > 1 ? 'es' : ''}</a>}
           {live && <button className="block w-full px-3 py-2 text-left hover:bg-stone-50" onClick={() => act('stop')}>Tomar la conversación (detener el asistente)</button>}
-          {data.active && !live && ['whatsapp', 'sms', 'messenger', 'instagram'].map((c) => (
-            <button key={c} className="block w-full px-3 py-2 text-left hover:bg-stone-50" onClick={() => act('start', c)}>{b ? 'Reiniciar' : 'Iniciar'} el asistente por {CH[c]}</button>
-          ))}
+          {data.active && !live && ['whatsapp', 'sms', 'messenger', 'instagram'].map((c) => (<div key={c} className="border-t border-stone-100">
+            <p className="px-3 pt-2 text-[11px] font-semibold uppercase tracking-wide text-stone-400">Por {CH[c]}</p>
+            <button className="block w-full px-3 py-1.5 text-left hover:bg-stone-50" onClick={() => act('start', c, 'loan')}>💰 Precalificación del préstamo</button>
+            {data.module && <button className="block w-full px-3 py-1.5 text-left hover:bg-stone-50" onClick={() => act('start', c)}>🏠 Menú general (comprar, vender, préstamo)</button>}
+          </div>))}
         </div>
       </>)}
     </div>
@@ -64,6 +66,7 @@ export function TvreBotToggle({ loanId }: { loanId: number }) {
 }
 
 const GROUPS: [string, number, number][] = [
+  ['Préstamos (precalificación)', 60, 73],
   ['Lo primero', 1, 2], ['Inicio de la conversación', 3, 12], ['Si compra para vivir', 13, 22], ['Si compra para invertir', 23, 42], ['Si vende', 43, 51], ['Cierres y otros mensajes', 52, 59],
 ];
 const ST_BADGE = { approved: <Badge tone="green">Aprobado</Badge>, change: <Badge tone="amber">Por cambiar</Badge>, review: <Badge tone="gray">Por revisar</Badge> };
@@ -91,10 +94,10 @@ export default function TvreBotSettings() {
   return (
     <div className="space-y-6">
       <Card>
-        <CardHeader title={<span className="flex items-center gap-2"><Home className="size-5 text-gold-600" />Asistente de bienes raíces por WhatsApp</span>}
-          subtitle={`Hace una pregunta por mensaje, clasifica al cliente (comprador de vivienda, inversionista o vendedor) y crea la oportunidad en el pipeline de bienes raíces de ${data.company}. Nada se envía a un cliente hasta que aprueben todos los textos y lo enciendan.`} />
+        <CardHeader title={<span className="flex items-center gap-2"><Home className="size-5 text-gold-600" />Asistente de WhatsApp: préstamos y bienes raíces</span>}
+          subtitle={`Hace una pregunta por mensaje. Préstamos: precalifica al cliente y actualiza su préstamo con programa sugerido y puntaje. Bienes raíces: lo clasifica (comprador, inversionista o vendedor) y crea la oportunidad en el pipeline de ${data.company}. Nada se envía a un cliente hasta que aprueben todos los textos y lo enciendan.`} />
         <div className="space-y-4 px-5 pb-5">
-          {!data.module && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">El módulo de bienes raíces está apagado (Ajustes → Marca → Módulos).</p>}
+          {!data.module && <p className="rounded-lg bg-stone-50 px-3 py-2 text-sm text-stone-700 ring-1 ring-stone-200">El módulo de bienes raíces está apagado: el asistente solo hace la precalificación del préstamo y solo hay que aprobar esos textos.</p>}
           <div className="flex flex-wrap items-center gap-3">
             <Switch label={false} on={cfg.on} disabled={!data.all_approved && !cfg.on} onChange={(v) => saveCfg({ on: v })} />
             <span className="text-sm font-medium">{data.active ? 'Encendido: responde a los clientes' : 'Apagado'}</span>
@@ -115,7 +118,10 @@ export default function TvreBotSettings() {
             <Field label="Pregunta el idioma" hint="Texto 12. Si lo apagas, sigue en el idioma del cliente.">
               <div className="pt-1"><Switch on={cfg.ask_lang} onChange={(v) => saveCfg({ ask_lang: v })} /></div>
             </Field>
-            <Field label="Palabras que lo activan" hint="Separadas por coma. Si el mensaje del cliente las contiene, empieza el asistente. También puedes iniciarlo desde Conversaciones." className="md:col-span-2">
+            <Field label="Palabras que abren la precalificación del préstamo" hint="Separadas por coma. Ej. préstamo, hipoteca, refinanciar." className="md:col-span-2">
+              <Input value={cfg.loan_keywords} onChange={(e) => setCfg({ ...cfg, loan_keywords: e.target.value })} onBlur={() => cfg.loan_keywords !== data.settings.loan_keywords && saveCfg({ loan_keywords: cfg.loan_keywords })} />
+            </Field>
+            <Field label={data.module ? 'Palabras que abren el menú general (comprar, vender, préstamo)' : 'Otras palabras que lo activan'} hint="Separadas por coma. Si el mensaje del cliente las contiene, empieza el asistente. También puedes iniciarlo desde Conversaciones." className="md:col-span-2">
               <Input value={cfg.keywords} onChange={(e) => setCfg({ ...cfg, keywords: e.target.value })} onBlur={() => cfg.keywords !== data.settings.keywords && saveCfg({ keywords: cfg.keywords })} />
             </Field>
             <Field label="Horas de espera antes de recordar" hint="Los recordatorios solo salen entre 9 am y 8 pm.">
@@ -138,7 +144,7 @@ export default function TvreBotSettings() {
 
       <Card>
         <CardHeader title={<span className="flex items-center gap-2"><MessageSquareText className="size-5 text-gold-600" />Textos del asistente</span>}
-          subtitle="Reglas al corregir: en las opciones numeradas pueden cambiar las palabras, pero no la cantidad ni el orden. Ningún texto promete precios, aprobaciones ni plazos, ni pide seguro social, identificación, datos bancarios o de crédito. {empresa} se reemplaza por el nombre de la empresa."
+          subtitle="Reglas al corregir: en las opciones numeradas pueden cambiar las palabras, pero no la cantidad ni el orden. Ningún texto promete precios, aprobaciones ni plazos, ni pide seguro social, identificación, datos bancarios o de crédito. {empresa} = bienes raíces, {empresa_tvl} = empresa de préstamos, {nmls} = número NMLS, {agendar} = enlace para agendar. Ningún texto da tasas ni pagos."
           action={<Select value={filter} onChange={(e) => setFilter(e.target.value as any)} className="w-44"><option value="all">Todos</option><option value="pending">Solo pendientes</option></Select>} />
         <div className="space-y-6 px-5 pb-5">
           {GROUPS.map(([g, a, z]) => {
@@ -209,12 +215,13 @@ function Simulator() {
   const [msgs, setMsgs] = useState<SimMsg[]>([]);
   const [text, setText] = useState('');
   const [lang, setLang] = useState<'es' | 'en'>('es');
+  const [entry, setEntry] = useState<'menu' | 'loan'>('menu');
   const [data, setData] = useState<Record<string, any>[]>([]);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }); }, [msgs]);
   async function step(input: string | null, st: any = state) {
     try {
-      const r = await api.post<{ state: any; replies: { id: number; text: string }[]; events: any[]; data: Record<string, any>[] }>('/api/tvre-bot/simulate', { state: st, text: input, lang });
+      const r = await api.post<{ state: any; replies: { id: number; text: string }[]; events: any[]; data: Record<string, any>[] }>('/api/tvre-bot/simulate', { state: st, text: input, lang, entry });
       const sys: SimMsg[] = r.events.flatMap((e) => e.type === 'op' ? [{ from: 'sys' as const, text: `Se crea la oportunidad: ${({ BUY_HOME: 'comprador de vivienda', BUY_INV: 'comprador inversionista', SELL: 'vendedor' } as any)[e.route]}` }]
         : e.type === 'handoff' ? [{ from: 'sys' as const, text: `Pasa a una persona: ${e.reason}` }] : e.type === 'finish' ? [{ from: 'sys' as const, text: e.outcome === 'qualified' ? 'Terminó: quiere consulta → tarea para el equipo' : 'Terminó: queda en seguimiento' }]
         : e.type === 'optout' ? [{ from: 'sys' as const, text: 'Baja registrada: no recibe más mensajes automáticos' }] : []);
@@ -228,7 +235,7 @@ function Simulator() {
     <Card>
       <CardHeader title={<span className="flex items-center gap-2"><Play className="size-5 text-gold-600" />Probar la conversación</span>}
         subtitle="Escribe como si fueras el cliente. No se envía ni se guarda nada. Responde con el número o con palabras."
-        action={<div className="flex gap-2"><Select value={lang} onChange={(e) => setLang(e.target.value as any)} className="w-32"><option value="es">Español</option><option value="en">English</option></Select><Button icon={<RotateCcw className="size-4" />} onClick={reset}>{msgs.length ? 'Reiniciar' : 'Empezar'}</Button></div>} />
+        action={<div className="flex flex-wrap gap-2"><Select value={entry} onChange={(e) => setEntry(e.target.value as any)} className="w-56"><option value="menu">Empieza por el menú</option><option value="loan">Empieza por préstamo</option></Select><Select value={lang} onChange={(e) => setLang(e.target.value as any)} className="w-32"><option value="es">Español</option><option value="en">English</option></Select><Button icon={<RotateCcw className="size-4" />} onClick={reset}>{msgs.length ? 'Reiniciar' : 'Empezar'}</Button></div>} />
       {msgs.length > 0 && (
         <div className="grid gap-4 px-5 pb-5 lg:grid-cols-[1fr_280px]">
           <div>
@@ -244,7 +251,7 @@ function Simulator() {
           </div>
           <div className="space-y-3 text-sm">
             <p className="font-semibold text-stone-700">Lo que se guarda en la oportunidad</p>
-            {!data.length && <p className="text-stone-500">Aparece cuando el cliente dice si es vivienda o inversión.</p>}
+            {!data.length && <p className="text-stone-500">Aparece cuando el cliente elige qué necesita.</p>}
             {data.map((d, i) => (
               <dl key={i} className="space-y-1 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200">
                 {Object.entries(d).map(([k, v]) => <div key={k}><dt className="text-xs text-stone-500">{k.replace(/_/g, ' ')}</dt><dd className="font-medium">{String(v)}</dd></div>)}

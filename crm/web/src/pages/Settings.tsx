@@ -10,7 +10,6 @@ import { Badge, Button, Card, CardHeader, Field, Input, Modal, PageLoader, Selec
 import { PageHeader } from '../components/bits';
 import BrandSettings from './BrandSettings';
 import TvreBotSettings from '../components/TvreBot';
-import { useBrand } from '../lib/brand';
 import { useAi, AiInboxSettings } from '../components/ai';
 import type { Automation, Template, User as U } from '../lib/types';
 
@@ -19,7 +18,6 @@ export default function Settings() {
   const admin = user!.role === 'admin';
   const manager = ['admin', 'lo'].includes(user!.role);
   const staff = user!.role !== 'web';
-  const re = useBrand().modules?.realestate;
   const nav = [
     { to: 'profile', label: 'Mi perfil', icon: User, show: true },
     { to: 'security', label: 'Seguridad', icon: Shield, show: true },
@@ -29,7 +27,7 @@ export default function Settings() {
     { to: 'templates', label: 'Plantillas', icon: MessageSquareText, show: staff },
     { to: 'automations', label: 'Automatizaciones', icon: Zap, show: staff },
     { to: 'autoreplies', label: 'Respuestas automáticas', icon: Reply, show: staff },
-    { to: 'tvre-bot', label: 'Asistente TVRE', icon: Home, show: admin && !!re },
+    { to: 'tvre-bot', label: 'Asistente WhatsApp', icon: Home, show: admin },
     { to: 'leadform', label: 'Formulario web', icon: Globe, show: staff },
     { to: 'lenders', label: 'Lenders', icon: Landmark, show: staff },
     { to: 'system', label: 'IA y respaldos', icon: DatabaseBackup, show: admin },
@@ -57,7 +55,7 @@ export default function Settings() {
             {staff && <Route path="templates" element={<Templates canEdit={manager} />} />}
             {staff && <Route path="automations" element={<Automations canEdit={manager} />} />}
             {staff && <Route path="autoreplies" element={<AutoReplies canEdit={manager} />} />}
-            {admin && re && <Route path="tvre-bot" element={<TvreBotSettings />} />}
+            {admin && <Route path="tvre-bot" element={<TvreBotSettings />} />}
             {staff && <Route path="leadform" element={<LeadForm />} />}
             {staff && <Route path="lenders" element={<Lenders canEdit={manager} />} />}
             {admin && <Route path="system" element={<SystemTab />} />}
