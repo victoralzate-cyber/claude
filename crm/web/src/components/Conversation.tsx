@@ -210,7 +210,7 @@ export function ConversationPanel({ loanId, showLoanLink = false, className }: {
                   <div className="break-words whitespace-pre-wrap"><Linkify text={m.body} /></div>
                   <div className={clsx('mt-1.5 flex items-center justify-end gap-1.5 text-[11px]', out && m.status !== 'not_sent' ? 'text-indigo-100/60' : 'text-stone-400')}>
                     <C.icon className="size-3" /><span>{C.label}</span><span>·</span>
-                    {out && m.sender === 'ai' ? <><span>🤖 IA</span><span>·</span></> : out && m.sender === 'tvre-bot' ? <><span>🏠 Asistente</span><span>·</span></> : out && m.sender === 'auto' ? <><span>⚡ Automática</span><span>·</span></> : out && m.author && <><span>{m.author.split(' ')[0]}</span><span>·</span></>}
+                    {out && m.sender === 'ai' ? <><span>🤖 IA</span><span>·</span></> : out && m.sender === 'tvre-bot' ? <><span>🏠 Asistente</span><span>·</span></> : out && m.sender === 'tvl-bot' ? <><span>💰 Asistente</span><span>·</span></> : out && m.sender === 'auto' ? <><span>⚡ Automática</span><span>·</span></> : out && m.author && <><span>{m.author.split(' ')[0]}</span><span>·</span></>}
                     <span>{hhmm(m.created_at)}</span>
                     {out && (m.status === 'not_sent' ? <span className="flex items-center gap-0.5 font-semibold text-red-600" title={m.error}><AlertTriangle className="size-3" />No enviado</span>
                       : m.status === 'opened' ? <Check className="size-3.5" /> : <CheckCheck className="size-3.5 text-gold-300" />)}

@@ -9,10 +9,12 @@ import { Badge, Button, Card, CardHeader, Field, Input, Modal, PageLoader, Selec
 type Text = { id: number; when: string; es: string; en: string; use: 'send' | 'ref' | 'later'; edited: boolean; status: 'approved' | 'change' | 'review'; note: string; by: string | null; at: string | null; default_es: string; default_en: string };
 type BotState = {
   texts: Text[]; required: number[]; counts: { approved: number; change: number; review: number; total: number };
-  settings: { on: boolean; channels: string[]; keywords: string; loan_keywords: string; wait_h: number; reminders: number; ask_lang: boolean; tpl_es: string; tpl_en: string };
-  all_approved: boolean; active: boolean; module: boolean; company: string; stats: { status: string; n: number }[];
+  settings: { on: boolean; channels: string[]; keywords: string; loan_keywords: string; wait_h: number; reminders: number; ask_lang: boolean; tpl_es: string; tpl_en: string; tpl_loan_es: string; tpl_loan_en: string };
+  business: Record<'loan' | 're', Biz>;
+  all_approved: boolean; active: boolean; module: boolean; company: string; company_tvl: string; stats: { status: string; n: number }[];
 };
-type LoanBot = { bot: null | { status: string; channel: string; question: number | null; reminders: number; reason: string | null; deals: number[]; pipeline: number | null; updated_at: string }; active: boolean; module: boolean };
+type Biz = { on: boolean; active: boolean; approved: boolean; name: string; default_name: string; required: number[]; counts: { approved: number; total: number } };
+type LoanBot = { bot: null | { status: string; channel: string; question: number | null; reminders: number; reason: string | null; deals: number[]; pipeline: number | null; updated_at: string }; active: boolean; module: boolean; business: { loan: boolean; re: boolean }; names: { loan: string; re: string } };
 
 const CH: Record<string, string> = { whatsapp: 'WhatsApp', sms: 'SMS', messenger: 'Messenger', instagram: 'Instagram' };
 const STATUS: Record<string, { label: string; tone: 'green' | 'amber' | 'gray' | 'blue' | 'red' | 'violet' }> = {
@@ -56,8 +58,8 @@ export function TvreBotToggle({ loanId }: { loanId: number }) {
           {live && <button className="block w-full px-3 py-2 text-left hover:bg-stone-50" onClick={() => act('stop')}>Tomar la conversación (detener el asistente)</button>}
           {data.active && !live && ['whatsapp', 'sms', 'messenger', 'instagram'].map((c) => (<div key={c} className="border-t border-stone-100">
             <p className="px-3 pt-2 text-[11px] font-semibold uppercase tracking-wide text-stone-400">Por {CH[c]}</p>
-            <button className="block w-full px-3 py-1.5 text-left hover:bg-stone-50" onClick={() => act('start', c, 'loan')}>💰 Precalificación del préstamo</button>
-            {data.module && <button className="block w-full px-3 py-1.5 text-left hover:bg-stone-50" onClick={() => act('start', c)}>🏠 Menú general (comprar, vender, préstamo)</button>}
+            {data.business.loan && <button className="block w-full px-3 py-1.5 text-left hover:bg-stone-50" onClick={() => act('start', c, 'loan')}>💰 Préstamos ({data.names.loan}): precalificación</button>}
+            {data.business.re && <button className="block w-full px-3 py-1.5 text-left hover:bg-stone-50" onClick={() => act('start', c)}>🏠 Bienes raíces ({data.names.re}): comprar, vender o invertir</button>}
           </div>))}
         </div>
       </>)}
@@ -69,6 +71,30 @@ const GROUPS: [string, number, number][] = [
   ['Préstamos (precalificación)', 60, 73],
   ['Lo primero', 1, 2], ['Inicio de la conversación', 3, 12], ['Si compra para vivir', 13, 22], ['Si compra para invertir', 23, 42], ['Si vende', 43, 51], ['Cierres y otros mensajes', 52, 59],
 ];
+/** One business: its switch, assistant name and approval count. */
+function BizCard({ k, b, company, onSave }: { k: 'loan' | 're'; b: Biz; company: string; onSave: (p: Record<string, unknown>) => void }) {
+  const [name, setName] = useState(b.name);
+  useEffect(() => setName(b.name), [b.name]);
+  const left = b.counts.total - b.counts.approved;
+  return (
+    <div className={clsx('space-y-3 rounded-xl p-4 ring-1', b.active ? 'bg-teal-50/50 ring-teal-200' : 'bg-stone-50 ring-stone-200')}>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="font-semibold">{k === 'loan' ? '💰 Préstamos' : '🏠 Bienes raíces'}</p>
+          <p className="text-xs text-stone-500">{company}</p>
+        </div>
+        <Switch label={false} on={b.active} disabled={!b.approved} onChange={(v) => onSave({ [`on_${k}`]: v })} />
+      </div>
+      <p className="text-sm font-medium">{b.active ? 'Encendido: responde a los clientes' : 'Apagado'}</p>
+      <Badge tone={left ? 'amber' : 'green'}>{b.counts.approved} de {b.counts.total} textos aprobados</Badge>
+      {left > 0 && <p className="text-xs text-stone-600">Para encenderlo, aprueben sus textos abajo (filtro “{k === 'loan' ? 'Préstamos' : 'Bienes raíces'}: pendientes”).</p>}
+      <Field label="Nombre del asistente" hint={`Se presenta así: “Soy ${name || b.default_name}, asistente virtual de ${company}”.`}>
+        <Input value={name} maxLength={40} placeholder={b.default_name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() !== b.name && onSave({ [`name_${k}`]: name })} />
+      </Field>
+    </div>
+  );
+}
+
 const ST_BADGE = { approved: <Badge tone="green">Aprobado</Badge>, change: <Badge tone="amber">Por cambiar</Badge>, review: <Badge tone="gray">Por revisar</Badge> };
 
 /** Ajustes → Asistente TVRE. */
@@ -77,7 +103,7 @@ export default function TvreBotSettings() {
   const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ['tvre-bot'], queryFn: () => api.get<BotState>('/api/tvre-bot') });
   const [edit, setEdit] = useState<Text | null>(null);
-  const [filter, setFilter] = useState<'all' | 'pending'>('all');
+  const [filter, setFilter] = useState<'all' | 'pending' | 'loan' | 're'>('all');
   const [cfg, setCfg] = useState<BotState['settings'] | null>(null);
   useEffect(() => { if (data && !cfg) setCfg(data.settings); }, [data, cfg]);
   if (!data || !cfg) return <PageLoader />;
@@ -85,27 +111,25 @@ export default function TvreBotSettings() {
   async function status(t: Text, s: Text['status'], note?: string) {
     try { set(await api.put<BotState>(`/api/tvre-bot/texts/${t.id}/status`, { status: s, note })); } catch (e: any) { toast(e.message, 'error'); }
   }
-  async function saveCfg(patch: Partial<BotState['settings']>) {
+  async function saveCfg(patch: Partial<BotState['settings']> | Record<string, unknown>) {
     try { const d = await api.put<BotState>('/api/tvre-bot/settings', patch); set(d); setCfg(d.settings); toast('Guardado'); } catch (e: any) { toast(e.message, 'error'); }
   }
-  const pending = data.counts.total - data.counts.approved;
-  const shown = data.texts.filter((t) => filter === 'all' || (t.use === 'send' && t.status !== 'approved'));
+  const shown = data.texts.filter((t) => filter === 'all' || (t.use === 'send' && t.status !== 'approved' && (filter === 'pending' || data.business[filter].required.includes(t.id))));
 
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader title={<span className="flex items-center gap-2"><Home className="size-5 text-gold-600" />Asistente de WhatsApp: préstamos y bienes raíces</span>}
-          subtitle={`Hace una pregunta por mensaje. Préstamos: precalifica al cliente y actualiza su préstamo con programa sugerido y puntaje. Bienes raíces: lo clasifica (comprador, inversionista o vendedor) y crea la oportunidad en el pipeline de ${data.company}. Nada se envía a un cliente hasta que aprueben todos los textos y lo enciendan.`} />
+          subtitle={`Hace una pregunta por mensaje. Préstamos: precalifica al cliente y actualiza su préstamo con programa sugerido y puntaje. Bienes raíces: lo clasifica (comprador, inversionista o vendedor) y crea la oportunidad en el pipeline de ${data.company}. Cada negocio tiene su propio interruptor, su propio nombre de asistente y sus propios textos por aprobar.`} />
         <div className="space-y-4 px-5 pb-5">
           {!data.module && <p className="rounded-lg bg-stone-50 px-3 py-2 text-sm text-stone-700 ring-1 ring-stone-200">El módulo de bienes raíces está apagado: el asistente solo hace la precalificación del préstamo y solo hay que aprobar esos textos.</p>}
+          <div className="grid gap-4 md:grid-cols-2">
+            {(['loan', 're'] as const).filter((k) => k === 'loan' || data.module).map((k) => <BizCard key={k} k={k} b={data.business[k]} company={k === 'loan' ? data.company_tvl : data.company} onSave={saveCfg} />)}
+          </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Switch label={false} on={cfg.on} disabled={!data.all_approved && !cfg.on} onChange={(v) => saveCfg({ on: v })} />
-            <span className="text-sm font-medium">{data.active ? 'Encendido: responde a los clientes' : 'Apagado'}</span>
-            <Badge tone={pending ? 'amber' : 'green'}>{data.counts.approved} de {data.counts.total} textos aprobados</Badge>
-            {data.counts.change > 0 && <Badge tone="amber">{data.counts.change} por cambiar</Badge>}
+            {data.counts.change > 0 && <Badge tone="amber">{data.counts.change} textos por cambiar</Badge>}
             {data.stats.map((s) => <Badge key={s.status} tone={STATUS[s.status]?.tone || 'gray'}>{STATUS[s.status]?.label || s.status}: {s.n} (30 días)</Badge>)}
           </div>
-          {pending > 0 && <p className="text-sm text-stone-600">Para encenderlo, revisen los textos de abajo: corríjanlos si hace falta y márquenlos <b>Aprobado</b>. Si cambian un texto aprobado, vuelve a quedar por revisar.</p>}
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="Canales donde responde">
               <div className="flex flex-wrap gap-3 pt-1">
@@ -136,6 +160,14 @@ export default function TvreBotSettings() {
             <Field label="Plantilla de Meta para el texto 2 (inglés)" hint="Ej. tvre_pending|en_US. Vacío: usa la de español.">
               <Input value={cfg.tpl_en} placeholder="tvre_pending|en_US" onChange={(e) => setCfg({ ...cfg, tpl_en: e.target.value })} onBlur={() => cfg.tpl_en !== data.settings.tpl_en && saveCfg({ tpl_en: cfg.tpl_en })} />
             </Field>
+            {data.module && <>
+              <Field label="Plantilla de préstamos para el texto 2 (español)" hint="Opcional: plantilla con el nombre de la empresa de préstamos. Vacío: usa la de arriba.">
+                <Input value={cfg.tpl_loan_es} placeholder="tvl_pendiente|es" onChange={(e) => setCfg({ ...cfg, tpl_loan_es: e.target.value })} onBlur={() => cfg.tpl_loan_es !== data.settings.tpl_loan_es && saveCfg({ tpl_loan_es: cfg.tpl_loan_es })} />
+              </Field>
+              <Field label="Plantilla de préstamos para el texto 2 (inglés)" hint="Ej. tvl_pending|en_US.">
+                <Input value={cfg.tpl_loan_en} placeholder="tvl_pending|en_US" onChange={(e) => setCfg({ ...cfg, tpl_loan_en: e.target.value })} onBlur={() => cfg.tpl_loan_en !== data.settings.tpl_loan_en && saveCfg({ tpl_loan_en: cfg.tpl_loan_en })} />
+              </Field>
+            </>}
           </div>
         </div>
       </Card>
@@ -144,8 +176,8 @@ export default function TvreBotSettings() {
 
       <Card>
         <CardHeader title={<span className="flex items-center gap-2"><MessageSquareText className="size-5 text-gold-600" />Textos del asistente</span>}
-          subtitle="Reglas al corregir: en las opciones numeradas pueden cambiar las palabras, pero no la cantidad ni el orden. Ningún texto promete precios, aprobaciones ni plazos, ni pide seguro social, identificación, datos bancarios o de crédito. {empresa} = bienes raíces, {empresa_tvl} = empresa de préstamos, {nmls} = número NMLS, {agendar} = enlace para agendar. Ningún texto da tasas ni pagos."
-          action={<Select value={filter} onChange={(e) => setFilter(e.target.value as any)} className="w-44"><option value="all">Todos</option><option value="pending">Solo pendientes</option></Select>} />
+          subtitle="Reglas al corregir: en las opciones numeradas pueden cambiar las palabras, pero no la cantidad ni el orden. Ningún texto promete precios, aprobaciones ni plazos, ni pide seguro social, identificación, datos bancarios o de crédito. {asistente} y {empresa} = nombre del asistente y empresa de bienes raíces, {asistente_tvl} y {empresa_tvl} = los de préstamos, {nmls} = número NMLS, {agendar} = enlace para agendar. Ningún texto da tasas ni pagos."
+          action={<Select value={filter} onChange={(e) => setFilter(e.target.value as any)} className="w-56"><option value="all">Todos</option><option value="pending">Solo pendientes</option><option value="loan">Préstamos: pendientes</option>{data.module && <option value="re">Bienes raíces: pendientes</option>}</Select>} />
         <div className="space-y-6 px-5 pb-5">
           {GROUPS.map(([g, a, z]) => {
             const items = shown.filter((t) => t.id >= a && t.id <= z);

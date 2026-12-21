@@ -3,7 +3,7 @@ import { db, audit, getSettings } from '../db.js';
 import { requireUser } from '../auth.js';
 import { brand } from '../brand.js';
 import {
-  TEXTS, requiredIds, textList, approvals, textHash, allApproved, botSettings, botActive, advance, newState, renderText, opData, loanData, QUESTIONS,
+  TEXTS, requiredIds, textList, approvals, textHash, allApproved, botSettings, botActive, BIZ, bizOn, bizActive, requiredFor, approvedFor, botName, DEFAULT_NAMES, bizOf, advance, newState, renderText, opData, loanData, QUESTIONS,
   startBot, botForLoan, setBotStatus,
 } from '../tvrebot.js';
 
@@ -22,10 +22,20 @@ function state() {
   return {
     texts: list, required: req,
     counts: { approved: count('approved'), change: count('change'), review: count('review'), total: req.length },
-    settings: { on: cfg.on, channels: cfg.channels, keywords: String(s.tvre_bot_keywords ?? '').trim() || cfg.keywords.join(', '), loan_keywords: String(s.tvre_bot_loan_keywords ?? '').trim() || cfg.loanKeywords.join(', '), wait_h: cfg.waitH, reminders: cfg.maxReminders, ask_lang: cfg.askLang, tpl_es: cfg.tplEs, tpl_en: cfg.tplEn },
-    all_approved: allApproved(s), active: botActive(s), module: brand(s).modules.realestate, company: brand(s).realestate,
+    business: Object.fromEntries(BIZ.map((k) => {
+      const ids = requiredFor(k, s);
+      const n = (st) => list.filter((t) => ids.includes(t.id) && t.status === st).length;
+      return [k, { on: bizOn(k, s), active: bizActive(k, s), approved: approvedFor(k, s), name: botName(k, s), default_name: DEFAULT_NAMES[k], required: ids, counts: { approved: n('approved'), total: ids.length } }];
+    })),
+    settings: { on: cfg.on, channels: cfg.channels, keywords: String(s.tvre_bot_keywords ?? '').trim() || cfg.keywords.join(', '), loan_keywords: String(s.tvre_bot_loan_keywords ?? '').trim() || cfg.loanKeywords.join(', '), wait_h: cfg.waitH, reminders: cfg.maxReminders, ask_lang: cfg.askLang, tpl_es: cfg.tplEs, tpl_en: cfg.tplEn, tpl_loan_es: cfg.tplLoanEs, tpl_loan_en: cfg.tplLoanEn },
+    all_approved: allApproved(s), active: botActive(s), module: brand(s).modules.realestate, company: brand(s).realestate, company_tvl: brand(s).company,
     stats: db.prepare("SELECT status, COUNT(*) n FROM tvre_bot WHERE created_at >= datetime('now', '-30 days') GROUP BY status").all(),
   };
+}
+
+/** Turns off any business whose texts are no longer all approved. */
+function offIfPending() {
+  for (const k of BIZ) if (bizOn(k) && !approvedFor(k)) put(`tvre_bot_on_${k}`, '0');
 }
 
 export default async function tvreBotRoutes(app) {
@@ -42,7 +52,7 @@ export default async function tvreBotRoutes(app) {
     const ov = parse(s.tvre_bot_texts, {});
     if (es === t.es && en === t.en) delete ov[id]; else ov[id] = { es, en };
     put('tvre_bot_texts', JSON.stringify(ov));
-    if (requiredIds().includes(id) && !allApproved()) put('tvre_bot_on', '0'); // an edited text needs approval again before anything is sent
+    offIfPending(); // an edited text needs approval again before that business sends anything
     audit(req, 'update', 'tvre_bot_text', id);
     return state();
   });
@@ -58,24 +68,33 @@ export default async function tvreBotRoutes(app) {
     if (status === 'review' && !req.body?.note) delete ap[id];
     else ap[id] = { status, note: String(req.body?.note ?? ap[id]?.note ?? '').slice(0, 500), hash: textHash(t.es, t.en), by: req.user.name, at: new Date().toISOString() };
     put('tvre_bot_approved', JSON.stringify(ap));
-    if (status !== 'approved' && getSettings().tvre_bot_on === '1' && requiredIds().includes(id)) put('tvre_bot_on', '0');
+    if (status !== 'approved') offIfPending();
     audit(req, 'review', 'tvre_bot_text', id, { status });
     return state();
   });
 
   app.put('/api/tvre-bot/settings', { preHandler: ADMIN }, async (req, reply) => {
     const b = req.body || {};
-    if (b.on === true) {
-      if (!allApproved()) return reply.code(400).send({ error: 'Primero aprueben todos los textos que envía el asistente' });
-      }
-    if (b.on !== undefined) put('tvre_bot_on', b.on ? '1' : '0');
+    const s0 = getSettings();
+    for (const k of BIZ) put(`tvre_bot_on_${k}`, bizOn(k, s0) ? '1' : '0'); // keeps each switch as it is (older installs had one switch)
+    for (const k of BIZ) {
+      const v = b[`on_${k}`];
+      if (v === undefined) continue;
+      if (v === true) {
+        if (k === 're' && !brand().modules.realestate) return reply.code(400).send({ error: 'El módulo de bienes raíces está apagado (Ajustes → Marca → Módulos)' });
+        put(`tvre_bot_on_${k}`, '1');
+        if (!approvedFor(k)) { put(`tvre_bot_on_${k}`, '0'); return reply.code(400).send({ error: `Primero aprueben todos los textos del asistente de ${k === 'loan' ? 'préstamos' : 'bienes raíces'}` }); }
+      } else put(`tvre_bot_on_${k}`, '0');
+      offIfPending(); // turning one on can add the hand-over text to the other
+    }
+    for (const k of BIZ) if (b[`name_${k}`] !== undefined) put(`tvre_bot_name_${k}`, String(b[`name_${k}`]).replace(/[{}<>]/g, '').trim().slice(0, 40));
     if (Array.isArray(b.channels)) put('tvre_bot_channels', b.channels.filter((c) => CHANNELS.includes(c)).join(','));
     if (b.loan_keywords !== undefined) put('tvre_bot_loan_keywords', String(b.loan_keywords).split(',').map((k) => k.trim()).filter(Boolean).slice(0, 40).join(', ').slice(0, 1000));
     if (b.keywords !== undefined) put('tvre_bot_keywords', String(b.keywords).split(',').map((k) => k.trim()).filter(Boolean).slice(0, 40).join(', ').slice(0, 1000));
     if (b.wait_h !== undefined) put('tvre_bot_wait_h', Math.min(72, Math.max(1, Number(b.wait_h) || 4)));
     if (b.reminders !== undefined) put('tvre_bot_reminders', Math.min(5, Math.max(0, Number(b.reminders) || 0)));
     if (b.ask_lang !== undefined) put('tvre_bot_ask_lang', b.ask_lang ? '1' : '0');
-    for (const k of ['tpl_es', 'tpl_en']) if (b[k] !== undefined) {
+    for (const k of ['tpl_es', 'tpl_en', 'tpl_loan_es', 'tpl_loan_en']) if (b[k] !== undefined) {
       const v = String(b[k]).trim();
       if (v && !/^[a-z0-9_]+(\|[a-zA-Z_]{2,6})?$/.test(v)) return reply.code(400).send({ error: 'Plantilla: escribe el nombre como está en Meta, por ejemplo tvre_pendiente|es' });
       put(`tvre_bot_${k}`, v);
@@ -88,13 +107,13 @@ export default async function tvreBotRoutes(app) {
   app.post('/api/tvre-bot/simulate', { preHandler: STAFF }, async (req) => {
     const b = req.body || {};
     const re = brand().modules.realestate;
-    const ctx = { needName: b.needName !== false, needContact: !!b.needContact, askLang: botSettings().askLang, sms: b.channel === 'sms', re };
+    const ctx = { needName: b.needName !== false, needContact: !!b.needContact, askLang: botSettings().askLang, sms: b.channel === 'sms', re, loan: true };
     let st = b.state && typeof b.state === 'object' ? b.state : null;
     if (!st) { st = newState(b.lang === 'en' ? 'en' : 'es', b.entry === 'loan' || !re ? 'loan' : null); if (st.entry === 'loan') st.ops[0].re = re; }
     const r = advance(st, b.text == null ? null : String(b.text).slice(0, 500), ctx);
     return {
       state: r.state,
-      replies: r.out.map((id) => ({ id, text: renderText(id, r.state.lang) })),
+      replies: r.out.map((id) => ({ id, text: renderText(id, r.state.lang, undefined, bizOf(r.state)) })),
       events: r.events.map((e) => ({ ...e, ...(e.type === 'answer' ? { question: QUESTIONS[e.q].text } : {}) })),
       data: r.state.ops.map((op) => {
         if (op.kind !== 'loan') return opData(op);
@@ -105,13 +124,14 @@ export default async function tvreBotRoutes(app) {
   });
 
   // Conversaciones: assistant status for one conversation, start it, pause or hand over
-  app.get('/api/loans/:id/tvre-bot', { preHandler: STAFF }, async (req) => ({ bot: botForLoan(Number(req.params.id)), active: botActive(), module: brand().modules.realestate }));
+  app.get('/api/loans/:id/tvre-bot', { preHandler: STAFF }, async (req) => ({ bot: botForLoan(Number(req.params.id)), active: botActive(), module: brand().modules.realestate, business: { loan: bizActive('loan'), re: bizActive('re') }, names: { loan: botName('loan'), re: botName('re') } }));
   app.post('/api/loans/:id/tvre-bot', { preHandler: STAFF }, async (req, reply) => {
     const loanId = Number(req.params.id);
     const action = String(req.body?.action || '');
     if (action === 'stop') { setBotStatus(loanId, 'human'); audit(req, 'tvre_bot_stop', 'loan', loanId); return { bot: botForLoan(loanId) }; }
     if (action !== 'start') return reply.code(400).send({ error: 'Acción inválida' });
-    if (!botActive()) return reply.code(400).send({ error: 'El asistente de WhatsApp está apagado (Ajustes → Asistente WhatsApp)' });
+    const biz = req.body?.entry === 'loan' || !brand().modules.realestate ? 'loan' : 're';
+    if (!bizActive(biz)) return reply.code(400).send({ error: `El asistente de ${biz === 'loan' ? 'préstamos' : 'bienes raíces'} está apagado (Ajustes → Asistente WhatsApp)` });
     const l = db.prepare('SELECT b.phone, b.opt_out FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.id = ?').get(loanId);
     if (!l) return reply.code(404).send({ error: 'No existe' });
     if (l.opt_out) return reply.code(400).send({ error: 'El cliente pidió no recibir mensajes' });
@@ -121,7 +141,7 @@ export default async function tvreBotRoutes(app) {
     const sender = last || (['whatsapp', 'sms'].includes(channel) ? l.phone : null);
     if (!sender) return reply.code(400).send({ error: 'Este cliente no tiene conversación en ese canal' });
     const sess = await startBot({ loanId, channel, sender, byUser: req.user.id, entry: req.body?.entry === 'loan' ? 'loan' : null });
-    const sent = db.prepare("SELECT status, error FROM messages WHERE loan_id = ? AND sender = 'tvre-bot' ORDER BY id DESC LIMIT 1").get(loanId);
+    const sent = db.prepare("SELECT status, error FROM messages WHERE loan_id = ? AND sender IN ('tvre-bot', 'tvl-bot') ORDER BY id DESC LIMIT 1").get(loanId);
     audit(req, 'tvre_bot_start', 'loan', loanId, { channel });
     return { bot: botForLoan(loanId), sent, session: !!sess };
   });

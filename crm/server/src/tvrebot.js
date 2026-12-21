@@ -18,7 +18,7 @@ const T = (id, when, es, en, use = 'send') => ({ id, when, es, en, use });
 export const TEXTS = [
   T(1, 'Descripción de la opción “compra y venta” en el menú de WhatsApp (solo referencia: se configura en WhatsApp)', 'Comprar, vender o invertir en una propiedad', 'Buy, sell or invest in a property', 'ref'),
   T(2, 'Recordatorio cuando pasan más de 24 horas sin respuesta (en WhatsApp va como plantilla aprobada por Meta)', 'Hola, soy la asistente virtual de {empresa}. Quedó pendiente tu consulta. ¿Quieres continuar?', 'Hi, I’m the virtual assistant of {empresa}. Your inquiry is still pending. Would you like to continue?'),
-  T(3, 'Bienvenida (menú general)', '¡Hola! 👋 Soy la asistente virtual de {empresa}. ¿Qué te gustaría hacer? 1) Comprar 2) Vender 3) Comprar y vender 4) Préstamo o refinanciamiento 5) Hablar con el equipo', 'Hi! 👋 I’m the virtual assistant of {empresa}. What would you like to do? 1) Buy 2) Sell 3) Buy and sell 4) Loan or refinance 5) Talk to the team'),
+  T(3, 'Bienvenida (menú general)', '¡Hola! 👋 Soy {asistente}, asistente virtual de {empresa}. ¿Qué te gustaría hacer? 1) Comprar 2) Vender 3) Comprar y vender 4) Préstamo o refinanciamiento 5) Hablar con el equipo', 'Hi! 👋 I’m {asistente}, the virtual assistant of {empresa}. What would you like to do? 1) Buy 2) Sell 3) Buy and sell 4) Loan or refinance 5) Talk to the team'),
   T(4, 'Quiere comprar o vender', 'Perfecto. ¿Es una propiedad para vivir tú o tu familia, o una propiedad de inversión? 1) Vivienda principal 2) Inversión 3) Ambas', 'Great. Is this a property for you or your family to live in, or an investment property? 1) Primary home 2) Investment 3) Both'),
   T(5, 'Quiere comprar y vender', 'Entendido, te ayudamos con ambas. ¿Qué necesitas coordinar primero? 1) Comprar 2) Vender 3) Coordinar ambas', 'Understood, we can help with both. What do you need to coordinate first? 1) Buy 2) Sell 3) Coordinate both'),
   T(6, 'Comprar y vender: empieza por la compra', 'Empecemos por la compra. ¿Es una propiedad para vivir tú o tu familia, o de inversión? 1) Vivienda principal 2) Inversión 3) Ambas', 'Let’s start with the purchase. Is it a property for you or your family to live in, or an investment? 1) Primary home 2) Investment 3) Both'),
@@ -76,7 +76,7 @@ export const TEXTS = [
   T(58, 'Escribe desde el anuncio de una propiedad (pendiente de decisión A-16)', '¡Gracias por escribirnos sobre esta propiedad! ¿Prefieres recibir información, coordinar una visita, ver opciones similares o hablar con un agente?', 'Thanks for writing to us about this property! Would you like to get information, schedule a showing, see similar options or talk to an agent?', 'later'),
   T(59, 'Pide información del anuncio; se añade la ficha de la propiedad (pendiente de decisión A-16)', 'Te comparto la información verificada de esta propiedad:', 'Here is the verified information for this property:', 'later'),
   // ----- TVL: financing (mortgage) intake. Never asks SSN, date of birth, bank data, credit score or immigration status; never quotes rates or payments.
-  T(60, 'Préstamos · bienvenida cuando escribe por un préstamo (incluye NMLS)', '¡Hola! 👋 Soy la asistente virtual de {empresa_tvl}{nmls}. Te hago unas preguntas rápidas para orientarte. ¿Para qué es el préstamo? 1) Comprar 2) Refinanciar 3) Sacar efectivo (cash-out) 4) Construcción 5) Fix & Flip 6) Hablar con el equipo', 'Hi! 👋 I’m the virtual assistant of {empresa_tvl}{nmls}. I’ll ask you a few quick questions to guide you. What is the loan for? 1) Buy 2) Refinance 3) Cash-out 4) Construction 5) Fix & Flip 6) Talk to the team'),
+  T(60, 'Préstamos · bienvenida cuando escribe por un préstamo (incluye NMLS)', '¡Hola! 👋 Soy {asistente_tvl}, asistente virtual de {empresa_tvl}{nmls}. Te hago unas preguntas rápidas para orientarte. ¿Para qué es el préstamo? 1) Comprar 2) Refinanciar 3) Sacar efectivo (cash-out) 4) Construcción 5) Fix & Flip 6) Hablar con el equipo', 'Hi! 👋 I’m {asistente_tvl}, the virtual assistant of {empresa_tvl}{nmls}. I’ll ask you a few quick questions to guide you. What is the loan for? 1) Buy 2) Refinance 3) Cash-out 4) Construction 5) Fix & Flip 6) Talk to the team'),
   T(61, 'Préstamos · eligió “Préstamo o refinanciamiento” en el menú', 'Perfecto, te ayudamos con el financiamiento ({empresa_tvl}{nmls}). ¿Para qué es el préstamo? 1) Comprar 2) Refinanciar 3) Sacar efectivo (cash-out) 4) Construcción 5) Fix & Flip 6) Hablar con el equipo', 'Great, we can help with financing ({empresa_tvl}{nmls}). What is the loan for? 1) Buy 2) Refinance 3) Cash-out 4) Construction 5) Fix & Flip 6) Talk to the team'),
   T(62, 'Préstamos · ocupación', '¿Vivirás en la propiedad o es una inversión? 1) Vivienda principal 2) Inversión 3) Segunda vivienda', 'Will you live in the property or is it an investment? 1) Primary home 2) Investment 3) Second home'),
   T(63, 'Préstamos · estado', '¿En qué estado está (o estará) la propiedad?', 'In which state is (or will be) the property?'),
@@ -96,6 +96,31 @@ export const REQUIRED = TEXTS.filter((t) => t.use === 'send').map((t) => t.id);
 // texts used only by the real-estate routes: not required when that module is off (financing-only installs)
 const RE_ONLY = new Set([3, 4, 5, 6, 7, 8, 9, ...Array.from({ length: 39 }, (_, i) => 13 + i), 72, 73]);
 export const requiredIds = (s = getSettings()) => (brand(s).modules.realestate ? REQUIRED : REQUIRED.filter((id) => !RE_ONLY.has(id)));
+// the two businesses: each one has its own switch, assistant name and texts to approve
+const LOAN_Q = Array.from({ length: 11 }, (_, i) => 61 + i); // 61–71: the loan questions (also reached from the real-estate menu)
+const SHARED = REQUIRED.filter((id) => !RE_ONLY.has(id) && id < 60);
+export const BIZ = ['loan', 're'];
+const legacyOn = (s) => s.tvre_bot_on === '1';
+/** The switch of one business (before the split there was a single switch). */
+export const bizOn = (biz, s = getSettings()) => {
+  if (biz === 're' && !brand(s).modules.realestate) return false;
+  const v = s[`tvre_bot_on_${biz}`];
+  return v == null ? legacyOn(s) : v === '1';
+};
+/** Texts one business sends: its own, the shared ones, and the hand-over to the other business when that one is on. */
+export function requiredFor(biz, s = getSettings()) {
+  if (biz === 'loan') return [...SHARED, 60, ...LOAN_Q, ...(bizOn('re', s) ? [72] : [])];
+  const re = REQUIRED.filter((id) => RE_ONLY.has(id) && id !== 72 && id !== 73);
+  return [...SHARED, ...re, ...(bizOn('loan', s) ? [...LOAN_Q, 73] : [])];
+}
+export function approvedFor(biz, s = getSettings()) {
+  const list = textList(s);
+  return requiredFor(biz, s).every((id) => list.find((t) => t.id === id).status === 'approved');
+}
+export const bizActive = (biz, s = getSettings()) => bizOn(biz, s) && approvedFor(biz, s);
+export const bizOf = (state) => (state?.entry === 'loan' ? 'loan' : 're');
+export const DEFAULT_NAMES = { re: 'Sofía', loan: 'Valeria' };
+export const botName = (biz, s = getSettings()) => String(s[`tvre_bot_name_${biz}`] || '').trim() || DEFAULT_NAMES[biz];
 
 const parseJson = (v, d) => { try { return JSON.parse(v || '') ?? d; } catch { return d; } };
 const overrides = (s = getSettings()) => parseJson(s.tvre_bot_texts, {});
@@ -316,6 +341,7 @@ export function advance(state, input, ctx = {}) {
   if (q === 'Q00') {
     if (value === 'HUMAN') { handoff('Eligió “Hablar con el equipo” en el menú'); return { state: s, out, events }; }
     s.intent = value;
+    if (value === 'LOAN' && ctx.loan === false) { handoff('Eligió “Préstamo o refinanciamiento” y el asistente de préstamos está apagado'); return { state: s, out, events }; }
     if (value === 'LOAN') { s.welcomed = true; s.ops = [{ kind: 'loan', profile: null, re: !!ctx.re, a: {} }]; }
     else if (value !== 'BOTH') s.ops = [{ kind: value === 'BUY' ? 'buy' : 'sell', profile: null, a: {} }];
   } else if (q === 'Q02') {
@@ -341,7 +367,7 @@ export function advance(state, input, ctx = {}) {
     if (q === 'L10' && value === 'HUMAN') { op.result = 'handoff'; handoff('Pidió hablar con una persona al final de las preguntas del préstamo'); return { state: s, out, events }; }
     if (['B09', 'I09', 'S09', 'L10'].includes(q)) op.result = value === 'YES' ? 'consult' : 'later';
     if (q === 'L10' && value === 'YES') out.push(71);
-    if (q === 'F01' && value === 'YES' && !s.ops.some((o) => o.kind === 'loan')) s.ops.splice(s.cur + 1, 0, loanFromRe(op));
+    if (q === 'F01' && value === 'YES' && ctx.loan !== false && !s.ops.some((o) => o.kind === 'loan')) s.ops.splice(s.cur + 1, 0, loanFromRe(op));
   }
 
   const next = nextQ(s, ctx);
@@ -355,12 +381,14 @@ export function advance(state, input, ctx = {}) {
 }
 
 /** Renders a text id in the client's language with the company name. */
-export function renderText(id, lang = 'es', s = getSettings()) {
+export function renderText(id, lang = 'es', s = getSettings(), biz = null) {
   const t = textList(s).find((x) => x.id === id);
-  const text = (lang === 'en' ? t.en : t.es) || t.es;
+  let text = (lang === 'en' ? t.en : t.es) || t.es;
   const b = brand(s);
+  if (biz === 'loan' && SHARED.includes(id)) text = text.replace(/\{empresa\}/g, '{empresa_tvl}').replace(/\{asistente\}/g, '{asistente_tvl}'); // shared texts (e.g. the 24 h reminder) speak for the business of the conversation
   const nmls = b.advisorNmls || (s.company_nmls || '').trim();
-  return text.replace(/\{empresa\}/g, b.realestate).replace(/\{empresa_tvl\}/g, b.company)
+  return text.replace(/\{asistente\}/g, botName('re', s)).replace(/\{asistente_tvl\}/g, botName('loan', s))
+    .replace(/\{empresa\}/g, b.realestate).replace(/\{empresa_tvl\}/g, b.company)
     .replace(/\{nmls\}/g, nmls ? ` · NMLS #${nmls}` : '').replace(/\{agendar\}/g, `${config.publicUrl}/agendar`);
 }
 
@@ -452,7 +480,9 @@ export function opData(op) {
 // ---------- live sessions ----------
 const PLACEHOLDER = /^(whatsapp|messenger|instagram|sin nombre|lead facebook|cliente)$/i;
 export const botSettings = (s = getSettings()) => ({
-  on: s.tvre_bot_on === '1',
+  on: bizOn('loan', s) || bizOn('re', s),
+  onLoan: bizOn('loan', s), onRe: bizOn('re', s),
+  nameLoan: botName('loan', s), nameRe: botName('re', s),
   channels: String(s.tvre_bot_channels ?? 'whatsapp,sms,messenger,instagram').split(',').filter(Boolean),
   keywords: String(s.tvre_bot_keywords ?? 'compra y venta, bienes raices, real estate, comprar o vender, vender mi casa, comprar casa, quiero vender, quiero invertir').split(',').map((k) => norm(k)).filter(Boolean),
   loanKeywords: String(s.tvre_bot_loan_keywords ?? 'prestamo, hipoteca, refinanciar, refinanciamiento, preaprobacion, pre aprobacion, precalificar, dscr, cash out, mortgage, loan, refinance, pre-approval').split(',').map((k) => norm(k)).filter(Boolean),
@@ -460,8 +490,10 @@ export const botSettings = (s = getSettings()) => ({
   maxReminders: Math.min(5, Math.max(0, Number(s.tvre_bot_reminders ?? 2))),
   askLang: s.tvre_bot_ask_lang !== '0',
   tplEs: s.tvre_bot_tpl_es || '', tplEn: s.tvre_bot_tpl_en || '',
+  tplLoanEs: s.tvre_bot_tpl_loan_es || '', tplLoanEn: s.tvre_bot_tpl_loan_en || '',
 });
-export const botActive = (s = getSettings()) => botSettings(s).on && allApproved(s);
+/** True when at least one of the two businesses is on with all its texts approved. */
+export const botActive = (s = getSettings()) => bizActive('loan', s) || bizActive('re', s);
 
 const getSession = (sender) => db.prepare('SELECT * FROM tvre_bot WHERE sender = ?').get(sender);
 const saveSession = (id, f) => {
@@ -477,7 +509,8 @@ function contextFor(sess) {
     needName: !b || PLACEHOLDER.test(b.first_name || ''),
     needContact: ['messenger', 'instagram'].includes(sess.channel) && !(b?.phone || b?.email),
     askLang: botSettings().askLang,
-    re: brand().modules.realestate,
+    re: bizActive('re'),
+    loan: bizActive('loan'),
   };
 }
 const toOf = (sender) => (sender.includes(':') ? sender.split(':').slice(1).join(':') : sender);
@@ -486,10 +519,11 @@ async function sendTexts(sess, ids, lang) {
   if (!ids.length) return;
   const b = sess.borrower_id ? db.prepare('SELECT opt_out FROM borrowers WHERE id = ?').get(sess.borrower_id) : null;
   if (b?.opt_out && !ids.every((i) => i === 57)) return;
-  const body = ids.map((i) => renderText(i, lang)).join('\n\n');
+  const biz = bizOf(parseJson(getSession(sess.sender)?.state, {}));
+  const body = ids.map((i) => renderText(i, lang, undefined, biz)).join('\n\n');
   const r = await sendMessage({ loanId: sess.loan_id, channel: sess.channel, to: toOf(sess.sender), body });
-  db.prepare("UPDATE messages SET sender = 'tvre-bot' WHERE id = ?").run(r.id);
-  if (sess.loan_id) db.prepare("UPDATE activities SET actor = 'Asistente TVRE' WHERE id = (SELECT MAX(id) FROM activities WHERE loan_id = ? AND actor = 'Automatización')").run(sess.loan_id);
+  db.prepare('UPDATE messages SET sender = ? WHERE id = ?').run(biz === 'loan' ? 'tvl-bot' : 'tvre-bot', r.id);
+  if (sess.loan_id) db.prepare("UPDATE activities SET actor = ? WHERE id = (SELECT MAX(id) FROM activities WHERE loan_id = ? AND actor = 'Automatización')").run(biz === 'loan' ? 'Asistente de préstamos' : 'Asistente de bienes raíces', sess.loan_id);
   saveSession(sess.id, { last_out_at: new Date().toISOString().slice(0, 19).replace('T', ' ') });
   return r;
 }
@@ -658,9 +692,10 @@ const hasAny = (body, list) => { const t = ` ${norm(body)} `; return list.some((
 /** Which intake a message opens: 'loan', 're' (general menu) or null. Without the real-estate module every intake is a loan intake. */
 function triggerOf(body, cfg) {
   const re = brand().modules.realestate;
-  if (hasAny(body, cfg.loanKeywords)) return 'loan';
-  if (hasAny(body, cfg.keywords)) return re ? 're' : 'loan';
-  return null;
+  let t = null;
+  if (hasAny(body, cfg.loanKeywords)) t = 'loan';
+  else if (hasAny(body, cfg.keywords)) t = re ? 're' : 'loan';
+  return t && bizActive(t) ? t : null; // each business answers only while its own switch is on
 }
 const matchesTrigger = (body, cfg) => !!triggerOf(body, cfg);
 const nowSql = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
@@ -676,7 +711,7 @@ function humanTookOver(sess) {
 export async function startBot({ loanId = null, channel, sender, lang = null, byUser = null, entry = null }) {
   const b = loanId ? db.prepare('SELECT b.id, b.language FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.id = ?').get(loanId) : null;
   const st = newState(lang || b?.language || 'es', entry === 'loan' || !brand().modules.realestate ? 'loan' : null);
-  if (st.entry === 'loan') st.ops[0].re = !!brand().modules.realestate; // can offer an agent when the real-estate module is on
+  if (st.entry === 'loan') st.ops[0].re = bizActive('re'); // can offer an agent while the real-estate assistant is on
   db.prepare(`INSERT INTO tvre_bot (sender, channel, loan_id, borrower_id, status, state, deal_ids, reminders, created_at, updated_at, last_in_at)
     VALUES (?,?,?,?,'active',?, '[]', 0, datetime('now'), datetime('now'), datetime('now'))
     ON CONFLICT(sender) DO UPDATE SET channel = excluded.channel, loan_id = excluded.loan_id, borrower_id = excluded.borrower_id, status = 'active', state = excluded.state,
@@ -687,7 +722,8 @@ export async function startBot({ loanId = null, channel, sender, lang = null, by
   const r = advance(st, null, contextFor(sess));
   saveSession(sess.id, { state: JSON.stringify(r.state) });
   await sendTexts(sess, r.out, r.state.lang);
-  if (loanId) logActivity(loanId, 'note', `🏠 Asistente TVRE iniciado${byUser ? ' por el equipo' : ''} (${channel}).`, byUser ? { userId: byUser } : { actor: 'Asistente TVRE' });
+  const who = st.entry === 'loan' ? `💰 Asistente de préstamos (${botName('loan')})` : `🏠 Asistente de bienes raíces (${botName('re')})`;
+  if (loanId) logActivity(loanId, 'note', `${who} iniciado${byUser ? ' por el equipo' : ''} (${channel}).`, byUser ? { userId: byUser } : { actor: who.slice(3) });
   return getSession(sender);
 }
 
@@ -715,8 +751,8 @@ async function handleIncoming({ loanId, channel, sender, body }) {
   if (live && humanTookOver(sess)) { saveSession(sess.id, { status: 'human', handoff_reason: 'Una persona del equipo respondió' }); return false; }
   if (sess?.status === 'human') return hoursAgo(sess.updated_at) < 72; // a person is handling it: keep the AI quiet for 3 days
   if (live) {
-    if (!botActive() && !OPT_OUT.test(body)) return false;
     const state = parseJson(sess.state, newState());
+    if (!bizActive(bizOf(state)) && !OPT_OUT.test(body)) return false; // that business's switch was turned off
     const r = advance(state, body, { ...contextFor(sess), resume: sess.status === 'paused' });
     const deals = applyEvents(sess, r.state, r.events);
     const status = r.state.done ? ({ handoff: 'human', optout: 'optout' }[r.state.outcome] || 'done') : 'active';
@@ -738,19 +774,20 @@ export function botOwns(sender, body = '') {
   const sess = sender && getSession(sender);
   if (sess && (['active', 'paused'].includes(sess.status) || (sess.status === 'human' && hoursAgo(sess.updated_at) < 72))) return true;
   const cfg = botSettings();
-  return botActive() && matchesTrigger(body, cfg);
+  return matchesTrigger(body, cfg);
 }
 
 // ---------- reminders when the client stops answering ----------
 async function sendWaTemplate(sess, lang) {
   const cfg = botSettings();
-  const spec = (lang === 'en' ? cfg.tplEn : cfg.tplEs) || cfg.tplEs;
+  const biz = bizOf(parseJson(sess.state, {}));
+  const spec = (biz === 'loan' ? (lang === 'en' ? cfg.tplLoanEn : cfg.tplLoanEs) || cfg.tplLoanEs : '') || (lang === 'en' ? cfg.tplEn : cfg.tplEs) || cfg.tplEs;
   if (!spec) return false;
   const [name, code = lang === 'en' ? 'en_US' : 'es'] = spec.split('|').map((x) => x.trim());
   const { sendWhatsappTemplate } = await import('./meta.js');
   const ok = await sendWhatsappTemplate(toOf(sess.sender), name, code).then(() => true).catch((e) => { console.error('TVRE template:', e.message); return false; });
-  db.prepare("INSERT INTO messages (loan_id, channel, recipient, body, status, user_id, direction, read_at, sender) VALUES (?,?,?,?,?,NULL,'out',datetime('now'),'tvre-bot')")
-    .run(sess.loan_id, 'whatsapp', toOf(sess.sender), renderText(2, lang), ok ? 'sent' : 'not_sent');
+  db.prepare("INSERT INTO messages (loan_id, channel, recipient, body, status, user_id, direction, read_at, sender) VALUES (?,?,?,?,?,NULL,'out',datetime('now'),?)")
+    .run(sess.loan_id, 'whatsapp', toOf(sess.sender), renderText(2, lang, undefined, biz), ok ? 'sent' : 'not_sent', biz === 'loan' ? 'tvl-bot' : 'tvre-bot');
   return ok;
 }
 
@@ -767,6 +804,7 @@ export async function runBotReminders() {
     const b = sess.borrower_id ? db.prepare('SELECT opt_out FROM borrowers WHERE id = ?').get(sess.borrower_id) : null;
     if (b?.opt_out) { saveSession(sess.id, { status: 'optout' }); continue; }
     const state = parseJson(sess.state, newState());
+    if (!bizActive(bizOf(state))) continue; // that business's assistant is off
     if (sess.reminders >= cfg.maxReminders || !state.q) {
       saveSession(sess.id, { status: 'paused' });
       for (const d of parseJson(sess.deal_ids, []).filter(Boolean)) mergeData(d, { estado_asistente: 'En pausa · sin respuesta' });
