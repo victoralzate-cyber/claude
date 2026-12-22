@@ -10,17 +10,18 @@ Embudo: contenido → palabra clave → guía (captura el dato) → la guía rec
 | CATA | Guía para hacer una cata en casa | Entender el sabor | Tendencia 06 Prueba a ciegas · Mito 02 Azúcar · Mito 04 Altura · Mito 05 Café oscuro · Mito 06 Procesos · Mito 08 No todo es igual · Escuela 01 Arábica vs Robusta · Escuela 02 Variedades · Carrusel 02 Mitos · Carrusel 04 Arábica/Robusta · Carrusel 05 Variedades · Carrusel 06 Procesos · Carrusel 07 Etiqueta |
 | ORIGEN | Tienda (todos los cafés) | Comprar | Real 01 Del árbol a tu taza · Real 02 Tueste · Mito 03 Recolección a mano · Mito 07 El café es fruta · Escuela 03 Castillo · Escuela 04 Bourbon Rosado · Escuela 07 Kaldi · Escuela 08 Etiopía · Escuela 09 Colombia · Carrusel 08 Historia · Resumen 01 Mes 1 |
 | REGALO | Guía para regalar café en Navidad (02-Oferta-y-Copy/GUIA-REGALO.md) | Regalar | Regalo 01 Un café para cada persona · Regalo 02 Kit de café · Carrusel 11 ¿Qué café le regalo? |
+| RECETAS | Recetario de bebidas y postres con café (02-Oferta-y-Copy/GUIA-RECETAS.md) | Recetas | Receta 01 Café con panela y canela · Receta 02 Affogato · Carrusel 12 5 recetas |
 | CAFETERIA | Guía para elegir el café de tu negocio | B2B | Sin piezas todavía: ver propuestas |
 
-Reparto: 5 FRIO · 9 PREPARACION · 13 CATA · 11 ORIGEN · 3 REGALO.
+Reparto: 5 FRIO · 9 PREPARACION · 13 CATA · 11 ORIGEN · 3 REGALO · 3 RECETAS.
 
 ## Ajustes al bot
-- Aceptar variantes sin y con tilde: FRIO / FRÍO, PREPARACION / PREPARACIÓN / PREPARAR, CATA, CAFETERIA / CAFETERÍA, ORIGEN, REGALO / REGALOS.
+- Aceptar variantes sin y con tilde: FRIO / FRÍO, PREPARACION / PREPARACIÓN / PREPARAR, CATA, CAFETERIA / CAFETERÍA, ORIGEN, REGALO / REGALOS, RECETAS / RECETA / RECETARIO.
 - Cada guía cierra con un café recomendado y un botón a la tienda (ORIGEN) para no perder la venta.
 
 ## Guías nuevas sugeridas
 1. REGALO · Hecha: contenido en GUIA-REGALO.md, falta crearla en el CRM.
-2. RECETAS · Recetario de bebidas y postres con café (alimenta las tendencias).
+2. RECETAS · Hecha: contenido en GUIA-RECETAS.md, falta crearla en el CRM.
 3. CLUB · Suscripción mensual de café (solo si pueden entregar cada mes).
 
 ## Piezas nuevas para CAFETERIA

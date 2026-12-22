@@ -15,11 +15,14 @@ def r(n): return ('reel', f'Real{n:02d}', ['real-01-arbol-a-taza', 'real-02-tues
 def tn(n): return ('reel', f'Tendencia{n:02d}', sorted(os.path.basename(x) for x in glob.glob(V + '/tendencia-0*'))[n - 1], C['tendencias'][n - 1])
 def g(n): return ('reel', f'Regalo{n:02d}', sorted(os.path.basename(x) for x in glob.glob(V + '/regalo-0*'))[n - 1], C['regalos'][n - 1])
 def rs(n): return ('reel', f'Resumen{n:02d}', sorted(os.path.basename(x) for x in glob.glob(V + '/resumen-0*'))[n - 1], C['resumenes'][n - 1])
+def rc(n): return ('reel', f'Receta{n:02d}', sorted(os.path.basename(x) for x in glob.glob(V + '/receta-0*'))[n - 1], C['recetas'][n - 1])
 def p(t): return ('pendiente', t, None, None)
 DIAS = ['1-Lun', '2-Mar', '3-Mie', '4-Jue', '5-Vie', '6-Sab', '7-Dom']
 SEM = {
  # temporada: publicar ya, del miércoles 16 al domingo 20 de diciembre, antes de retomar el plan
  'Especial-Navidad': [None, None, g(1), None, k(11), None, g(2)],
+ # temporada: recetas para las fiestas, miércoles 23, viernes 25 y domingo 27 de diciembre
+ 'Especial-Recetas': [None, None, rc(1), None, k(12), None, rc(2)],
  'Semana-1': [m(5), tn(1), k(2), e(7), r(1), tn(2), m(10)],
  'Semana-2': [e(8), tn(3), k(1), m(2), r(2), tn(4), e(5)],
  'Semana-3': [e(9), tn(5), k(10), m(7), p('REAL Cosecha'), tn(6), e(1)],
@@ -54,7 +57,7 @@ for sem, dias in SEM.items():
         orden.append({'semana': sem, 'dia': dn, 'tipo': tipo.capitalize(), 'titulo': cp['titulo'], 'archivo': f'{sem}/{base}' + ('.mp4' if tipo == 'reel' else '/'), 'texto': cp['texto'], 'hashtags': cp['hashtags'], 'palabra': cp.get('palabra', 'ORIGEN')})
         idx.append(f'| {dn} | {tipo.capitalize()} · {cp["titulo"]} (`{base}`) | {cp.get("palabra", "ORIGEN")} |'); listo += 1
     idx.append('')
-idx += [f'**Listas: {listo} piezas · Pendientes por producir: {pend}.**', '', 'Cada pieza pide la palabra de su guía (FRIO, PREPARACION, CATA, REGALO) u ORIGEN para la tienda: el bot debe aceptarlas con y sin tilde.']
+idx += [f'**Listas: {listo} piezas · Pendientes por producir: {pend}.**', '', 'Cada pieza pide la palabra de su guía (FRIO, PREPARACION, CATA, REGALO, RECETAS) u ORIGEN para la tienda: el bot debe aceptarlas con y sin tilde.']
 open(os.path.join(OUT, 'ORDEN-DE-PUBLICACION.md'), 'w').write('\n'.join(idx) + '\n')
 json.dump(orden, open(os.path.join(OUT, 'orden.json'), 'w'), ensure_ascii=False, indent=1)
 print('listo', listo, 'pendientes', pend)

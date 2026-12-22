@@ -11,6 +11,14 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Vie | Carrusel · ¿Qué café le regalo? (`5-Vie-CARRUSEL-Carrusel11-regalo`) | REGALO |
 | Dom | Reel · Arma tu kit de café para regalar (`7-Dom-REEL-Regalo02-kit-de-cafe`) | REGALO |
 
+## Especial Recetas
+
+| Día | Pieza | Palabra |
+|---|---|---|
+| Mie | Reel · El café de la abuela: con panela y canela (`3-Mie-REEL-Receta01-cafe-panela-canela`) | RECETAS |
+| Vie | Carrusel · 5 recetas con café para estas fiestas (`5-Vie-CARRUSEL-Carrusel12-recetas`) | RECETAS |
+| Dom | Reel · Affogato: el postre con café de 2 ingredientes (`7-Dom-REEL-Receta02-affogato`) | RECETAS |
+
 ## Semana 1
 
 | Día | Pieza | Palabra |
@@ -92,6 +100,6 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Mie | Carrusel · Arábica vs. Robusta (`3-Mie-CARRUSEL-Carrusel04-arabica-robusta`) | CATA |
 | Dom | Carrusel · La historia del café en 6 paradas (`7-Dom-CARRUSEL-Carrusel08-historia`) | ORIGEN |
 
-**Listas: 41 piezas · Pendientes por producir: 3.**
+**Listas: 44 piezas · Pendientes por producir: 3.**
 
-Cada pieza pide la palabra de su guía (FRIO, PREPARACION, CATA, REGALO) u ORIGEN para la tienda: el bot debe aceptarlas con y sin tilde.
+Cada pieza pide la palabra de su guía (FRIO, PREPARACION, CATA, REGALO, RECETAS) u ORIGEN para la tienda: el bot debe aceptarlas con y sin tilde.
