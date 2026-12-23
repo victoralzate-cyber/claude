@@ -94,7 +94,9 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Día | Pieza | Palabra |
 |---|---|---|
 | Lun | Reel · ¿Por qué el buen café se recoge a mano? (`1-Lun-REEL-Mito03-recoleccion`) | ORIGEN |
+| Mar | Reel · ¿Cada cuánto se te acaba el café? (`2-Mar-REEL-Club01-se-acaba-el-cafe`) | CLUB |
 | Mie | Carrusel · Lavado, Honey o Natural (`3-Mie-CARRUSEL-Carrusel06-procesos`) | CATA |
+| Sab | Carrusel · Café de tienda vs. café del Club (`6-Sab-CARRUSEL-Carrusel14-club`) | CLUB |
 
 ## Semana 8
 
@@ -103,6 +105,6 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Mie | Carrusel · Arábica vs. Robusta (`3-Mie-CARRUSEL-Carrusel04-arabica-robusta`) | CATA |
 | Dom | Carrusel · La historia del café en 6 paradas (`7-Dom-CARRUSEL-Carrusel08-historia`) | ORIGEN |
 
-**Listas: 47 piezas · Pendientes por producir: 3.**
+**Listas: 49 piezas · Pendientes por producir: 3.**
 
 Cada pieza pide la palabra de su guía (FRIO, PREPARACION, CATA, REGALO, RECETAS) u ORIGEN para la tienda: el bot debe aceptarlas con y sin tilde.

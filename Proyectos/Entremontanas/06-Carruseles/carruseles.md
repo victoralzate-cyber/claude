@@ -72,3 +72,4 @@ El carrusel es el formato que más se GUARDA y se COMPARTE: ideal para guías y 
 ## 09 · Conoce nuestras 4 referencias
 Necesito de ustedes: notas de cata, proceso, altura y región de Blend de Campo, Bourbon Rosado, Castillo Honey y Castillo Natural.
 | 13 | 5 preguntas antes de elegir el café de tu negocio (CAFETERIA) | 7 | Guardados y compartidos | Listo |
+| 14 | Café de tienda vs. café del Club (CLUB) | 7 | Guardados y compartidos | Listo (publicar con el Club activo) |
