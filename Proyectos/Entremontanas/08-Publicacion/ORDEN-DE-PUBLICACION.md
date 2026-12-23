@@ -72,9 +72,11 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Día | Pieza | Palabra |
 |---|---|---|
 | Lun | Reel · Molido vs. en grano (`1-Lun-REEL-Mito09-molido`) | PREPARACION |
+| Mar | Reel · ¿Tu cafetería sirve café genérico? (`2-Mar-REEL-Cafeteria01-cafe-generico`) | CAFETERIA |
 | Mie | Carrusel · Cómo guardar tu café (`3-Mie-CARRUSEL-Carrusel03-guardar`) | PREPARACION |
 | Jue | Reel · El café tiene variedades, como el vino (`4-Jue-REEL-Escuela02-variedades`) | CATA |
 | Vie | REAL C.A.F.E. Practices (cuando llegue el certificado) (pendiente por producir) | — |
+| Sab | Carrusel · 5 preguntas antes de elegir el café de tu negocio (`6-Sab-CARRUSEL-Carrusel13-cafeteria`) | CAFETERIA |
 | Dom | Reel · No todo el café colombiano es igual (`7-Dom-REEL-Mito08-igual`) | CATA |
 
 ## Semana 6
@@ -82,6 +84,7 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Día | Pieza | Palabra |
 |---|---|---|
 | Lun | Reel · Castillo: la variedad que salvó cosechas (`1-Lun-REEL-Escuela03-castillo`) | ORIGEN |
+| Mar | Reel · 3 preguntas antes de comprarle café a un proveedor (`2-Mar-REEL-Cafeteria02-preguntas-proveedor`) | CAFETERIA |
 | Mie | Carrusel · Variedades de café (`3-Mie-CARRUSEL-Carrusel05-variedades`) | CATA |
 | Jue | Reel · Lavado, honey o natural (`4-Jue-REEL-Mito06-proceso`) | CATA |
 | Dom | Reel · Qué molienda va con cada método (`7-Dom-REEL-Escuela06-molienda-metodos`) | PREPARACION |
@@ -100,6 +103,6 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Mie | Carrusel · Arábica vs. Robusta (`3-Mie-CARRUSEL-Carrusel04-arabica-robusta`) | CATA |
 | Dom | Carrusel · La historia del café en 6 paradas (`7-Dom-CARRUSEL-Carrusel08-historia`) | ORIGEN |
 
-**Listas: 44 piezas · Pendientes por producir: 3.**
+**Listas: 47 piezas · Pendientes por producir: 3.**
 
 Cada pieza pide la palabra de su guía (FRIO, PREPARACION, CATA, REGALO, RECETAS) u ORIGEN para la tienda: el bot debe aceptarlas con y sin tilde.
