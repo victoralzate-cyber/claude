@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import { config } from './config.js';
-import { DEFAULT_AUTOMATIONS, DEFAULT_TEMPLATES, QUICK_REPLIES, applyStageConfig } from './domain.js';
+import { DEFAULT_AUTOMATIONS, DEFAULT_TEMPLATES, QUICK_REPLIES, STAGE_PACK_TEMPLATES, applyStageConfig } from './domain.js';
 
 export const db = new Database(config.dbFile);
 db.pragma('journal_mode = WAL');
@@ -431,12 +431,8 @@ const MIGRATIONS = [
   CREATE INDEX tvre_bot_loan ON tvre_bot (loan_id);
   CREATE INDEX tvre_bot_status ON tvre_bot (status);
   `,
-  // 22: marketing spend, devices, licenses per LO, calls, calendar sync
+  // 22: devices, licenses per LO, calls, calendar sync
   `
-  CREATE TABLE marketing_spend (
-    id INTEGER PRIMARY KEY, month TEXT NOT NULL, source TEXT NOT NULL, amount REAL NOT NULL DEFAULT 0, notes TEXT,
-    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE (month, source)
-  );
   CREATE TABLE user_devices (
     id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, fingerprint TEXT NOT NULL, label TEXT, ip TEXT,
     first_seen TEXT NOT NULL DEFAULT (datetime('now')), last_seen TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE (user_id, fingerprint)
@@ -465,6 +461,11 @@ const MIGRATIONS = [
   );
   CREATE INDEX calendar_events_start ON calendar_events (starts_at);
   `,
+  // 23: per-call webhook secret; calendar OAuth state
+  `
+  ALTER TABLE calls ADD COLUMN secret TEXT;
+  ALTER TABLE calendar_links ADD COLUMN sync_token TEXT;
+  `,
 ];
 
 function migrate() {
@@ -477,6 +478,10 @@ function migrate() {
   if (!db.prepare('SELECT 1 FROM templates LIMIT 1').get()) {
     const ins = db.prepare('INSERT INTO templates (key, name, channel, subject, body) VALUES (?,?,?,?,?)');
     for (const t of DEFAULT_TEMPLATES) ins.run(t.key, t.name, t.channel, t.subject, t.body);
+  }
+  {
+    const ins = db.prepare('INSERT OR IGNORE INTO templates (key, name, channel, subject, body) VALUES (?,?,?,?,?)');
+    for (const t of STAGE_PACK_TEMPLATES) ins.run(t.key, t.name, t.channel, t.subject, t.body);
   }
   {
     const ins = db.prepare('INSERT OR IGNORE INTO templates (key, name, channel, subject, body) VALUES (?,?,?,?,?)');

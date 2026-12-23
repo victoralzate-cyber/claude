@@ -1,5 +1,6 @@
 // API for compliance dates, lead assignment, duplicates, push notifications, agenda, commissions,
 // NPS survey, conditions board and marketing cost per source.
+import { busyBetween } from '../calsync.js';
 import { db, audit, getSettings } from '../db.js';
 import { requireUser } from '../auth.js';
 import { checkRef } from '../crypto.js';
@@ -106,7 +107,7 @@ export default async function proRoutes(app) {
         if (l[k] && l[k] >= d1 && l[k] <= d2) dates.push({ date: l[k], kind: k, label, loan_id: l.id, number: l.number, name: `${l.first_name} ${l.last_name || ''}`.trim() });
       }
     }
-    return { appointments: appts, dates, kinds: APPT_KINDS };
+    return { appointments: appts, dates, kinds: APPT_KINDS, busy: busyBetween(from, to, req.user.id, mine) };
   });
   const apptFields = (d) => ({
     title: clip(d.title, 140), kind: APPT_KINDS[d.kind] ? d.kind : 'call', starts_at: toUtc(d.starts_at), duration_min: Math.min(600, Math.max(5, Math.round(Number(d.duration_min) || 30))),

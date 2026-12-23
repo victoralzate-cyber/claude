@@ -1,9 +1,10 @@
-// Reportes → velocidad de respuesta y retorno por fuente (gasto de marketing).
+// Speed to lead, my devices, licenses per Loan Officer and system status.
 import { db, audit } from '../db.js';
 import { listLicenses, saveLicense, deleteLicense, loanLicenseCheck, expiringLicenses } from '../licenses.js';
 import { systemStatus } from '../status.js';
+import { STAGE_PACK, STAGE_PACK_TEMPLATES, STAGES } from '../domain.js';
 import { requireUser } from '../auth.js';
-import { speedReport, roiBySource, spendList, saveSpend, deleteSpend } from '../insights.js';
+import { speedReport } from '../insights.js';
 
 const STAFF = requireUser();
 const MANAGERS = requireUser(['admin', 'lo']);
@@ -22,20 +23,6 @@ export default async function insightsRoutes(app) {
     const mine = req.query.scope === 'mine' || !['admin', 'lo'].includes(req.user.role);
     return { from, to, ...speedReport(from, to, mine ? req.user.id : null) };
   });
-  app.get('/api/insights/roi', { preHandler: MANAGERS }, async (req) => {
-    const [from, to] = range(req.query || {});
-    return { from, to, ...roiBySource(from, to), spend: spendList(from.slice(0, 7), to.slice(0, 7)) };
-  });
-  app.put('/api/marketing-spend', { preHandler: MANAGERS }, async (req, reply) => {
-    try { saveSpend(req.body || {}, req.user.id); } catch (e) { return reply.code(400).send({ error: e.message }); }
-    audit(req, 'update', 'marketing_spend', null, { month: req.body?.month, source: req.body?.source });
-    return { ok: true };
-  });
-  app.delete('/api/marketing-spend/:id', { preHandler: MANAGERS }, async (req) => {
-    deleteSpend(req.params.id); audit(req, 'delete', 'marketing_spend', Number(req.params.id));
-    return { ok: true };
-  });
-
   // ---------- my devices (new-device alerts)
   app.get('/api/me/devices', { preHandler: STAFF }, async (req) => db.prepare('SELECT id, label, ip, first_seen, last_seen FROM user_devices WHERE user_id = ? ORDER BY last_seen DESC').all(req.user.id));
   app.delete('/api/me/devices/:id', { preHandler: STAFF }, async (req) => {
@@ -74,4 +61,20 @@ export default async function insightsRoutes(app) {
 
   // ---------- system status (admins)
   app.get('/api/system/status', { preHandler: ADMIN }, async () => systemStatus());
+
+  // ---------- stage update pack (client + Realtor messages at each stage)
+  const covered = (p) => db.prepare("SELECT 1 FROM automations WHERE stage = ? AND action = 'message' AND template = ? AND (recipient = ? OR recipient = 'both' OR (? = 'both' AND recipient IN ('borrower','realtor')))")
+    .get(p.stage, p.template, p.to, p.to);
+  const packMissing = () => STAGE_PACK.filter((p) => !covered(p)).map((p) => ({ ...p, stage_name: STAGES.find((s) => s.key === p.stage)?.name || p.stage,
+    template_name: (STAGE_PACK_TEMPLATES.find((t) => t.key === p.template) || db.prepare('SELECT name FROM templates WHERE key = ?').get(p.template) || {}).name || p.template }));
+  app.get('/api/automations/stage-pack', { preHandler: MANAGERS }, async () => ({ missing: packMissing(), total: STAGE_PACK.length }));
+  app.post('/api/automations/stage-pack', { preHandler: MANAGERS }, async (req) => {
+    const insT = db.prepare('INSERT OR IGNORE INTO templates (key, name, channel, subject, body) VALUES (?,?,?,?,?)');
+    for (const t of STAGE_PACK_TEMPLATES) insT.run(t.key, t.name, t.channel, t.subject, t.body);
+    const insA = db.prepare("INSERT INTO automations (stage, action, title, days, template, recipient) VALUES (?, 'message', NULL, 0, ?, ?)");
+    const missing = packMissing();
+    for (const p of missing) insA.run(p.stage, p.template, p.to);
+    audit(req, 'install', 'stage_pack', null, { added: missing.length });
+    return { added: missing.length };
+  });
 }

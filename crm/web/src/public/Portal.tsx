@@ -15,8 +15,11 @@ const T = {
   en: { hi: 'Hi', status: 'Your loan status', docs: 'Documents we need', docsDone: 'We have everything we need! We will let you know if anything else comes up.', upload: 'Upload', uploading: 'Uploading…', received: 'Received', approved: 'Approved', review: 'In review', needed: 'Needed', rejected: 'Need a new one', secure: 'Your files are encrypted and only your loan team can see them.', team: 'Your team', loan: 'Loan', amount: 'Amount', closing: 'Estimated closing', property: 'Property', done: 'file(s) sent. Thank you!', tip: 'You can take a photo with your phone or upload a PDF.', other: 'Send another document', closed: 'Congratulations! Your loan has closed. 🏡', invalid: 'This link is invalid or expired. Please contact your Loan Officer.', sign: 'Documents to sign', signBtn: 'Review & sign', signed: 'Signed', signTitle: 'Electronic signature', fullName: 'Your full legal name', consent: 'I agree to sign this document electronically and that my electronic signature is as valid as my handwritten signature.', submitSign: 'Sign document', clear: 'Clear', hint: 'Sign here with your finger or mouse', signedOk: 'Document signed! Thank you.', chat: 'Messages with your team', chatPh: 'Type your question or message…', send: 'Send', chatEmpty: 'Have a question? Write to us here and we will reply soon.', you: 'You' },
 };
 
+import { InstallButton, usePortalManifest } from '../lib/install';
+
 export default function Portal() {
   const { token } = useParams();
+  usePortalManifest(`/p/${token}`);
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['portal', token], queryFn: () => api.get(`/api/portal/${token}`), retry: false, refetchInterval: 30_000 });
   const [lang, setLang] = useState<'es' | 'en' | null>(null);
   const [busy, setBusy] = useState<number | 'other' | null>(null);
@@ -56,6 +59,7 @@ export default function Portal() {
           <p className="text-gold-300">{t.hi}, {data.borrower.first_name} 👋</p>
           <h1 className="mt-1 text-[32px] leading-tight font-extrabold">{loan.status === 'closed' ? t.closed : (L === 'en' ? loan.stage_en : loan.stage)}</h1>
           <p className="mt-2 text-sm text-stone-400">{t.loan} {loan.number} · {loan.program}</p>
+          <InstallButton className="mx-auto mt-4" label={L === 'en' ? 'Install on my phone' : 'Instalar en mi celular'} dark />
         </div>
       </header>
 

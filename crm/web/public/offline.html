@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#03002e" />
+<title>Sin conexión</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #03002e; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; text-align: center; }
+  main { max-width: 340px; padding: 24px; }
+  img { width: 72px; height: 72px; border-radius: 16px; }
+  h1 { font-size: 22px; margin: 18px 0 8px; }
+  p { color: #c7c9e8; line-height: 1.5; margin: 0 0 20px; }
+  button { background: #d4a72c; color: #03002e; border: 0; border-radius: 10px; padding: 12px 20px; font-weight: 700; font-size: 15px; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <img src="/brand/icon-192.png" alt="" onerror="this.remove()" />
+  <h1>Sin conexión a internet</h1>
+  <p>Revisa tu señal o Wi-Fi. Por seguridad, la información de los clientes no se guarda en el teléfono: necesitas conexión para verla.<br /><br /><span lang="en">You're offline. Check your connection and try again.</span></p>
+  <button type="button" onclick="location.reload()">Reintentar</button>
+</main>
+</body>
+</html>

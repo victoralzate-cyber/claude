@@ -8,7 +8,7 @@ import { api, qs } from '../lib/api';
 import { money } from '../lib/format';
 import { Button, Card, CardHeader, Field, Input, PageLoader, Stat, Empty } from '../components/ui';
 import { PageHeader } from '../components/bits';
-import { SpeedReport, RoiReport } from '../components/Insights';
+import { SpeedReport } from '../components/Insights';
 
 const PRESETS: [string, () => [string, string]][] = [
   ['Este mes', () => { const d = new Date(); return [`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`, local(d)]; }],
@@ -111,7 +111,7 @@ export default function Reports() {
             <GroupTable title="Por Loan Officer" rows={data.byLo} />
           </div>
           <SpeedReport from={from} to={to} />
-          <RoiReport from={from} to={to} />
+          <p className="no-print mt-4 text-sm text-stone-500">¿Cuánto te cuesta cada lead y cada cierre por fuente? Registra tu gasto en <a href="/control?t=marketing" className="font-medium text-gold-700 hover:underline">Control → Costo por fuente</a>.</p>
           {data.lost.length > 0 && (
             <Card className="mt-6">
               <CardHeader title="Motivos de pérdida" />

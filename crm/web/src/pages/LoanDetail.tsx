@@ -15,6 +15,7 @@ import { LicenseBanner } from '../components/Ops';
 import { ComplianceCard, ApptButton } from '../components/LoanPro';
 import { AiFileButton, MismoButton, AiReviewButton } from '../components/ai';
 import { CallNotesButton } from '../components/CallNotes';
+import { CallButton } from '../components/Calls';
 import { CreditPlanCard } from './GrowthPlus';
 import type { Loan, Item, FileRec, Task, Activity, Partner, Template, Borrower } from '../lib/types';
 import { useBrand, brandLine } from '../lib/brand';
@@ -93,6 +94,7 @@ export default function LoanDetail() {
           <div className="flex flex-wrap items-center gap-2">
             {b.phone && <a href={`tel:${b.phone}`}><Button icon={<Phone className="size-4" />} size="sm">Llamar</Button></a>}
             {waLink(b.phone) && <a href={waLink(b.phone)!} target="_blank" rel="noreferrer"><Button icon={<MessageCircle className="size-4" />} size="sm">WhatsApp</Button></a>}
+            <CallButton loanId={l.id} phone={b.phone} onDone={refresh} />
             <CallNotesButton loanId={l.id} onDone={refresh} />
             <Button size="sm" icon={<Link2 className="size-4" />} onClick={() => copyText(data.portalUrl, toast)}>Link del portal</Button>
             <Link to={`/loans/${l.id}/letter`}><Button size="sm" variant="gold" icon={<FileText className="size-4" />}>Carta pre-aprobación</Button></Link>

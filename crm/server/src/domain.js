@@ -105,6 +105,34 @@ export const PARTNER_TYPES = { realtor: 'Realtor', title: 'Title / Escrow', insu
 export const ROLES = { admin: 'Administrador', lo: 'Loan Officer', processor: 'Processor', assistant: 'Asistente' }; // The website is managed from its own panel (/web/panel) with separate users.
 export const LOST_REASONS = ['No califica (crédito)', 'No califica (ingresos)', 'Se fue con otro lender', 'Dejó de responder', 'Decidió esperar', 'No encontró propiedad', 'Otro'];
 
+// Stage update pack: a short message to the client (and the Realtor) at each main stage, so nobody has to ask
+// "¿cómo va mi préstamo?". No rates, payments or approval promises (Reg Z / UDAAP). Installed from Ajustes → Automatizaciones.
+export const STAGE_PACK_TEMPLATES = [
+  { key: 'st_application', name: 'Etapa: aplicación recibida', channel: 'any', subject: 'Recibimos tu aplicación, {nombre}',
+    body: '¡Hola {nombre}! Recibimos tu aplicación ✅. Ahora revisamos tu información y te digo qué sigue. Lo que falta por subir:\n{documentos_pendientes}\n\nTu portal seguro: {portal}\n— {lo_nombre}' },
+  { key: 'st_contract', name: 'Etapa: bajo contrato (cliente)', channel: 'any', subject: '🎉 ¡Felicidades por tu contrato, {nombre}!',
+    body: '¡Felicidades, {nombre}! 🎉 Ya estás bajo contrato en {direccion}. Próximos pasos: abrimos tu expediente, ordenamos el avalúo y el título, y te pido los documentos que falten. Fecha estimada de cierre: {fecha_cierre}.\n\nTu portal: {portal}\n— {lo_nombre}' },
+  { key: 'st_processing', name: 'Etapa: en proceso (cliente)', channel: 'any', subject: 'Tu préstamo está en proceso',
+    body: 'Hola {nombre}, tu préstamo ya está en proceso 📂. Estamos preparando el expediente para underwriting. Si te pedimos algo, súbelo a tu portal lo antes posible para no retrasar el cierre: {portal}\n— {lo_nombre}' },
+  { key: 'st_conditional', name: 'Etapa: aprobación condicional (cliente)', channel: 'any', subject: 'Aprobación condicional: faltan unos detalles',
+    body: '¡Buenas noticias, {nombre}! 👏 Tu préstamo tiene aprobación condicional. Faltan estos puntos para el Clear to Close:\n{documentos_pendientes}\n\nSúbelos aquí: {portal}\n— {lo_nombre}' },
+  { key: 'st_closed_realtor', name: 'Etapa: cerrado (Realtor)', channel: 'any', subject: '🏡 Cerramos: {nombre_completo}',
+    body: '¡Cerramos el préstamo de {nombre_completo} ({direccion})! 🏡 Gracias por el trabajo en equipo, {realtor}. Para tu próximo cliente, aquí estoy. — {lo_nombre} · {lo_telefono}' },
+];
+export const STAGE_PACK = [
+  { stage: 'application', template: 'st_application', to: 'borrower' },
+  { stage: 'preapproved', template: 'preapproved', to: 'borrower' },
+  { stage: 'contract', template: 'st_contract', to: 'borrower' },
+  { stage: 'contract', template: 'milestone', to: 'realtor' },
+  { stage: 'processing', template: 'st_processing', to: 'borrower' },
+  { stage: 'underwriting', template: 'milestone', to: 'both' },
+  { stage: 'conditional', template: 'st_conditional', to: 'borrower' },
+  { stage: 'conditional', template: 'milestone', to: 'realtor' },
+  { stage: 'ctc', template: 'ctc', to: 'both' },
+  { stage: 'closed', template: 'closed', to: 'borrower' },
+  { stage: 'closed', template: 'st_closed_realtor', to: 'realtor' },
+];
+
 // Default automations: what happens when a loan enters a stage.
 export const DEFAULT_AUTOMATIONS = [
   { stage: 'lead', action: 'task', title: 'Contactar al lead (meta: menos de 5 minutos)', days: 0 },

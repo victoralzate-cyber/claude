@@ -22,9 +22,9 @@ export function CallNotesButton({ loanId, onDone }: { loanId: number; onDone: ()
   </>;
 }
 
-function CallNotesModal({ loanId, onClose, onDone }: { loanId: number; onClose: () => void; onDone: () => void }) {
+export function CallNotesModal({ loanId, onClose, onDone, initialText = '' }: { loanId: number; onClose: () => void; onDone: () => void; initialText?: string }) {
   const toast = useToast();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialText);
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<Analysis | null>(null);
   const [summary, setSummary] = useState('');

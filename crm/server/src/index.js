@@ -35,6 +35,9 @@ import socialRoutes from './routes/social.js';
 import brandRoutes from './routes/brand.js';
 import tvreBotRoutes from './routes/tvrebot.js';
 import insightsRoutes from './routes/insights.js';
+import voiceRoutes from './routes/voice.js';
+import calendarRoutes from './routes/calendar.js';
+import { startCalendarScheduler } from './calsync.js';
 import { startBotScheduler } from './tvrebot.js';
 import { brand, brandAsset } from './brand.js';
 import { startSocialScheduler, mediaFile } from './social.js';
@@ -81,10 +84,19 @@ export async function build() {
   });
   app.get('/manifest.webmanifest', async (req, reply) => {
     const b = brand();
+    // Client portal (/p/…) and Realtor portal (/r/…) install as their own app that opens on that page.
+    const start = /^\/(p|r)\/[A-Za-z0-9_-]{8,80}$/.test(String(req.query?.start || '')) ? String(req.query.start) : null;
+    const icons = [{ src: '/brand/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: '/brand/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/brand/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }];
+    const app = start ? {
+      id: start, name: `${b.company} · ${start.startsWith('/p/') ? 'Mi préstamo' : 'Portal Realtor'}`, short_name: start.startsWith('/p/') ? 'Mi préstamo' : 'Portal Realtor',
+      description: start.startsWith('/p/') ? 'Sigue tu préstamo, sube documentos y firma' : 'Tus clientes, cartas y material', start_url: start, scope: start,
+    } : {
+      id: '/', name: `${b.company} · CRM`, short_name: `${b.company.length > 12 ? b.prefix : b.company} CRM`, description: `Centro de operaciones de ${b.company}`, start_url: '/', scope: '/',
+      shortcuts: [{ name: 'Mi día', url: '/' }, { name: 'Inbox', url: '/inbox' }, { name: 'Agenda', url: '/agenda' }, { name: 'Tareas', url: '/tasks' }],
+    };
     return reply.header('Cache-Control', 'no-cache').type('application/manifest+json').send(JSON.stringify({
-      name: `${b.company} · CRM`, short_name: `${b.company.length > 12 ? b.prefix : b.company} CRM`, description: `Centro de operaciones de ${b.company}`,
-      start_url: '/', scope: '/', display: 'standalone', background_color: '#03002e', theme_color: '#03002e', lang: 'es',
-      icons: [{ src: '/brand/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' }, { src: '/brand/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
+      ...app, display: 'standalone', orientation: 'portrait-primary', background_color: '#03002e', theme_color: '#03002e', lang: 'es', icons,
     }));
   });
   // Brand assets are embedded in emails, so they must be loadable cross-origin.
@@ -112,6 +124,8 @@ export async function build() {
   await app.register(brandRoutes);
   await app.register(tvreBotRoutes);
   await app.register(insightsRoutes);
+  await app.register(voiceRoutes);
+  await app.register(calendarRoutes);
   await app.register(campaignRoutes);
   await app.register(proRoutes);
   await app.register(flowRoutes);
@@ -228,6 +242,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   startProScheduler();
   startFlowScheduler();
   startAlertScheduler();
+  startCalendarScheduler();
   startTvreScheduler();
   startBotScheduler();
   startWebinarScheduler();

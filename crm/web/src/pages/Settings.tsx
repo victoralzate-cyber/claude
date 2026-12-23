@@ -10,8 +10,8 @@ import { Badge, Button, Card, CardHeader, Field, Input, Modal, PageLoader, Selec
 import { PageHeader } from '../components/bits';
 import BrandSettings from './BrandSettings';
 import TvreBotSettings from '../components/TvreBot';
-import { DevicesCard, SecurityPolicyCard, LicensesPanel, SystemStatus } from '../components/Ops';
-import { BadgeCheck, Activity } from 'lucide-react';
+import { DevicesCard, SecurityPolicyCard, LicensesPanel, SystemStatus, CalendarSync, StagePackCard } from '../components/Ops';
+import { BadgeCheck, Activity, CalendarDays } from 'lucide-react';
 import { useAi, AiInboxSettings } from '../components/ai';
 import type { Automation, Template, User as U } from '../lib/types';
 
@@ -23,6 +23,7 @@ export default function Settings() {
   const nav = [
     { to: 'profile', label: 'Mi perfil', icon: User, show: true },
     { to: 'security', label: 'Seguridad', icon: Shield, show: true },
+    { to: 'calendar', label: 'Calendario', icon: CalendarDays, show: staff },
     { to: 'marca', label: 'Marca', icon: Sparkles, show: admin },
     { to: 'company', label: 'Empresa', icon: Building2, show: admin },
     { to: 'licenses', label: 'Licencias', icon: BadgeCheck, show: manager },
@@ -53,6 +54,7 @@ export default function Settings() {
             <Route index element={<Navigate to="profile" replace />} />
             <Route path="profile" element={<Profile />} />
             <Route path="security" element={<Security />} />
+            {staff && <Route path="calendar" element={<CalendarSync />} />}
             {admin && <Route path="marca" element={<BrandSettings />} />}
             {admin && <Route path="company" element={<Company />} />}
             {admin && <Route path="users" element={<UsersAdmin />} />}
@@ -518,6 +520,7 @@ export function Automations({ canEdit }: { canEdit: boolean }) {
   async function save() { await api.post('/api/automations', f); setF(null); refetch(); }
   if (!meta || !data) return <PageLoader />;
   return (
+    <>{canEdit && <StagePackCard />}
     <Card><CardHeader title="Automatizaciones" subtitle={<>Lo que pasa automáticamente cuando un préstamo entra a cada etapa del pipeline de Hipotecas. Los demás pipelines se configuran en <a href="/pipelines/ajustes" className="font-semibold text-gold-700 underline">Pipelines → Crear y configurar</a>.</>} action={canEdit && <Button size="sm" variant="primary" icon={<Plus className="size-4" />} onClick={() => setF({ stage: 'lead', action: 'task', days: 0, recipient: 'borrower' })}>Nueva regla</Button>} />
       <div className="divide-y divide-stone-100 border-t border-stone-100">
         {meta.stages.map((s) => {
@@ -556,7 +559,7 @@ export function Automations({ canEdit }: { canEdit: boolean }) {
           </>}
         </div>}
       </Modal>
-    </Card>
+    </Card></>
   );
 }
 

@@ -195,3 +195,82 @@ export function SystemStatus() {
     </div>
   );
 }
+
+// ---------------------------------------------------------------- calendar sync (Google / Outlook)
+type CalLink = { id: number; provider: string; email: string | null; last_sync_at: string | null; error: string | null };
+type CalData = { providers: Record<string, { label: string; configured: boolean; redirect: string }>; links: CalLink[] };
+export function CalendarSync() {
+  const { user } = useSession();
+  const toast = useToast();
+  const { data, refetch } = useQuery<CalData>({ queryKey: ['cal-links'], queryFn: () => api.get('/api/calendar/links') });
+  const [busy, setBusy] = useState(false);
+  const [msg] = useState(() => { const p = new URLSearchParams(location.search); return { ok: p.get('ok'), error: p.get('error') }; });
+  useEffect(() => { if (msg.ok || msg.error) history.replaceState(null, '', location.pathname); }, [msg]);
+  if (!data) return <PageLoader />;
+  async function sync() {
+    setBusy(true);
+    try { const r = await api.post('/api/calendar/sync'); const bad = r.results.filter((x: any) => !x.ok); bad.length ? toast(bad[0].error, 'error') : toast('Calendario sincronizado'); refetch(); }
+    catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
+  }
+  const none = !Object.values(data.providers).some((p) => p.configured);
+  return (
+    <div className="space-y-6">
+      {msg.ok && <p className="rounded-lg bg-teal-50 px-4 py-3 text-sm text-teal-800">✅ {data.providers[msg.ok]?.label} conectado. Tus citas del CRM ya se están copiando.</p>}
+      {msg.error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{msg.error}</p>}
+      <Card>
+        <CardHeader title="Sincronizar tu calendario" subtitle="Las citas que creas en el CRM aparecen en tu Google Calendar u Outlook (y se mueven o cancelan solas). Tus compromisos personales aparecen en Agenda como “Ocupado”, para no agendar encima. Se actualiza cada 10 minutos." />
+        <ul className="divide-y divide-stone-100 border-t border-stone-100">
+          {Object.entries(data.providers).map(([key, p]) => {
+            const link = data.links.find((l) => l.provider === key);
+            return (
+              <li key={key} className="flex flex-wrap items-center gap-3 px-5 py-4 text-sm">
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">{p.label}</div>
+                  <div className="text-xs text-stone-500">{!p.configured ? 'El administrador debe activarlo (ver abajo).' : link ? `Conectado${link.email ? ` como ${link.email}` : ''} · última sincronización ${link.last_sync_at ? relTime(link.last_sync_at) : 'pendiente'}` : 'No conectado'}</div>
+                  {link?.error && <div className="mt-1 text-xs text-red-600">Error: {link.error}. Si sigue, desconecta y vuelve a conectar.</div>}
+                </div>
+                {p.configured && (link
+                  ? <><Button size="sm" disabled={busy} icon={<RefreshCw className={`size-4 ${busy ? 'animate-spin' : ''}`} />} onClick={sync}>Sincronizar ahora</Button>
+                    <Button size="sm" variant="subtle" onClick={async () => { await api.del(`/api/calendar/links/${key}`); refetch(); toast('Desconectado'); }}>Desconectar</Button></>
+                  : <a href={`/api/calendar/connect/${key}`}><Button size="sm" variant="primary">Conectar</Button></a>)}
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+      {user!.role === 'admin' && (
+        <Card>
+          <CardHeader title="Activación (solo administrador, una vez)" subtitle={none ? 'Ninguno está activo todavía.' : 'Para activar el que falta:'} />
+          <div className="space-y-3 px-5 pb-5 text-sm text-stone-700">
+            <p><b>Google:</b> en Google Cloud Console crea un proyecto, activa “Google Calendar API”, configura la pantalla de consentimiento y crea un “ID de cliente OAuth” tipo <i>Aplicación web</i> con este URI de redirección:</p>
+            <code className="block truncate rounded bg-stone-100 px-2 py-1 text-xs">{data.providers.google.redirect}</code>
+            <p>Luego en Easypanel → Entorno agrega <b>GOOGLE_CLIENT_ID</b> y <b>GOOGLE_CLIENT_SECRET</b> e Implementar.</p>
+            <p><b>Outlook / Microsoft 365:</b> en portal.azure.com → App registrations → New registration (cuentas de cualquier organización y personales), con este URI de redirección (Web):</p>
+            <code className="block truncate rounded bg-stone-100 px-2 py-1 text-xs">{data.providers.microsoft.redirect}</code>
+            <p>En “Certificates &amp; secrets” crea un secreto. En Entorno agrega <b>MS_CLIENT_ID</b> y <b>MS_CLIENT_SECRET</b> e Implementar.</p>
+            <p className="text-xs text-stone-500">Los secretos van solo en Entorno, nunca en un chat ni en una captura.</p>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- stage update pack
+export function StagePackCard() {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const { data, refetch } = useQuery<{ missing: { stage: string; stage_name: string; template_name: string; to: string }[]; total: number }>({ queryKey: ['stage-pack'], queryFn: () => api.get('/api/automations/stage-pack') });
+  if (!data || !data.missing.length) return null;
+  const TO: Record<string, string> = { borrower: 'cliente', realtor: 'Realtor', both: 'cliente y Realtor' };
+  return (
+    <Card className="mb-6 border-gold-200 bg-gold-50/60 p-4">
+      <p className="font-semibold text-ink-900">Paquete de actualizaciones por etapa</p>
+      <p className="mt-1 text-sm text-stone-600">Un mensaje corto al cliente y al Realtor en cada etapa importante, para que nadie tenga que preguntar “¿cómo va?”. Sin tasas ni pagos (Reg Z). Faltan {data.missing.length} de {data.total}:</p>
+      <ul className="mt-2 grid gap-1 text-sm text-stone-700 sm:grid-cols-2">{data.missing.map((m) => <li key={m.stage + m.template_name + m.to}>• {m.stage_name} → {m.template_name} ({TO[m.to]})</li>)}</ul>
+      <div className="mt-3 text-right"><Button variant="primary" onClick={async () => {
+        const r = await api.post('/api/automations/stage-pack'); toast(`${r.added} actualizaciones agregadas. Puedes editar cada texto en Plantillas.`); refetch(); qc.invalidateQueries({ queryKey: ['automations'] }); qc.invalidateQueries({ queryKey: ['templates'] });
+      }}>Agregar las que faltan</Button></div>
+    </Card>
+  );
+}

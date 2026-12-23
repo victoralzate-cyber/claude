@@ -1,4 +1,4 @@
-// Speed to lead (minutes until a person on the team first contacts a new lead) and return on marketing spend by lead source.
+// Speed to lead: minutes until a person on the team first contacts a new lead. (Cost and ROI per source live in Control → Costo por fuente.)
 import { db } from './db.js';
 
 const ms = (t) => (t ? new Date(String(t).replace(' ', 'T') + (String(t).includes('Z') ? '' : 'Z')).getTime() : null);
@@ -51,37 +51,4 @@ export function speedReport(from, to, loId = null) {
     waiting: rows.filter((r) => r.minutes == null).sort((a, b) => b.waiting - a.waiting).slice(0, 10),
     slowest: rows.filter((r) => r.minutes != null).sort((a, b) => b.minutes - a.minutes).slice(0, 10),
   };
-}
-
-// ---------------------------------------------------------------- marketing spend
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-export const spendList = (from = '0000-01', to = '9999-12') => db.prepare('SELECT * FROM marketing_spend WHERE month BETWEEN ? AND ? ORDER BY month DESC, source').all(from, to);
-export function saveSpend({ month, source, amount, notes = null }, userId = null) {
-  const src = String(source || '').trim().slice(0, 80);
-  if (!MONTH.test(String(month || '')) || !src) throw new Error('Mes (AAAA-MM) y fuente son obligatorios');
-  const amt = Math.max(0, Math.round(Number(amount) * 100) / 100 || 0);
-  db.prepare(`INSERT INTO marketing_spend (month, source, amount, notes, created_by) VALUES (?,?,?,?,?)
-    ON CONFLICT(month, source) DO UPDATE SET amount = excluded.amount, notes = excluded.notes`).run(month, src, amt, notes ? String(notes).slice(0, 300) : null, userId);
-}
-export const deleteSpend = (id) => db.prepare('DELETE FROM marketing_spend WHERE id = ?').run(Number(id));
-
-/**
- * Return by source for a date range: leads, funded loans, volume, revenue, spend, cost per lead, cost per funded loan and ROI.
- * Spend counts every month that touches the range; sources match case-insensitively.
- */
-export function roiBySource(from, to) {
-  const loans = db.prepare(`SELECT COALESCE(NULLIF(TRIM(source), ''), 'Sin dato') AS source, status, amount, comp_bps, funded_date, created_at FROM loans WHERE date(created_at) BETWEEN ? AND ?`).all(from, to);
-  const funded = db.prepare(`SELECT COALESCE(NULLIF(TRIM(source), ''), 'Sin dato') AS source, amount, comp_bps FROM loans WHERE status = 'closed' AND funded_date BETWEEN ? AND ?`).all(from, to);
-  const spend = db.prepare('SELECT source, SUM(amount) amount FROM marketing_spend WHERE month BETWEEN ? AND ? GROUP BY lower(source)').all(from.slice(0, 7), to.slice(0, 7));
-  const map = {};
-  const row = (k) => (map[k.toLowerCase()] ??= { source: k, leads: 0, funded: 0, volume: 0, revenue: 0, spend: 0 });
-  for (const l of loans) row(l.source).leads++;
-  for (const l of funded) { const r = row(l.source); r.funded++; r.volume += l.amount || 0; r.revenue += l.amount && l.comp_bps ? (l.amount * l.comp_bps) / 1e4 : 0; }
-  for (const s of spend) row(s.source).spend += s.amount || 0;
-  const out = Object.values(map).map((r) => ({
-    ...r, cpl: r.spend && r.leads ? r.spend / r.leads : null, cpf: r.spend && r.funded ? r.spend / r.funded : null,
-    roi: r.spend ? Math.round(((r.revenue - r.spend) / r.spend) * 100) : null,
-  })).sort((a, b) => b.spend - a.spend || b.leads - a.leads);
-  const tot = out.reduce((t, r) => ({ leads: t.leads + r.leads, funded: t.funded + r.funded, volume: t.volume + r.volume, revenue: t.revenue + r.revenue, spend: t.spend + r.spend }), { leads: 0, funded: 0, volume: 0, revenue: 0, spend: 0 });
-  return { rows: out, totals: { ...tot, cpl: tot.spend && tot.leads ? tot.spend / tot.leads : null, cpf: tot.spend && tot.funded ? tot.spend / tot.funded : null, roi: tot.spend ? Math.round(((tot.revenue - tot.spend) / tot.spend) * 100) : null } };
 }

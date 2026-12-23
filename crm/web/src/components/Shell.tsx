@@ -10,6 +10,7 @@ import { Avatar, Button, useToast } from './ui';
 import { Logo, Mark } from './Brand';
 import NewLoanModal from './NewLoanModal';
 import AlertBell from './AlertBell';
+import { InstallButton } from '../lib/install';
 import HelpPanel, { searchHelp } from './Help';
 import { useBrand } from '../lib/brand';
 import { SetupWizard } from '../pages/BrandSettings';
@@ -96,6 +97,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           <Globe className="size-[18px] text-gold-300/80" /><span className="flex-1 text-left">Panel de la web</span><ExternalLink className="size-3.5 opacity-60" />
         </button>
       )}
+      <InstallButton dark className="mt-2 w-full shrink-0" label="Instalar app en este equipo" />
       <div className="relative mt-3 shrink-0 rounded-xl border border-white/10 bg-white/[0.04] p-3">
         <div className="flex items-center gap-3">
           <Avatar name={user!.name} size="sm" />

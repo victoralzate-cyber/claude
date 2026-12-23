@@ -10,7 +10,8 @@ import { PageHeader } from '../components/bits';
 
 type Appt = { id: number; title: string; kind: string; kind_label: string; starts_at: string; duration_min: number; location?: string; notes?: string; status: string; loan_id?: number; user_id?: number; user_name?: string; first_name?: string; last_name?: string; phone?: string; number?: string; remind_client: number };
 type KeyDate = { date: string; kind: string; label: string; loan_id: number; number: string; name: string };
-type Data = { appointments: Appt[]; dates: KeyDate[]; kinds: Record<string, string> };
+type Busy = { id: number; title: string; starts_at: string; ends_at: string; user_name: string; provider: string };
+type Data = { appointments: Appt[]; dates: KeyDate[]; kinds: Record<string, string>; busy?: Busy[] };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -38,6 +39,7 @@ export default function Agenda() {
   if (!data) return <PageLoader />;
   const byDay = (d: string) => data.appointments.filter((a) => ymd(toLocal(a.starts_at)) === d);
   const datesOn = (d: string) => data.dates.filter((x) => x.date === d);
+  const busyOn = (d: string) => (data.busy || []).filter((b) => ymd(toLocal(b.starts_at)) === d);
   const today = ymd(new Date());
   const list = byDay(day);
   const loanRows: any[] = loans.data?.loans || loans.data?.rows || (Array.isArray(loans.data) ? loans.data : []);
@@ -54,7 +56,8 @@ export default function Agenda() {
     <div className="mx-auto max-w-[1200px]">
       <PageHeader title="Agenda" subtitle="Tus citas y las fechas clave de cada préstamo (cierres, avalúos, locks y contingencias). Al cliente le llega un recordatorio el día antes."
         actions={<>
-          <Button icon={<Link2 className="size-4" />} onClick={async () => setCal((await api.get('/api/calendar/link')).url)}>Ver en Google Calendar</Button>
+          <Link to="/settings/calendar"><Button icon={<CalendarDays className="size-4" />}>Sincronizar Google / Outlook</Button></Link>
+          <Button icon={<Link2 className="size-4" />} onClick={async () => setCal((await api.get('/api/calendar/link')).url)}>Enlace de solo lectura</Button>
           <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setEdit({ kind: 'call', at: newAt(day), duration_min: 30, remind_client: 1, user_id: user!.id })}>Nueva cita</Button></>} />
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <Card className="p-4">
@@ -76,6 +79,7 @@ export default function Agenda() {
                   <div className="space-y-0.5">
                     {a.slice(0, 2).map((x) => <div key={x.id} className={clsx('truncate rounded px-1 py-0.5', x.status === 'cancelled' ? 'bg-stone-100 text-stone-400 line-through' : 'bg-brand-navy/90 text-white')}>{timeOf(x.starts_at)} {x.title}</div>)}
                     {kd.slice(0, 2).map((x) => <div key={x.kind + x.loan_id} className={clsx('hidden truncate rounded px-1 py-0.5 sm:block', DATE_TONE[x.kind])}>{x.label}: {x.name.split(' ')[0]}</div>)}
+                    {busyOn(k).length > 0 && <div className="hidden truncate rounded border border-dashed border-stone-300 px-1 py-0.5 text-stone-500 sm:block">{busyOn(k).length} ocupado{busyOn(k).length > 1 ? 's' : ''}</div>}
                     {a.length + kd.length > 4 && <div className="text-[10px] text-stone-500">+{a.length + kd.length - 4} más</div>}
                     {kd.length > 0 && <div className="flex gap-0.5 sm:hidden">{kd.map((x) => <span key={x.kind + x.loan_id} className={clsx('size-1.5 rounded-full', DATE_TONE[x.kind].split(' ')[0])} />)}</div>}
                   </div>
@@ -105,7 +109,12 @@ export default function Agenda() {
                   <Button size="sm" icon={<X className="size-3.5" />} onClick={() => setStatus(a, 'cancelled')}>Cancelar</Button>
                 </div>}
               </div>))}
-            {!list.length && !datesOn(day).length && <Empty icon={<CalendarDays className="size-6" />} title="Día libre" text="No hay citas ni fechas clave." />}
+            {busyOn(day).map((b) => (
+              <div key={'b' + b.id} className="rounded-lg border border-dashed border-stone-300 px-3 py-2 text-sm text-stone-600" title={`Desde ${b.provider === 'google' ? 'Google Calendar' : 'Outlook'}`}>
+                <strong>{timeOf(b.starts_at)} – {timeOf(b.ends_at)}</strong> · {b.title || 'Ocupado'}{!mine ? ` · ${b.user_name}` : ''} <span className="text-xs text-stone-400">({b.provider === 'google' ? 'Google' : 'Outlook'})</span>
+              </div>
+            ))}
+            {!list.length && !datesOn(day).length && !busyOn(day).length && <Empty icon={<CalendarDays className="size-6" />} title="Día libre" text="No hay citas ni fechas clave." />}
           </div>
         </Card>
       </div>
