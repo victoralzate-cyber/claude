@@ -89,7 +89,6 @@ export default function LoanDetail() {
               {l.property_address && <span>{l.property_address}{l.property_city ? `, ${l.property_city}` : ''}{l.property_state ? ` ${l.property_state}` : ''}</span>}
             </div>
             {l.status === 'lost' && <p className="mt-2 text-sm text-red-700">Perdido{l.lost_reason ? `: ${l.lost_reason}` : ''}</p>}
-            {l.property_state && licensed(meta).length > 0 && !licensed(meta).includes(l.property_state.toUpperCase()) && <p className="mt-2 rounded-lg bg-red-50 px-3 py-1.5 text-sm font-medium text-red-800">⚠️ La propiedad está en {l.property_state}: no está entre tus estados con licencia ({licensed(meta).join(', ')}). Refiérelo o confirma con compliance.</p>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {b.phone && <a href={`tel:${b.phone}`}><Button icon={<Phone className="size-4" />} size="sm">Llamar</Button></a>}
@@ -350,7 +349,6 @@ function suggestType(meta: any, l: any) {
   if (['bankstatement', 'p1099'].includes(l.program)) return 'E';
   return 'A';
 }
-const licensed = (meta: any): string[] => String(meta?.settings?.licensed_states ?? 'GA,FL,NC,TN').toUpperCase().split(/[\s,]+/).filter((x) => /^[A-Z]{2}$/.test(x));
 function lenderHint(meta: any, f: any) {
   const x = meta?.lenders?.find((y: any) => y.name.toLowerCase() === String(f.lender || '').toLowerCase());
   if (!x) return 'Elige del catálogo (Ajustes → Lenders) o escribe uno';

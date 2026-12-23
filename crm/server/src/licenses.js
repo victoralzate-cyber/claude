@@ -2,9 +2,10 @@
 // the company list (Ajustes → Empresa → licensed_states) applies, as before.
 import { db, getSettings } from './db.js';
 
-const today = () => new Date().toISOString().slice(0, 10);
+// Today in the office time zone (Ajustes → reminder_tz), so "vence en N días" matches what people see
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: getSettings().reminder_tz || 'America/New_York' }).format(new Date());
 const STATE = /^[A-Z]{2}$/;
-const companyStates = () => String(getSettings().licensed_states ?? 'FL').toUpperCase().split(/[\s,]+/).filter((x) => STATE.test(x));
+const companyStates = () => String(getSettings().licensed_states ?? 'GA,FL,NC,TN').toUpperCase().split(/[\s,]+/).filter((x) => STATE.test(x));
 
 export const listLicenses = (userId = null) => db.prepare(`SELECT ul.*, u.name AS user_name, u.nmls AS user_nmls FROM user_licenses ul JOIN users u ON u.id = ul.user_id
   WHERE (? IS NULL OR ul.user_id = ?) ORDER BY u.name, ul.kind DESC, ul.state`).all(userId, userId);
@@ -42,7 +43,7 @@ export function loanLicenseCheck(loanId) {
 
 /** Licenses that expire within `days` (or already expired), for alerts and the licenses page. */
 export function expiringLicenses(days = 60, userId = null) {
-  const lim = new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
+  const lim = new Date(Date.parse(today() + 'T12:00:00Z') + days * 864e5).toISOString().slice(0, 10);
   return db.prepare(`SELECT ul.*, u.name AS user_name FROM user_licenses ul JOIN users u ON u.id = ul.user_id
     WHERE u.active = 1 AND ul.expires IS NOT NULL AND ul.expires <= ? AND (? IS NULL OR ul.user_id = ?) ORDER BY ul.expires`).all(lim, userId, userId)
     .map((r) => ({ ...r, days: Math.round((new Date(r.expires + 'T12:00:00Z') - new Date(today() + 'T12:00:00Z')) / 864e5) }));

@@ -1,0 +1,44 @@
+# Runs the CRM's tests and build on every push and pull request that touches crm/.
+name: CRM · pruebas
+
+on:
+  push:
+    paths: ['crm/**', '.github/workflows/crm-ci.yml']
+  pull_request:
+    paths: ['crm/**', '.github/workflows/crm-ci.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Servidor (pruebas)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: crm/server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: crm/server/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  web:
+    name: Web (tipos y build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: crm/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: crm/web/package-lock.json
+      - run: npm ci
+      - run: npm run build
