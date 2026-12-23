@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from './api';
+import { idleFor, api } from './api';
 import type { Meta, User } from './types';
 
 type Ctx = { user: User | null; setUser: (u: User | null) => void; loading: boolean; logout: () => Promise<void> };
@@ -10,7 +10,17 @@ export const useSession = () => useContext(SessionCtx);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [idle, setIdle] = useState(0);
   const qc = useQueryClient();
+  // Closes the session after the minutes set in Ajustes → Seguridad without using the CRM (the server enforces it too).
+  useEffect(() => { if (user?.id) api.get('/api/auth/me').then((r) => setIdle(r.idle_minutes || 0)).catch(() => {}); }, [user?.id]);
+  useEffect(() => {
+    if (!user || !idle) return;
+    const t = setInterval(() => {
+      if (idleFor() > idle * 60e3) { sessionStorage.setItem('tvl_idle', '1'); api.post('/api/auth/logout').catch(() => {}).finally(() => { qc.clear(); setUser(null); }); }
+    }, 20e3);
+    return () => clearInterval(t);
+  }, [user, idle, qc]);
   useEffect(() => {
     api.get('/api/auth/me').then((r) => setUser(r.user)).catch(() => setUser(null)).finally(() => setLoading(false));
     const h = () => { setUser(null); qc.clear(); };

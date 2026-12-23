@@ -7,6 +7,7 @@ import { api, qs } from '../lib/api';
 import { useSession } from '../lib/session';
 import { money, fdate, relTime, daysUntil } from '../lib/format';
 import { Card, CardHeader, Stat, PageLoader, Empty, Tabs, useToast } from '../components/ui';
+import { SpeedTile } from '../components/Insights';
 import { PageHeader, StageBadge } from '../components/bits';
 import { PendingLettersBanner } from './OfferLetters';
 import { TrendChart, RankBars, GoalBar, fmtMoney, fmtInt } from '../components/charts';
@@ -37,12 +38,13 @@ export default function Dashboard() {
         actions={<Tabs value={scope} onChange={setScope} tabs={[{ key: 'all', label: 'Todo el equipo' }, { key: 'mine', label: 'Mis préstamos' }]} className="border-0" />} />
       <PendingLettersBanner />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
         <Stat tone="dark" label="Volumen en proceso" value={money(k.pipelineVolume, true)} sub={`${k.activeCount} préstamos activos`} icon={<Briefcase className="size-4" />} />
         <Stat label="Cerrados este mes" value={k.closedMonthCount} sub={money(k.closedMonthVolume)} icon={<CheckCircle2 className="size-4" />} />
         <Stat label="Fondeado en el año" value={money(k.closedYearVolume, true)} sub={`${k.closedYearCount} préstamos`} icon={<TrendingUp className="size-4" />} />
         <Stat label="Comisión estimada (año)" value={money(k.revenueYear, true)} sub="Según bps de cada préstamo" icon={<DollarSign className="size-4" />} />
         <Stat label="Leads (30 días)" value={k.leads30} sub={`${k.leadsOpen} por trabajar`} icon={<UserPlus className="size-4" />} />
+        <SpeedTile />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_1.4fr]">

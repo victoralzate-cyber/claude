@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { db, audit } from './db.js';
+import { db, audit, getSettings } from './db.js';
 import { config } from './config.js';
 import { token, sha256, verifyTotp, decryptText } from './crypto.js';
 
@@ -26,12 +26,48 @@ function createSession(reply, req, userId, mfaPending) {
   reply.setCookie(COOKIE, raw, { path: '/', httpOnly: true, sameSite: 'lax', secure: config.production, expires });
 }
 
+/** Minutes without activity before a staff session closes (Ajustes → Seguridad). 0 = never. */
+export const idleMinutes = () => { const n = Number(getSettings().idle_logout_minutes ?? 60); return Number.isFinite(n) && n > 0 ? Math.min(n, 1440) : 0; };
+
 function readSession(req) {
   const raw = req.cookies?.[COOKIE];
   if (!raw) return null;
   const s = db.prepare('SELECT * FROM sessions WHERE id = ?').get(sha256(raw));
   if (!s || s.expires_at < new Date().toISOString()) return null;
+  const idle = idleMinutes();
+  const now = Date.now(), seen = new Date((s.last_seen || s.created_at).replace(' ', 'T') + (String(s.last_seen || s.created_at).endsWith('Z') ? '' : 'Z')).getTime();
+  if (!s.mfa_pending && idle && now - seen > idle * 60e3) { db.prepare('DELETE FROM sessions WHERE id = ?').run(s.id); return null; }
+  // Background polling (alerts, counters) does not count as activity
+  const passive = req.headers['x-passive'] === '1';
+  if (!passive && now - seen > 30e3) db.prepare('UPDATE sessions SET last_seen = ? WHERE id = ?').run(new Date(now).toISOString(), s.id);
   return s;
+}
+
+/** Browser + OS of a user agent, so an update of the same browser is not a "new device". */
+export function deviceOf(ua = '') {
+  const os = /iphone|ipad/i.test(ua) ? 'iPhone/iPad' : /android/i.test(ua) ? 'Android' : /mac os/i.test(ua) ? 'Mac' : /windows/i.test(ua) ? 'Windows' : /linux/i.test(ua) ? 'Linux' : 'Otro';
+  const br = /edg\//i.test(ua) ? 'Edge' : /opr\//i.test(ua) ? 'Opera' : /chrome|crios/i.test(ua) ? 'Chrome' : /firefox|fxios/i.test(ua) ? 'Firefox' : /safari/i.test(ua) ? 'Safari' : 'Navegador';
+  return `${br} en ${os}`;
+}
+
+/** Records the device; on a device never seen before for this user, warns them by push and email. */
+async function checkDevice(req, u) {
+  const label = deviceOf(String(req.headers['user-agent'] || ''));
+  const fp = sha256(label);
+  const known = db.prepare('SELECT id FROM user_devices WHERE user_id = ? AND fingerprint = ?').get(u.id, fp);
+  const first = !db.prepare('SELECT 1 FROM user_devices WHERE user_id = ?').get(u.id);
+  if (known) { db.prepare("UPDATE user_devices SET last_seen = datetime('now'), ip = ? WHERE id = ?").run(req.ip, known.id); return; }
+  db.prepare('INSERT INTO user_devices (user_id, fingerprint, label, ip) VALUES (?,?,?,?)').run(u.id, fp, label, req.ip);
+  if (first || getSettings().new_device_alert === '0') return;
+  audit({ ip: req.ip, user: u }, 'new_device', 'user', u.id, { device: label });
+  const when = new Date().toLocaleString('es-US', { timeZone: getSettings().reminder_tz || 'America/New_York' });
+  const body = `Se inició sesión en tu cuenta desde un dispositivo nuevo: ${label} (IP ${req.ip}) el ${when}.\n\nSi fuiste tú, no tienes que hacer nada. Si no fuiste tú, entra a Mi cuenta → Sesiones activas, cierra las demás sesiones y cambia tu contraseña.`;
+  try {
+    const { notifyUser } = await import('./pro.js');
+    await notifyUser(u.id, { title: 'Inicio de sesión desde un dispositivo nuevo', body: `${label} · IP ${req.ip}`, url: '/settings' });
+    const { sendNotice } = await import('./notify.js');
+    if (u.email) await sendNotice('email', u.email, 'Aviso de seguridad: nuevo inicio de sesión', body);
+  } catch { /* notice is best effort */ }
 }
 
 export function registerAuth(app) {
@@ -64,6 +100,7 @@ export function registerAuth(app) {
     createSession(reply, req, u.id, false);
     db.prepare("UPDATE users SET last_login_at = datetime('now') WHERE id = ?").run(u.id);
     audit({ ip: req.ip, user: u }, 'login', 'user', u.id);
+    checkDevice(req, u).catch(() => {});
     return { user: publicUser(u) };
   });
 
@@ -78,6 +115,7 @@ export function registerAuth(app) {
     createSession(reply, req, u.id, false);
     db.prepare("UPDATE users SET last_login_at = datetime('now') WHERE id = ?").run(u.id);
     audit({ ip: req.ip, user: u }, 'login', 'user', u.id, { mfa: true });
+    checkDevice(req, u).catch(() => {});
     return { user: publicUser(u) };
   });
 
@@ -89,7 +127,7 @@ export function registerAuth(app) {
 
   app.get('/api/auth/me', async (req, reply) => {
     if (!req.user) return reply.code(401).send({ error: 'No autenticado' });
-    return { user: publicUser(req.user) };
+    return { user: publicUser(req.user), idle_minutes: idleMinutes() };
   });
 
   // Housekeeping: drop expired sessions hourly

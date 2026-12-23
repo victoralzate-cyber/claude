@@ -62,6 +62,10 @@ export const config = {
     waToken: env.WHATSAPP_CLOUD_TOKEN || null,
     waPhoneId: env.WHATSAPP_PHONE_ID || null,
   },
+  voice: env.TWILIO_SID && env.TWILIO_TOKEN && (env.TWILIO_VOICE_FROM || env.TWILIO_FROM) ? { from: env.TWILIO_VOICE_FROM || env.TWILIO_FROM } : null,
+  google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET } : null,
+  microsoft: env.MS_CLIENT_ID && env.MS_CLIENT_SECRET ? { id: env.MS_CLIENT_ID, secret: env.MS_CLIENT_SECRET, tenant: env.MS_TENANT || 'common' } : null,
+  encryptionFromEnv: !!env.ENCRYPTION_KEY,
   ai: { enabled: !!env.ANTHROPIC_API_KEY, model: env.AI_MODEL || 'claude-opus-5-5' },
   webHost: (env.WEB_HOST || '').toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, ''),
   backup: {

@@ -1,5 +1,6 @@
 // Demo data for trying the app. Every record is marked "(Demo)". Do NOT run in production with real data.
 import { db } from './db.js';
+import './funnels.js'; // load first: breaks the loans ⇄ funnels import cycle
 import { hashPassword } from './auth.js';
 import { createLoan, moveStage } from './loans.js';
 import { token } from './crypto.js';

@@ -10,6 +10,8 @@ import { Badge, Button, Card, CardHeader, Field, Input, Modal, PageLoader, Selec
 import { PageHeader } from '../components/bits';
 import BrandSettings from './BrandSettings';
 import TvreBotSettings from '../components/TvreBot';
+import { DevicesCard, SecurityPolicyCard, LicensesPanel, SystemStatus } from '../components/Ops';
+import { BadgeCheck, Activity } from 'lucide-react';
 import { useAi, AiInboxSettings } from '../components/ai';
 import type { Automation, Template, User as U } from '../lib/types';
 
@@ -23,6 +25,7 @@ export default function Settings() {
     { to: 'security', label: 'Seguridad', icon: Shield, show: true },
     { to: 'marca', label: 'Marca', icon: Sparkles, show: admin },
     { to: 'company', label: 'Empresa', icon: Building2, show: admin },
+    { to: 'licenses', label: 'Licencias', icon: BadgeCheck, show: manager },
     { to: 'users', label: 'Usuarios', icon: Users, show: admin },
     { to: 'templates', label: 'Plantillas', icon: MessageSquareText, show: staff },
     { to: 'automations', label: 'Automatizaciones', icon: Zap, show: staff },
@@ -31,6 +34,7 @@ export default function Settings() {
     { to: 'leadform', label: 'Formulario web', icon: Globe, show: staff },
     { to: 'lenders', label: 'Lenders', icon: Landmark, show: staff },
     { to: 'system', label: 'IA y respaldos', icon: DatabaseBackup, show: admin },
+    { to: 'status', label: 'Estado del sistema', icon: Activity, show: admin },
     { to: 'audit', label: 'Auditoría', icon: ScrollText, show: admin },
   ].filter((n) => n.show);
   return (
@@ -52,6 +56,8 @@ export default function Settings() {
             {admin && <Route path="marca" element={<BrandSettings />} />}
             {admin && <Route path="company" element={<Company />} />}
             {admin && <Route path="users" element={<UsersAdmin />} />}
+            {manager && <Route path="licenses" element={<LicensesPanel />} />}
+            {admin && <Route path="status" element={<SystemStatus />} />}
             {staff && <Route path="templates" element={<Templates canEdit={manager} />} />}
             {staff && <Route path="automations" element={<Automations canEdit={manager} />} />}
             {staff && <Route path="autoreplies" element={<AutoReplies canEdit={manager} />} />}
@@ -143,6 +149,8 @@ function Security() {
           ))}
         </ul>
       </Card>
+      <DevicesCard />
+      {user!.role === 'admin' && <SecurityPolicyCard />}
     </div>
   );
 }

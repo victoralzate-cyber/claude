@@ -11,6 +11,7 @@ import { fmtTime, money, pct, fdate, fdatetime, relTime, daysUntil, fullName, fi
 import { ConversationPanel, DocRequest } from '../components/Conversation';
 import { Button, Card, CardHeader, Field, Input, MoneyInput, Modal, PageLoader, Select, Tabs, Textarea, Badge, Avatar, Empty, Progress, useToast, useConfirm, copyText } from '../components/ui';
 import { StageBadge, LockBadge, KV } from '../components/bits';
+import { LicenseBanner } from '../components/Ops';
 import { ComplianceCard, ApptButton } from '../components/LoanPro';
 import { AiFileButton, MismoButton, AiReviewButton } from '../components/ai';
 import { CallNotesButton } from '../components/CallNotes';
@@ -66,6 +67,7 @@ export default function LoanDetail() {
   return (
     <div className="mx-auto max-w-[1400px]">
       <Link to="/pipeline" className="mb-4 inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-ink-900"><ArrowLeft className="size-4" />Pipeline</Link>
+      <LicenseBanner loanId={l.id} />
 
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-start gap-4 p-5 sm:p-6">

@@ -3,12 +3,18 @@ export class ApiError extends Error {
   constructor(message: string, status: number) { super(message); this.status = status; }
 }
 
+/** Last keyboard / mouse / touch activity. Requests sent after a minute without it are background polls and do not keep the session alive. */
+let lastActive = Date.now();
+export const markActive = () => { lastActive = Date.now(); };
+export const idleFor = () => Date.now() - lastActive;
+if (typeof window !== 'undefined') for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(ev, markActive, { passive: true, capture: true });
+
 async function request<T = any>(method: string, url: string, body?: unknown): Promise<T> {
   const isForm = body instanceof FormData;
   const res = await fetch(url, {
     method,
     credentials: 'same-origin',
-    headers: { 'x-tvl': '1', ...(body && !isForm ? { 'content-type': 'application/json' } : {}) },
+    headers: { 'x-tvl': '1', ...(idleFor() > 60e3 ? { 'x-passive': '1' } : {}), ...(body && !isForm ? { 'content-type': 'application/json' } : {}) },
     body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
   });
   const text = await res.text();

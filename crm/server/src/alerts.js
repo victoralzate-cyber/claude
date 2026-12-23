@@ -8,6 +8,9 @@ import { sendNotice } from './notify.js';
 import { inOfficeHours } from './flows.js';
 import { STAGES } from './domain.js';
 import { tvreAlerts } from './tvre.js';
+import { statesFor, expiringLicenses, licenseLabel } from './licenses.js';
+import { beat, beatError, heartbeats } from './heartbeat.js';
+import fs from 'node:fs';
 import { channelsAvailable } from './notify.js';
 import { config as cfg } from './config.js';
 
@@ -45,11 +48,11 @@ export const ALERT_GROUPS = [
   { key: 'deal', label: '🗂 Oportunidades quietas', help: 'Deals de otros pipelines que no se mueven' },
   { key: 'tvre', label: '🏠 Real Estate (TVRE)', help: 'Due diligence, acuerdos por vencer y cierres de la parte inmobiliaria' },
   { key: 'social', label: '📱 Redes sociales', help: 'Comentarios sin responder en Facebook/Instagram y publicaciones que no salieron' },
-  { key: 'license', label: '🗺️ Estado sin licencia', help: 'Préstamos con propiedad en un estado donde no tienes licencia' },
+  { key: 'license', label: '🗺️ Licencias', help: 'Préstamos en un estado donde el Loan Officer no tiene licencia y licencias por vencer (60, 30 y 7 días)' },
   { key: 'health', label: '🩺 Salud del sistema', help: 'Solo administradores: email/SMS sin configurar, respaldo atrasado, mensajes que fallaron' },
   { key: 'digest', label: '☀️ Resumen de la mañana', help: 'Push y correo con todo lo del día' },
 ];
-const GROUP_OF = (kind) => kind.startsWith('social') ? 'social' : kind.startsWith('appt') ? 'appt' : kind.startsWith('task') || kind === 'afternoon' ? 'task' : kind.startsWith('lead') ? 'lead'
+const GROUP_OF = (kind) => kind.startsWith('social') ? 'social' : kind.startsWith('appt') ? 'appt' : kind.startsWith('task') || kind === 'afternoon' ? 'task' : kind.startsWith('lead') ? 'lead' : kind.startsWith('license') ? 'license'
   : kind === 'unanswered' ? 'reply' : kind === 'digest' ? 'digest' : kind === 'closing_overdue' ? 'closing' : kind === 'docs_review' || kind === 'conditions' ? 'docs' : kind.startsWith('health') ? 'health' : kind;
 const alertOff = (kind) => String(getSettings().alert_off || '').split(',').includes(GROUP_OF(kind));
 export const alertSettings = () => { const s = getSettings(); return Object.fromEntries(Object.keys(ALERT_DEFAULTS).map((k) => [k, s[k] ?? ALERT_DEFAULTS[k]])); };
@@ -180,13 +183,18 @@ export function alertsFor(userId) {
   }
   // real estate (TVRE)
   try { for (const x of tvreAlerts(userId, isAdmin)) push(x.level, x.kind, x.title, x.body, x.url, x.at); } catch (e) { console.error('tvre alerts', e); }
-  // licensed states (Ajustes → Empresa)
-  const lic = licensedStates();
-  if (lic.length) {
-    for (const r of db.prepare(`SELECT l.id, l.property_state, l.created_at, b.first_name, b.last_name FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE ${myLoans} AND l.property_state IS NOT NULL AND trim(l.property_state) != ''`).all(userId, userId, isAdmin ? 1 : 0)) {
+  // licensed states: the Loan Officer's own state licenses (Ajustes → Licencias), or the company list if they have none
+  {
+    const cache = {};
+    for (const r of db.prepare(`SELECT l.id, l.lo_id, l.property_state, l.created_at, b.first_name, b.last_name FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE ${myLoans} AND l.property_state IS NOT NULL AND trim(l.property_state) != ''`).all(userId, userId, isAdmin ? 1 : 0)) {
       const st = String(r.property_state).trim().toUpperCase();
-      if (!lic.includes(st)) push('danger', 'license', `Estado sin licencia (${st}): ${who2(r)}`, `Licencias: ${lic.join(', ')}. Refiérelo o confirma con compliance antes de avanzar`, `/loans/${r.id}`, r.created_at);
+      const lic = (cache[r.lo_id] ??= statesFor(r.lo_id));
+      if (lic.states.length && !lic.states.includes(st)) push('danger', 'license', `Estado sin licencia (${st}): ${who2(r)}`, `${lic.expired.includes(st) ? 'La licencia de ' + st + ' está vencida. ' : ''}Licencias vigentes: ${lic.states.join(', ') || 'ninguna'}. Refiérelo o confirma con compliance antes de avanzar`, `/loans/${r.id}`, r.created_at);
     }
+  }
+  // licenses about to expire (own; admins see everyone's)
+  for (const x of expiringLicenses(60, isAdmin ? null : userId)) {
+    push(x.days < 0 ? 'danger' : x.days <= 30 ? 'warn' : 'info', 'license', `${x.days < 0 ? 'Vencida' : 'Vence en ' + x.days + ' días'}: ${licenseLabel(x)}${x.user_id !== userId ? ' · ' + x.user_name : ''}`, `Fecha: ${x.expires}. Renueva en NMLS (nmlsconsumeraccess / NMLS Resource Center) a tiempo`, '/settings/licenses', x.expires);
   }
   // social media (Loan Officers and admins)
   if (['admin', 'lo'].includes(user?.role)) {
@@ -215,6 +223,8 @@ export function healthItems() {
   else if (String(last.remote || '').startsWith('error')) out.push({ level: 'warn', kind: 'health_backup', title: 'El respaldo externo (S3) falló', body: String(last.remote).slice(0, 140), url: '/settings' });
   const failed = db.prepare("SELECT COUNT(*) n FROM messages WHERE status = 'not_sent' AND created_at > datetime('now','-1 day')").get().n;
   if (failed >= 3) out.push({ level: 'warn', kind: 'health_messages', title: `${failed} mensajes no se enviaron en 24 h`, body: 'Revisa credenciales o saldo del proveedor', url: '/inbox' });
+  try { const st = fs.statfsSync(cfg.dataDir); const free = st.bavail * st.bsize; if (free < 1024 ** 3) out.push({ level: 'danger', kind: 'health_disk', title: 'Disco casi lleno', body: `Quedan ${(free / 1024 ** 3).toFixed(2)} GB. Si se llena, el CRM deja de guardar`, url: '/settings/status' }); } catch { /* no statfs */ }
+  { const hb = heartbeats().alerts; if (hb?.error && Date.now() - new Date(hb.error.at).getTime() < 15 * 60e3) out.push({ level: 'warn', kind: 'health_jobs', title: 'Error en procesos automáticos', body: hb.error.message, url: '/settings/status' }); }
   if (!cfg.ai?.enabled) out.push({ level: 'info', kind: 'health_ai', title: 'IA sin configurar', body: 'Agrega ANTHROPIC_API_KEY en Entorno para el asistente y la lectura de documentos', url: '/settings' });
   return out;
 }
@@ -277,6 +287,14 @@ export async function runAlerts() {
       for (const u of to) if (await once(u, 'unanswered', m.id, msg)) sent++;
     }
   }
+  // license expirations: one push to the Loan Officer and the admins at 60, 30, 7 and 0 days
+  for (const x of expiringLicenses(60)) {
+    const step = [0, 7, 30, 60].find((d) => x.days <= d);
+    if (step == null) continue;
+    const msg = { title: `🪪 ${x.days < 0 ? 'Licencia vencida' : 'Licencia por vencer'}: ${licenseLabel(x)}`, body: `${x.user_name} · ${x.days < 0 ? 'venció el' : 'vence el'} ${x.expires}`, url: '/settings/licenses' };
+    for (const uid of new Set([x.user_id, ...db.prepare("SELECT id FROM users WHERE role = 'admin' AND active = 1").all().map((u) => u.id)]))
+      if (await once(uid, 'license_exp', `${x.id}-${step}`, msg)) sent++;
+  }
   // 6) morning summary (push + email) and 7) afternoon check
   const hour = localHour(tz);
   // monthly integrations check (and right away if a backup is late)
@@ -324,7 +342,7 @@ async function morningSummary(u, today, a) {
 }
 
 export function startAlertScheduler() {
-  const tick = () => runAlerts().catch((e) => console.error('alerts', e));
+  const tick = () => { beat('alerts'); return runAlerts().catch((e) => { beatError('alerts', e); console.error('alerts', e); }); };
   setTimeout(tick, 25e3).unref();
   setInterval(tick, 60e3).unref();
   // keep the log small

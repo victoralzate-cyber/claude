@@ -14,6 +14,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
+  const [idleNote] = useState(() => { const v = sessionStorage.getItem('tvl_idle'); sessionStorage.removeItem('tvl_idle'); return !!v; });
   const [busy, setBusy] = useState(false);
   const { data: rec } = useQuery({ queryKey: ['recovery'], queryFn: () => api.get<{ email: boolean; problem: string | null }>('/api/auth/recovery') });
 
@@ -71,6 +72,7 @@ export default function Login() {
               </Field>
             )}
             {rec?.problem && step === 'login' && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800"><strong>Revisa Easypanel → Entorno:</strong> {rec.problem} Corrígelo, guarda y dale Implementar.</p>}
+            {idleNote && !error && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Tu sesión se cerró por inactividad para proteger la información de tus clientes. Vuelve a entrar.</p>}
             {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
             <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy}>{step === 'login' ? 'Entrar' : 'Verificar'}</Button>
             {step === 'mfa' && <button type="button" className="w-full text-sm text-stone-500 hover:text-ink-900" onClick={() => { setStep('login'); setCode(''); }}>← Volver</button>}

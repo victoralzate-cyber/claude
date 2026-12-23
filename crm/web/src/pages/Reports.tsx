@@ -8,6 +8,7 @@ import { api, qs } from '../lib/api';
 import { money } from '../lib/format';
 import { Button, Card, CardHeader, Field, Input, PageLoader, Stat, Empty } from '../components/ui';
 import { PageHeader } from '../components/bits';
+import { SpeedReport, RoiReport } from '../components/Insights';
 
 const PRESETS: [string, () => [string, string]][] = [
   ['Este mes', () => { const d = new Date(); return [`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`, local(d)]; }],
@@ -109,6 +110,8 @@ export default function Reports() {
             <GroupTable title="Ranking de Realtors" subtitle="Quién te manda más negocio" rows={data.byRealtor} />
             <GroupTable title="Por Loan Officer" rows={data.byLo} />
           </div>
+          <SpeedReport from={from} to={to} />
+          <RoiReport from={from} to={to} />
           {data.lost.length > 0 && (
             <Card className="mt-6">
               <CardHeader title="Motivos de pérdida" />

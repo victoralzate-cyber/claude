@@ -431,6 +431,40 @@ const MIGRATIONS = [
   CREATE INDEX tvre_bot_loan ON tvre_bot (loan_id);
   CREATE INDEX tvre_bot_status ON tvre_bot (status);
   `,
+  // 22: marketing spend, devices, licenses per LO, calls, calendar sync
+  `
+  CREATE TABLE marketing_spend (
+    id INTEGER PRIMARY KEY, month TEXT NOT NULL, source TEXT NOT NULL, amount REAL NOT NULL DEFAULT 0, notes TEXT,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE (month, source)
+  );
+  CREATE TABLE user_devices (
+    id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, fingerprint TEXT NOT NULL, label TEXT, ip TEXT,
+    first_seen TEXT NOT NULL DEFAULT (datetime('now')), last_seen TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE (user_id, fingerprint)
+  );
+  ALTER TABLE sessions ADD COLUMN last_seen TEXT;
+  CREATE TABLE user_licenses (
+    id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL DEFAULT 'state',
+    state TEXT, number TEXT, expires TEXT, notes TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX user_licenses_user ON user_licenses (user_id);
+  CREATE TABLE calls (
+    id INTEGER PRIMARY KEY, loan_id INTEGER REFERENCES loans(id) ON DELETE SET NULL, user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    to_number TEXT NOT NULL, agent_number TEXT, sid TEXT UNIQUE, status TEXT NOT NULL DEFAULT 'queued', duration INTEGER, record INTEGER NOT NULL DEFAULT 0,
+    recording_sid TEXT, recording_url TEXT, transcript TEXT, summary TEXT, error TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX calls_loan ON calls (loan_id);
+  CREATE TABLE calendar_links (
+    id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, provider TEXT NOT NULL, email TEXT,
+    refresh_token TEXT, access_token TEXT, expires_at TEXT, calendar_id TEXT, last_sync_at TEXT, error TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE (user_id, provider)
+  );
+  CREATE TABLE calendar_events (
+    id INTEGER PRIMARY KEY, link_id INTEGER NOT NULL REFERENCES calendar_links(id) ON DELETE CASCADE, appointment_id INTEGER REFERENCES appointments(id) ON DELETE CASCADE,
+    ext_id TEXT NOT NULL, title TEXT, starts_at TEXT, ends_at TEXT, busy INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE (link_id, ext_id)
+  );
+  CREATE INDEX calendar_events_start ON calendar_events (starts_at);
+  `,
 ];
 
 function migrate() {
