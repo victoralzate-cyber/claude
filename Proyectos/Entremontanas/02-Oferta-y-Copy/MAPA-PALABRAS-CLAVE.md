@@ -11,18 +11,19 @@ Embudo: contenido → palabra clave → guía (captura el dato) → la guía rec
 | ORIGEN | Tienda (todos los cafés) | Comprar | Real 01 Del árbol a tu taza · Real 02 Tueste · Mito 03 Recolección a mano · Mito 07 El café es fruta · Escuela 03 Castillo · Escuela 04 Bourbon Rosado · Escuela 07 Kaldi · Escuela 08 Etiopía · Escuela 09 Colombia · Carrusel 08 Historia · Resumen 01 Mes 1 |
 | REGALO | Guía para regalar café en Navidad (02-Oferta-y-Copy/GUIA-REGALO.md) | Regalar | Regalo 01 Un café para cada persona · Regalo 02 Kit de café · Carrusel 11 ¿Qué café le regalo? |
 | RECETAS | Recetario de bebidas y postres con café (02-Oferta-y-Copy/GUIA-RECETAS.md) | Recetas | Receta 01 Café con panela y canela · Receta 02 Affogato · Carrusel 12 5 recetas |
+| CLUB | Club Entremontañas, suscripción mensual (02-Oferta-y-Copy/GUIA-CLUB.md) | Comprar cada mes | Sin piezas todavía: ver propuestas en la guía |
 | CAFETERIA | Guía para elegir el café de tu negocio | B2B | Cafetería 01 ¿Café genérico? · Cafetería 02 3 preguntas al proveedor · Carrusel 13 5 preguntas |
 
 Reparto: 5 FRIO · 9 PREPARACION · 13 CATA · 11 ORIGEN · 3 REGALO · 3 RECETAS · 3 CAFETERIA.
 
 ## Ajustes al bot
-- Aceptar variantes sin y con tilde: FRIO / FRÍO, PREPARACION / PREPARACIÓN / PREPARAR, CATA, CAFETERIA / CAFETERÍA, ORIGEN, REGALO / REGALOS, RECETAS / RECETA / RECETARIO.
+- Aceptar variantes sin y con tilde: FRIO / FRÍO, PREPARACION / PREPARACIÓN / PREPARAR, CATA, CAFETERIA / CAFETERÍA, ORIGEN, REGALO / REGALOS, CLUB / SUSCRIPCION / SUSCRIPCIÓN / SUSCRIBIRME, RECETAS / RECETA / RECETARIO.
 - Cada guía cierra con un café recomendado y un botón a la tienda (ORIGEN) para no perder la venta.
 
 ## Guías nuevas sugeridas
 1. REGALO · Hecha: contenido en GUIA-REGALO.md, falta crearla en el CRM.
 2. RECETAS · Hecha: contenido en GUIA-RECETAS.md, falta crearla en el CRM.
-3. CLUB · Suscripción mensual de café (solo si pueden entregar cada mes).
+3. CLUB · Hecha: contenido en GUIA-CLUB.md y hoja en CRM-CARGAR-GUIA-CLUB.md. Lanzar solo si el margen por caja es 20 % o más y la entrega mensual está garantizada.
 
 ## Piezas nuevas para CAFETERIA
 1. Reel: "¿Tu cafetería sirve café genérico? Tus clientes lo notan." · Hecho (Semana 5, martes).
