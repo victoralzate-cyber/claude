@@ -10,6 +10,7 @@ let GUION = [
   { id:'origen', t:"Y si quieres aprender a catar en casa, comenta CATA.", clave:['CATA'] }
 ];
 /*ELEM*/
+const PLANOS = {"gancho": "asoma-der", "colombia": "grande"};
 const PAL_CTA = 'CATA';
 // ---------- elementos del vivero de chapolas ----------
 function vivero(t) {

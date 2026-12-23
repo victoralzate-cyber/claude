@@ -10,6 +10,7 @@ let GUION = [
   { id:'origen', t:"Y si quieres la guía completa de preparación, comenta PREPARACIÓN.", clave:['PREPARACION'] }
 ];
 /*ELEM*/
+const PLANOS = {"gancho": "asoma-der"};
 const PAL_CTA = 'PREPARACION';
 // ---------- elementos de la cocina de la abuela ----------
 function cocinaAbuela(t) {

@@ -9,6 +9,7 @@ let GUION = [
   { id:'origen', t:"Y si quieres probar dónde terminó ese viaje, comenta ORIGEN.", clave:['ORIGEN'] }
 ];
 /*ELEM*/
+const PLANOS = {"gancho": "asoma-izq"};
 // ---------- elementos del puerto antiguo de Moca ----------
 function mar(y0, t, c1 = '#3f8fa8', c2 = '#2d6f87') { X.fillStyle = c1; X.fillRect(0, y0, W, H - y0); for (let j = 0; j < 12; j++) { const yy = y0 + 30 + j * 70; X.strokeStyle = j % 2 ? c2 : 'rgba(255,255,255,0.35)'; X.lineWidth = 6; X.beginPath(); for (let i = 0; i <= W; i += 20) { const v = yy + Math.sin(i * 0.03 + t * 2 + j) * 8; i ? X.lineTo(i, v) : X.moveTo(i, v); } X.stroke(); } }
 function barco(x, y, s, t) {

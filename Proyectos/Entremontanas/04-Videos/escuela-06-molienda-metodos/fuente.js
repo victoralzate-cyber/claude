@@ -9,6 +9,7 @@ let GUION = [
   { id:'origen', t:"Y si quieres la guía de cada método en casa, comenta PREPARACIÓN.", clave:['PREPARACION'] }
 ];
 /*ELEM*/
+const PLANOS = {"gancho": "asoma-der"};
 const PAL_CTA = 'PREPARACION';
 // ---------- elementos de la barra de café de pueblo ----------
 function prensa(x, y, s, nivel = 0.7, col = '#3a1f10') { X.save(); X.translate(x, y); X.scale(s, s); rr(-110, -380, 220, 380, 20, 'rgba(220,235,240,0.55)'); rr(-104, -380 * nivel, 208, 380 * nivel - 6, 16, col); rr(-120, -400, 240, 30, 10, M.gris); rr(-10, -500, 20, 120, 8, M.gris2); circ(0, -510, 22, M.gris); X.strokeStyle = M.gris; X.lineWidth = 16; X.beginPath(); X.arc(120, -200, 70, -1.2, 1.2); X.stroke(); rr(-120, -20, 240, 24, 8, M.gris); X.restore(); }

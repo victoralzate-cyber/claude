@@ -10,6 +10,7 @@ let GUION = [
   { id:'origen', t:"Y si quieres probarlos, comenta ORIGEN.", clave:['ORIGEN'] }
 ];
 /*ELEM*/
+const PLANOS = {"gancho": "asoma-der", "nombre": "grande"};
 // ---------- elementos del cafetal experimental ----------
 function estaca(x, y, s, n) { X.save(); X.translate(x, y); X.scale(s, s); rr(-6, -110, 12, 110, 4, M.madera2); rr(-46, -150, 92, 50, 8, M.crema); txt(n, 0, -124, 28, M.verde, 900); X.restore(); }
 function cafetalExp(t) {

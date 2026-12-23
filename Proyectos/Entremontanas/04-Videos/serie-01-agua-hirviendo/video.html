@@ -20,6 +20,7 @@ const logo = new Image(); logo.src = 'assets/logo.png';
 const PAL_CTA = 'PREPARACION';
 function palCTA() { return PAL_CTA; }
 function tamCTA() { return Math.min(190, Math.round(190 * 6.3 / palCTA().length)); }
+const PLANOS = {"gancho": "asoma-izq", "amargo": "grande", "ideal": "medio", "truco": "pequena"};
 let GUION = [
   { id:'gancho', t:'¿Sabías que el agua hirviendo le puede quemar el sabor a tu café?', clave:['hirviendo','quemar','sabor'] },
   { id:'deuna', t:'Muchos lo preparan así: el agua hierve y, de una, sobre el café.', clave:['hierve','una'] },
@@ -52,9 +53,15 @@ function grano(n) { for (let i = 0; i < n; i++) { X.fillStyle = `rgba(255,255,25
 
 // ---------- la campesina ----------
 // s: escala (1 = 560 px de alto), dir: 1 mira a la derecha
+function campF(t) { if (typeof GUION === 'undefined' || !GUION.length || GUION[0].a === undefined) return null; let f = null; for (const g of GUION) if (t >= g.a) f = g; return f; }
+function campPlano(t) { if ((typeof CAMP_FIJA !== 'undefined' && CAMP_FIJA) || typeof PLANOS === 'undefined') return null; const f = campF(t); return f ? PLANOS[f.id] || null : null; }
 function campesina(x, y, pose = 'quieto', t = 0, s = 1, dir = 1, paso = -1) {
-  X.save(); X.translate(x, y); X.scale(s * dir, s);
-  sombraSuelo(0, 0, 120, 0.28);
+  const pl = campPlano(t); let rot = 0;
+  if (pl === 'medio') { x = x >= 540 ? 860 : 220; y = 2160; s = 1.5; paso = -1; }
+  else if (pl === 'grande') { x = x >= 540 ? 790 : 290; y = 1900; s = 1.15; }
+  else if (pl === 'asoma-der' || pl === 'asoma-izq') { const der = pl === 'asoma-der', f = campF(t), k = ease(cl((t - f.a) / 0.6)); x = der ? 1140 + (1 - k) * 500 : -60 - (1 - k) * 500; y = 1760; s = 1.5; rot = der ? -0.42 : 0.42; dir = der ? -1 : 1; paso = -1; }
+  X.save(); X.translate(x, y); X.rotate(rot); X.scale(s * dir, s);
+  if (!pl || pl === 'pequena' || pl === 'grande') sombraSuelo(0, 0, 120, 0.28);
   const resp = paso < 0 ? Math.sin(t * 3) * 3 : Math.abs(Math.sin(paso * Math.PI * 2)) * -6;
   const pA = paso < 0 ? 0 : Math.sin(paso * Math.PI * 2) * 18;
   // piernas y zapatos
@@ -94,7 +101,7 @@ function campesina(x, y, pose = 'quieto', t = 0, s = 1, dir = 1, paso = -1) {
   rr(-16, -458, 32, 40, 10, M.pielS);
   circ(0, -512, 62, M.piel);
   X.fillStyle = M.pelo; X.beginPath(); X.ellipse(0, -545, 64, 40, 0, Math.PI, 2 * Math.PI); X.fill();   // flequillo
-  X.beginPath(); X.ellipse(-30, -548, 40, 22, 0.4, 0, Math.PI * 2); X.fill();
+  X.beginPath(); X.ellipse(-24, -558, 40, 15, 0.28, 0, Math.PI * 2); X.fill();
   // cara
   const parp = (t * 0.7 % 1) > 0.96;
   const ojoY = -510, oj = pose === 'sorpresa' ? 13 : 9;
@@ -452,7 +459,7 @@ const ESC = {
     [['#283554', 'Blend de Campo'], ['#d595b0', 'Bourbon Rosado'], ['#c9a447', 'Castillo Honey'], ['#b32a2a', 'Castillo Natural']].forEach(([c, nm], i) => {
       const k = back((t - tB - i * 0.1) / 0.4); if (t > tB + i * 0.1) bolsa(150 + i * 150, 1820 - (1 - k) * 300, c, 0.62, nm);
     });
-    campesina(920, 1880, t > cuando(f, palCTA(), 0.7) ? 'senala' : 'llama', t, 0.6, -1);
+    CAMP_FIJA = true; campesina(920, 1880, t > cuando(f, palCTA(), 0.7) ? 'senala' : 'llama', t, 0.6, -1); CAMP_FIJA = false;
   }
 };
 const HUD = {

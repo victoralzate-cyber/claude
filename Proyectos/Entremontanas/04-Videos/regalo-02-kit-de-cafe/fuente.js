@@ -9,6 +9,7 @@ let GUION = [
   { id:'origen', t:"Y si quieres la guía completa para regalar café, comenta REGALO.", clave:['REGALO'] }
 ];
 /*ELEM*/
+const PLANOS = {"gancho": "asoma-der", "uno": "grande", "envuelve": "medio"};
 const PAL_CTA = 'REGALO';
 // ---------- mesa de empaque navideña: papel kraft, cintas y luces ----------
 function mesaEmpaque(t) {

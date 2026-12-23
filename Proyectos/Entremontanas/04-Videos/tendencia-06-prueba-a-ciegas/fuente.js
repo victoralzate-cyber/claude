@@ -9,6 +9,7 @@ let GUION = [
   { id:'origen', t:"Y si quieres la guía para hacer esta cata en casa, comenta CATA.", clave:['CATA'] }
 ];
 /*ELEM*/
+const PLANOS = {"tazaA": "grande", "tazaB": "medio", "revela": "pequena"};
 const PAL_CTA = 'CATA';
 // ---------- sala de cata: mesa blanca, pizarra y estante de bolsas ----------
 function salaCata(t) {

@@ -9,6 +9,7 @@ let GUION = [
   { id:'origen', t:"Y si quieres probar el nuestro, comenta ORIGEN.", clave:['ORIGEN'] }
 ];
 /*ELEM*/
+const PLANOS = {"gancho": "asoma-der", "huila": "grande", "delicada": "medio"};
 // ---------- elementos de la finca del Huila al atardecer ----------
 function atardecer(t) {
   degradado('#f0a07a', '#f8d9a8', 0, 1100);

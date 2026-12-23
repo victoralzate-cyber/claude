@@ -16,6 +16,7 @@ ts = [json.loads(x) for x in re.findall(r't:("(?:[^"\\]|\\.)*")', g)]
 assert ts == fr, ('frases distintas', [(a, b2) for a, b2 in zip(ts, fr) if a != b2])
 head = re.sub(r'<title>.*?</title>', '<title>' + TIT + '</title>', b[:b.index('let GUION = [')])
 head = re.sub(r'(?m)^(const PAL_CTA|function palCTA\(\) \{ return PAL_CTA|function tamCTA\(\)).*\n', '', head)  # la palabra del reel base no se hereda
+head = re.sub(r'(?m)^const PLANOS.*\n', '', head)  # los planos del reel base tampoco
 lib = b[b.index('let DUR = 0;'):b.index('// ---------- escenas ----------')]
 tail = b[b.index('function escenaEn'):]
 comun = open(os.path.join(HZ, 'escuela_comun.js')).read()

@@ -10,6 +10,7 @@ let GUION = [
   { id:'origen', t:"Y si quieres la guía de café frío en casa, comenta FRÍO.", clave:['FRIO'] }
 ];
 /*ELEM*/
+const PLANOS = {"gancho": "asoma-der", "uno": "grande", "tip": "pequena"};
 const PAL_CTA = 'FRIO';
 // ---------- terraza al atardecer, montañas al fondo ----------
 function terraza(t) {

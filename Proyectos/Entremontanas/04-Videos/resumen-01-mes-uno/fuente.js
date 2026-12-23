@@ -10,6 +10,7 @@ let GUION = [
   { id:'origen', t:"Y si quieres probar el café detrás de cada historia, comenta ORIGEN.", clave:['ORIGEN'] }
 ];
 /*ELEM*/
+const PLANOS = {"gancho": "asoma-der", "agua": "grande", "fruta": "medio", "procesos": "pequena", "nevera": "asoma-izq", "gracias": "grande"};
 const PAL_CTA = 'ORIGEN';
 // ---------- corredor de la finca de noche, guirnalda de fotos ----------
 function nocheFotos(t) {

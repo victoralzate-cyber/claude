@@ -9,6 +9,7 @@ let GUION = [
   { id:'origen', t:"Y si quieres el recetario completo con café, comenta RECETAS.", clave:['RECETAS'] }
 ];
 /*ELEM*/
+const PLANOS = {"gancho": "asoma-der", "uno": "grande", "dos": "medio", "sirve": "pequena"};
 const PAL_CTA = 'RECETAS';
 // ---------- cocina campesina con fogón de leña, de mañana ----------
 function cocinaFogon(t, fuego = 1) {

@@ -9,6 +9,7 @@ let GUION = [
   { id:'origen', t:"Y si quieres descubrir cómo sabe cada variedad, comenta CATA.", clave:['CATA'] }
 ];
 /*ELEM*/
+const PLANOS = {"gancho": "asoma-der"};
 const PAL_CTA = 'CATA';
 // ---------- elementos de la plaza de mercado ----------
 function toldo(x, y, w, c1, c2) { for (let i = 0; i < 6; i++) { const ww = w / 6; poli([[x + i * ww, y], [x + (i + 1) * ww, y], [x + (i + 1) * ww, y + 90], [x + i * ww, y + 90]], i % 2 ? c1 : c2); X.fillStyle = i % 2 ? c1 : c2; X.beginPath(); X.arc(x + i * ww + ww / 2, y + 90, ww / 2, 0, Math.PI); X.fill(); } }

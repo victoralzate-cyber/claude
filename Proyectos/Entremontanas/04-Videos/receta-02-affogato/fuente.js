@@ -9,6 +9,7 @@ let GUION = [
   { id:'origen', t:"Y si quieres el recetario completo con café, comenta RECETAS.", clave:['RECETAS'] }
 ];
 /*ELEM*/
+const PLANOS = {"gancho": "asoma-der", "uno": "grande", "dos": "medio", "nombre": "pequena"};
 const PAL_CTA = 'RECETAS';
 // ---------- comedor de la finca al mediodía, mantel de cuadros ----------
 function comedorMediodia(t) {

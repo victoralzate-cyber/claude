@@ -10,6 +10,7 @@ let GUION = [
   { id:'origen', t:"Y si quieres un café con historia, comenta ORIGEN.", clave:['ORIGEN'] }
 ];
 /*ELEM*/
+const PLANOS = {"gancho": "asoma-der", "cierto": "grande"};
 // ---------- elementos del relato de Kaldi (Etiopía) ----------
 function nocheFogon(t) {
   degradado('#1b2433', '#3a2c28', 0, 1300);

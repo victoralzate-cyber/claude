@@ -9,6 +9,7 @@ let GUION = [
   { id:'origen', t:"Y si quieres más recetas de café frío, comenta FRÍO.", clave:['FRIO'] }
 ];
 /*ELEM*/
+const PLANOS = {"gancho": "asoma-der", "uno": "grande", "derrite": "medio"};
 const PAL_CTA = 'FRIO';
 // ---------- patio al mediodía: hamaca, materas y mesa de madera ----------
 function patio(t, noche = 0) {

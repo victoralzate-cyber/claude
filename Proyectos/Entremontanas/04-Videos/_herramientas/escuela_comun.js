@@ -43,7 +43,8 @@ function banderaCol(x, y, w, h, t) {
 }
 function tarjetaRonda(x, y, w, h, c = 'rgba(34,23,15,0.82)') { rr(x - w / 2, y - h / 2, w, h, 40, c); }
 // cierre: compartir
-function escComparte(f, t) { degradado(M.verde, M.profundo); campesina(860, 1860, 'llama', t, 0.75, -1); }
+let CAMP_FIJA = false;
+function escComparte(f, t) { degradado(M.verde, M.profundo); CAMP_FIJA = true; campesina(860, 1860, 'llama', t, 0.75, -1); CAMP_FIJA = false; }
 function hudComparte(f, t, titulo, m1, m2) { const d = cuando(f, 'quien', 0.4); telefono(430, 1050, t, (t - f.a) / 0.4, titulo, [[m1, false, d], [m2, true, d + 0.6]]); pildora('Compártelo', 430, 1560, M.dorado, 50, (t - f.b + 0.9) / 0.35); }
 // cierre: palabra clave (PAL_CTA en fuente.js; por defecto ORIGEN)
 function palCTA() { return typeof PAL_CTA !== 'undefined' ? PAL_CTA : 'ORIGEN'; }
@@ -55,7 +56,7 @@ function escOrigen(f, t) {
   capa(1330, 90, 0.006, '#2f4422', 1); capa(1480, 60, 0.01, M.verde, 3); capa(1640, 40, 0.016, '#1a2416', 2);
   const tB = cuando(f, 'quieres', 0.3) + 0.3;
   BOLSAS.forEach(([c, nm], i) => { const k = back((t - tB - i * 0.1) / 0.4); if (t > tB + i * 0.1) bolsa(150 + i * 150, 1820 - (1 - k) * 300, c, 0.62, nm); });
-  campesina(920, 1880, t > cuando(f, palCTA(), 0.7) ? 'senala' : 'llama', t, 0.6, -1);
+  CAMP_FIJA = true; campesina(920, 1880, t > cuando(f, palCTA(), 0.7) ? 'senala' : 'llama', t, 0.6, -1); CAMP_FIJA = false;
 }
 function hudOrigen(f, t) {
   const a = ease((t - f.a) / 0.5);

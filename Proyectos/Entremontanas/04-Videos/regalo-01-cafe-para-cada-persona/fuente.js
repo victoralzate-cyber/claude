@@ -9,6 +9,7 @@ let GUION = [
   { id:'origen', t:"Y si quieres la guía para regalar café esta Navidad, comenta REGALO.", clave:['REGALO'] }
 ];
 /*ELEM*/
+const PLANOS = {"gancho": "asoma-der", "dulce": "grande", "aventura": "medio", "conocedor": "pequena", "diario": "asoma-izq"};
 const PAL_CTA = 'REGALO';
 // ---------- sala de Navidad: árbol, luces, ventana de noche y regalos ----------
 function salaNavidad(t) {

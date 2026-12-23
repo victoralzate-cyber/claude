@@ -10,6 +10,7 @@ let GUION = [
   { id:'origen', t:"Y si quieres probar un pedacito de esa historia, comenta ORIGEN.", clave:['ORIGEN'] }
 ];
 /*ELEM*/
+const PLANOS = {"gancho": "asoma-der"};
 // ---------- elementos de la plaza de pueblo con iglesia ----------
 function casaColonial(x, y, w, h, c, puerta = '#2e6b5e') { rr(x, y, w, h, 4, c); poli([[x - 14, y + 6], [x + w + 14, y + 6], [x + w, y - 40], [x, y - 40]], '#a8442e'); rr(x + w * 0.15, y + h - 150, 70, 150, 6, puerta); rr(x + w * 0.55, y + 50, 90, 80, 6, puerta); rr(x + w * 0.5, y + 130, 120, 14, 4, M.madera2); for (let i = 0; i < 5; i++) rr(x + w * 0.5 + i * 26, y + 100, 6, 34, 2, M.madera2); }
 function iglesia(x, y, s) {

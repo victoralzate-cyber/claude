@@ -9,6 +9,7 @@ let GUION = [
   { id:'origen', t:"Y si quieres más recetas frías como esta, comenta FRÍO.", clave:['FRIO'] }
 ];
 /*ELEM*/
+const PLANOS = {"gancho": "asoma-der", "uno": "grande", "ojo": "medio", "veredicto": "pequena"};
 const PAL_CTA = 'FRIO';
 // ---------- rincón de ejercicio al amanecer: ventana, tapete, pesas ----------
 function rincon(t) {

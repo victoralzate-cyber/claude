@@ -9,6 +9,7 @@ let GUION = [
   { id:'origen', t:"Y si quieres la guía completa para preparar café en casa, comenta PREPARACIÓN.", clave:['PREPARACION'] }
 ];
 /*ELEM*/
+const PLANOS = {"gancho": "asoma-der", "receta": "grande", "filtro": "medio", "bloom": "pequena", "vierte": "asoma-izq"};
 const PAL_CTA = 'PREPARACION';
 // ---------- balcón al amanecer ----------
 function balcon(t) {
