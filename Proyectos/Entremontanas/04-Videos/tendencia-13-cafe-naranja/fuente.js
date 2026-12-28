@@ -19,7 +19,10 @@ function camara(t, f, A, B) { const k = ease(cl((t - f.a) / Math.max(f.b - f.a, 
   fx = Math.min(Math.max(fx, 540 / z), W - 540 / z); fy = Math.min(Math.max(fy, 960 / z), 1920 - 960 / z); CAMZ = z;
   X.save(); X.translate(540, 960); X.scale(z, z); X.translate(-fx, -fy); }
 // tomas: general, plano medio (cuerpo entero), medio corto (mesa + ella), primer plano de la mesa
-const T_GEN = [1, 540, 960], T_GEN2 = [1.15, 540, 1180], T_MED = [1.9, 560, 1440], T_MC = [2.4, 540, 1560], T_MC2 = [2.1, 540, 1520], T_PP = [2.5, 500, 1585], T_PP2 = [2.8, 500, 1600];
+// medida real: pared hasta 1560 (unión con el piso), 1 m = 250 px. El plano más abierto muestra ~4,4 m de alto, nunca más.
+const T_GEN = [1.75, 450, 1371], T_GEN2 = [1.9, 460, 1400], T_MED = [2.2, 480, 1450], T_MC = [2.5, 480, 1520], T_MC2 = [2.3, 480, 1500], T_PP = [2.8, 500, 1585], T_PP2 = [3.0, 500, 1600];
+// ventana a escala: alféizar a 1 m, dintel a 2,1 m
+function ventana(x0, w, pais, t) { const y0 = PISO - 525, h = 275; rr(x0 - 14, y0 - 14, w + 28, h + 28, 8, '#6a4330'); X.save(); X.beginPath(); X.rect(x0, y0, w, h); X.clip(); pais(x0, y0, w, h, t); X.restore(); rr(x0 + w / 2 - 4, y0, 8, h, 0, '#6a4330'); rr(x0, y0 + h / 2 - 4, w, 8, 0, '#6a4330'); rr(x0 - 26, y0 + h + 10, w + 52, 14, 4, '#8a5a3c'); }
 // mesa de 0,75 m (190 px) y 1,45 m de ancho
 function mesa(x = 380, w = 360, c = '#8a5a3c', c2 = '#6a4330') { elip(x, 1884, w * 0.6, 16, 'rgba(0,0,0,0.22)'); rr(x - w / 2, MESA, w, 22, 6, c); rr(x - w / 2 + 20, MESA + 22, 14, 1880 - MESA - 22, 4, c2); rr(x + w / 2 - 34, MESA + 22, 14, 1880 - MESA - 22, 4, c2); return MESA; }
 function mantel(x = 380, w = 360, c = '#f4efe4', c2 = '#c8372b') { rr(x - w / 2 - 6, MESA - 3, w + 12, 40, 6, c); for (let i = 0; i < w + 12; i += 24) rr(x - w / 2 - 6 + i, MESA + 30, 12, 10, 2, c2); }
@@ -43,12 +46,15 @@ function mata(x, y, t, s = 1) { X.save(); X.translate(x, y); X.scale(s, s); poli
 function frasquito(x, y, col, tapa, etq) { rr(x - 15, y - 40, 30, 40, 6, 'rgba(225,240,245,0.7)'); rr(x - 13, y - 30, 26, 28, 5, col); rr(x - 16, y - 46, 32, 9, 3, tapa); if (etq) { rr(x - 12, y - 26, 24, 10, 2, '#f4efe4'); } }
 
 function huerta(t) {
-  const g = X.createLinearGradient(0, 0, 0, PISO); g.addColorStop(0, '#9fd3ea'); g.addColorStop(1, '#f4ecd2'); X.fillStyle = g; X.fillRect(0, 0, W, PISO); circ(200, 260, 70, '#fff3c4');
-  X.fillStyle = '#9ab88a'; X.beginPath(); X.moveTo(0, 1150); X.quadraticCurveTo(300, 980, 620, 1120); X.quadraticCurveTo(860, 1010, 1080, 1100); X.lineTo(1080, PISO); X.lineTo(0, PISO); X.fill();
-  X.fillStyle = '#7aa05a'; X.beginPath(); X.moveTo(0, 1300); X.quadraticCurveTo(400, 1220, 760, 1300); X.quadraticCurveTo(940, 1260, 1080, 1290); X.lineTo(1080, PISO); X.lineTo(0, PISO); X.fill();
-  naranjo(140, 1520, 0.85, t); naranjo(920, 1500, 1, t + 1); naranjo(600, 1330, 0.5, t + 2);
-  X.fillStyle = '#8ab06a'; X.fillRect(0, PISO - 60, W, 2000); for (let i = 0; i < 40; i++) trazo([[hash(i) * W, PISO + hash(i + 3) * 360], [hash(i) * W + 6, PISO - 18 + hash(i + 3) * 360]], '#6f9a50', 4);
-  canasta(170, 1880);
+  const g = X.createLinearGradient(0, 700, 0, 1500); g.addColorStop(0, '#9fd3ea'); g.addColorStop(1, '#f4ecd2'); X.fillStyle = g; X.fillRect(0, 0, W, 1560); circ(280, 960, 34, '#fff3c4');
+  X.fillStyle = '#9ab88a'; X.beginPath(); X.moveTo(0, 1440); X.quadraticCurveTo(250, 1380, 520, 1430); X.quadraticCurveTo(760, 1390, 1080, 1440); X.lineTo(1080, 1560); X.lineTo(0, 1560); X.fill();
+  // naranjos lejanos (pequeños por la distancia)
+  [[120, 1480, 0.22], [330, 1470, 0.2], [560, 1478, 0.22], [790, 1472, 0.2]].forEach(([x, y, s], i) => naranjo(x, y, s, t + i));
+  X.fillStyle = '#7aa05a'; X.beginPath(); X.moveTo(0, 1500); X.quadraticCurveTo(500, 1470, 1080, 1505); X.lineTo(1080, 1580); X.lineTo(0, 1580); X.fill();
+  // naranjo cercano de 2,6 m, detrás de la campesina
+  naranjo(790, 1590, 1, t);
+  X.fillStyle = '#8ab06a'; X.fillRect(0, 1560, W, 400); for (let i = 0; i < 40; i++) trazo([[hash(i) * W, 1580 + hash(i + 3) * 330], [hash(i) * W + 5, 1566 + hash(i + 3) * 330]], '#6f9a50', 3);
+  canasta(150, 1880);
 }
 // naranjo de unos 3 m
 function naranjo(x, y, s, t) { X.save(); X.translate(x, y); X.scale(s, s); rr(-16, -300, 32, 300, 10, '#7a5a3a'); X.fillStyle = '#3f7a35'; X.beginPath(); X.ellipse(0, -460, 230, 200, 0, 0, Math.PI * 2); X.fill(); X.fillStyle = '#4f8a3f'; X.beginPath(); X.ellipse(-50, -500, 150, 120, 0, 0, Math.PI * 2); X.fill();

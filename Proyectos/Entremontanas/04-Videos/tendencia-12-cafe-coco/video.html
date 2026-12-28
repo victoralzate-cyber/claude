@@ -629,7 +629,10 @@ function camara(t, f, A, B) { const k = ease(cl((t - f.a) / Math.max(f.b - f.a, 
   fx = Math.min(Math.max(fx, 540 / z), W - 540 / z); fy = Math.min(Math.max(fy, 960 / z), 1920 - 960 / z); CAMZ = z;
   X.save(); X.translate(540, 960); X.scale(z, z); X.translate(-fx, -fy); }
 // tomas: general, plano medio (cuerpo entero), medio corto (mesa + ella), primer plano de la mesa
-const T_GEN = [1, 540, 960], T_GEN2 = [1.15, 540, 1180], T_MED = [1.9, 560, 1440], T_MC = [2.4, 540, 1560], T_MC2 = [2.1, 540, 1520], T_PP = [2.5, 500, 1585], T_PP2 = [2.8, 500, 1600];
+// medida real: pared hasta 1560 (unión con el piso), 1 m = 250 px. El plano más abierto muestra ~4,4 m de alto, nunca más.
+const T_GEN = [1.75, 450, 1371], T_GEN2 = [1.9, 460, 1400], T_MED = [2.2, 480, 1450], T_MC = [2.5, 480, 1520], T_MC2 = [2.3, 480, 1500], T_PP = [2.8, 500, 1585], T_PP2 = [3.0, 500, 1600];
+// ventana a escala: alféizar a 1 m, dintel a 2,1 m
+function ventana(x0, w, pais, t) { const y0 = PISO - 525, h = 275; rr(x0 - 14, y0 - 14, w + 28, h + 28, 8, '#6a4330'); X.save(); X.beginPath(); X.rect(x0, y0, w, h); X.clip(); pais(x0, y0, w, h, t); X.restore(); rr(x0 + w / 2 - 4, y0, 8, h, 0, '#6a4330'); rr(x0, y0 + h / 2 - 4, w, 8, 0, '#6a4330'); rr(x0 - 26, y0 + h + 10, w + 52, 14, 4, '#8a5a3c'); }
 // mesa de 0,75 m (190 px) y 1,45 m de ancho
 function mesa(x = 380, w = 360, c = '#8a5a3c', c2 = '#6a4330') { elip(x, 1884, w * 0.6, 16, 'rgba(0,0,0,0.22)'); rr(x - w / 2, MESA, w, 22, 6, c); rr(x - w / 2 + 20, MESA + 22, 14, 1880 - MESA - 22, 4, c2); rr(x + w / 2 - 34, MESA + 22, 14, 1880 - MESA - 22, 4, c2); return MESA; }
 function mantel(x = 380, w = 360, c = '#f4efe4', c2 = '#c8372b') { rr(x - w / 2 - 6, MESA - 3, w + 12, 40, 6, c); for (let i = 0; i < w + 12; i += 24) rr(x - w / 2 - 6 + i, MESA + 30, 12, 10, 2, c2); }
@@ -653,14 +656,15 @@ function mata(x, y, t, s = 1) { X.save(); X.translate(x, y); X.scale(s, s); poli
 function frasquito(x, y, col, tapa, etq) { rr(x - 15, y - 40, 30, 40, 6, 'rgba(225,240,245,0.7)'); rr(x - 13, y - 30, 26, 28, 5, col); rr(x - 16, y - 46, 32, 9, 3, tapa); if (etq) { rr(x - 12, y - 26, 24, 10, 2, '#f4efe4'); } }
 
 function playa(t) {
-  const g = X.createLinearGradient(0, 0, 0, 1100); g.addColorStop(0, '#7fcbea'); g.addColorStop(1, '#e3f4fa'); X.fillStyle = g; X.fillRect(0, 0, W, 1100);
-  circ(820, 300, 80, '#fff3c4'); for (let i = 0; i < 3; i++) { X.save(); X.globalAlpha = 0.8; elip(200 + i * 300 + Math.sin(t * 0.3 + i) * 20, 220 + i * 60, 90, 24, '#ffffff'); X.restore(); }
-  X.fillStyle = '#2a9fc2'; X.fillRect(0, 1100, W, 260); for (let i = 0; i < 8; i++) { const y = 1130 + i * 28; X.strokeStyle = 'rgba(255,255,255,0.45)'; X.lineWidth = 3; X.beginPath(); for (let x = 0; x <= W; x += 20) { const yy = y + Math.sin(x * 0.03 + t * 2 + i) * 3; x ? X.lineTo(x, yy) : X.moveTo(x, yy); } X.stroke(); }
-  X.fillStyle = '#f1dca8'; X.fillRect(0, 1340, W, 600); X.fillStyle = '#e8cf95'; X.beginPath(); X.moveTo(0, 1360); X.quadraticCurveTo(540, 1330, W, 1370); X.lineTo(W, 1390); X.lineTo(0, 1390); X.fill();
-  // kiosco de palma al fondo (techo a 2,6 m)
-  rr(40, 1060, 14, 370, 4, '#7a4e33'); rr(300, 1060, 14, 370, 4, '#7a4e33'); poli([[0, 1080], [354, 1080], [300, 960], [54, 960]], '#c9a05a'); for (let x = 10; x < 354; x += 22) trazo([[x, 1080], [x + 8, 1100]], '#a8823e', 5); rr(30, 1300, 300, 18, 4, '#8a5a3c');
-  palmera(860, 1420, 1, t); palmera(1010, 1400, 0.8, t + 1);
-  for (let i = 0; i < 18; i++) circ(hash(i) * W, 1450 + hash(i + 3) * 470, 3, '#d8c08a');
+  // horizonte a la altura de los ojos (≈1,5 m): y ≈ 1500
+  const g = X.createLinearGradient(0, 700, 0, 1480); g.addColorStop(0, '#7fcbea'); g.addColorStop(1, '#e3f4fa'); X.fillStyle = g; X.fillRect(0, 0, W, 1480);
+  circ(740, 1000, 36, '#fff3c4'); for (let i = 0; i < 3; i++) { X.save(); X.globalAlpha = 0.8; elip(200 + i * 220 + Math.sin(t * 0.3 + i) * 10, 920 + i * 50, 60, 14, '#fff'); X.restore(); }
+  X.fillStyle = '#2a9fc2'; X.fillRect(0, 1470, W, 100); for (let i = 0; i < 4; i++) { const y = 1484 + i * 20; X.strokeStyle = 'rgba(255,255,255,0.45)'; X.lineWidth = 2; X.beginPath(); for (let x = 0; x <= W; x += 16) { const yy = y + Math.sin(x * 0.05 + t * 2 + i) * 2; x ? X.lineTo(x, yy) : X.moveTo(x, yy); } X.stroke(); }
+  X.fillStyle = '#f1dca8'; X.fillRect(0, 1560, W, 400); X.fillStyle = '#e8cf95'; X.fillRect(0, 1560, W, 14);
+  // kiosco y palmeras a unos 15 m: se ven pequeños por la distancia
+  X.save(); X.translate(130, 1560 - 1430 * 0.42); X.scale(0.42, 0.42); rr(40, 1060, 14, 370, 4, '#7a4e33'); rr(300, 1060, 14, 370, 4, '#7a4e33'); poli([[0, 1080], [354, 1080], [300, 960], [54, 960]], '#c9a05a'); for (let x = 10; x < 354; x += 22) trazo([[x, 1080], [x + 8, 1100]], '#a8823e', 5); X.restore();
+  palmera(470, 1566, 0.42, t); palmera(545, 1562, 0.34, t + 1);
+  for (let i = 0; i < 18; i++) circ(hash(i) * W, 1600 + hash(i + 3) * 320, 3, '#d8c08a');
 }
 function palmera(x, y, s, t) { X.save(); X.translate(x, y); X.scale(s, s); X.strokeStyle = '#8a6a44'; X.lineWidth = 30; X.beginPath(); X.moveTo(0, 0); X.quadraticCurveTo(40, -300, -20, -620); X.stroke();
   for (let i = 0; i < 7; i++) { X.save(); X.translate(-20, -620); X.rotate(-2.8 + i * 0.75 + Math.sin(t * 1.2 + i) * 0.05); X.fillStyle = i % 2 ? '#3f8a3a' : '#4f9a45'; X.beginPath(); X.ellipse(110, 0, 120, 26, 0, 0, Math.PI * 2); X.fill(); X.restore(); } circ(-10, -600, 16, '#6a8a2a'); circ(-34, -606, 16, '#5a7a22'); X.restore(); }

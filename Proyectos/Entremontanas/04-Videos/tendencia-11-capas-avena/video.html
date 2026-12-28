@@ -629,7 +629,10 @@ function camara(t, f, A, B) { const k = ease(cl((t - f.a) / Math.max(f.b - f.a, 
   fx = Math.min(Math.max(fx, 540 / z), W - 540 / z); fy = Math.min(Math.max(fy, 960 / z), 1920 - 960 / z); CAMZ = z;
   X.save(); X.translate(540, 960); X.scale(z, z); X.translate(-fx, -fy); }
 // tomas: general, plano medio (cuerpo entero), medio corto (mesa + ella), primer plano de la mesa
-const T_GEN = [1, 540, 960], T_GEN2 = [1.15, 540, 1180], T_MED = [1.9, 560, 1440], T_MC = [2.4, 540, 1560], T_MC2 = [2.1, 540, 1520], T_PP = [2.5, 500, 1585], T_PP2 = [2.8, 500, 1600];
+// medida real: pared hasta 1560 (unión con el piso), 1 m = 250 px. El plano más abierto muestra ~4,4 m de alto, nunca más.
+const T_GEN = [1.75, 450, 1371], T_GEN2 = [1.9, 460, 1400], T_MED = [2.2, 480, 1450], T_MC = [2.5, 480, 1520], T_MC2 = [2.3, 480, 1500], T_PP = [2.8, 500, 1585], T_PP2 = [3.0, 500, 1600];
+// ventana a escala: alféizar a 1 m, dintel a 2,1 m
+function ventana(x0, w, pais, t) { const y0 = PISO - 525, h = 275; rr(x0 - 14, y0 - 14, w + 28, h + 28, 8, '#6a4330'); X.save(); X.beginPath(); X.rect(x0, y0, w, h); X.clip(); pais(x0, y0, w, h, t); X.restore(); rr(x0 + w / 2 - 4, y0, 8, h, 0, '#6a4330'); rr(x0, y0 + h / 2 - 4, w, 8, 0, '#6a4330'); rr(x0 - 26, y0 + h + 10, w + 52, 14, 4, '#8a5a3c'); }
 // mesa de 0,75 m (190 px) y 1,45 m de ancho
 function mesa(x = 380, w = 360, c = '#8a5a3c', c2 = '#6a4330') { elip(x, 1884, w * 0.6, 16, 'rgba(0,0,0,0.22)'); rr(x - w / 2, MESA, w, 22, 6, c); rr(x - w / 2 + 20, MESA + 22, 14, 1880 - MESA - 22, 4, c2); rr(x + w / 2 - 34, MESA + 22, 14, 1880 - MESA - 22, 4, c2); return MESA; }
 function mantel(x = 380, w = 360, c = '#f4efe4', c2 = '#c8372b') { rr(x - w / 2 - 6, MESA - 3, w + 12, 40, 6, c); for (let i = 0; i < w + 12; i += 24) rr(x - w / 2 - 6 + i, MESA + 30, 12, 10, 2, c2); }
@@ -654,16 +657,15 @@ function frasquito(x, y, col, tapa, etq) { rr(x - 15, y - 40, 30, 40, 6, 'rgba(2
 
 function cocinaNiebla(t) {
   X.fillStyle = '#efe4cf'; X.fillRect(0, 0, W, PISO);
-  rr(300, 300, 600, 560, 16, '#6a4330'); X.save(); X.beginPath(); X.rect(320, 320, 560, 520); X.clip();
-  const g = X.createLinearGradient(0, 320, 0, 840); g.addColorStop(0, '#cfe0e6'); g.addColorStop(1, '#eef2ee'); X.fillStyle = g; X.fillRect(320, 320, 560, 520);
-  X.fillStyle = '#8fae9a'; X.beginPath(); X.moveTo(320, 700); X.quadraticCurveTo(520, 520, 700, 660); X.quadraticCurveTo(800, 600, 880, 640); X.lineTo(880, 840); X.lineTo(320, 840); X.fill();
-  X.fillStyle = '#6d9480'; X.beginPath(); X.moveTo(320, 780); X.quadraticCurveTo(600, 660, 880, 760); X.lineTo(880, 840); X.lineTo(320, 840); X.fill();
-  for (let i = 0; i < 5; i++) { X.save(); X.globalAlpha = 0.55; elip(220 + ((i * 170 + t * 25) % 860), 560 + i * 55, 200, 24, '#ffffff'); X.restore(); }
-  X.restore(); rr(596, 320, 8, 520, 0, '#6a4330'); rr(320, 576, 560, 8, 0, '#6a4330'); rr(280, 850, 640, 26, 6, '#8a5a3c');
-  rr(30, 1060, 230, 14, 4, '#8a5a3c'); [0, 1, 2].forEach(i => { rr(48 + i * 70, 1006, 52, 54, 8, 'rgba(225,240,245,0.7)'); rr(48 + i * 70, 1028, 52, 32, 6, ['#b8743a', '#e9d3ac', '#3b1d0e'][i]); });
-  rr(0, PISO - 225, W, 24, 6, '#c9b48f'); rr(0, PISO - 201, W, 201, 0, '#e2d5bb'); for (let x = 20; x < W; x += 180) rr(x, PISO - 186, 160, 170, 8, '#d8c9ab');
-  mata(960, PISO - 225, t, 0.5);
-  X.fillStyle = '#c9a77f'; X.fillRect(0, PISO, W, 1940 - PISO); for (let y = PISO; y < 1940; y += 80) for (let x = (y / 80 % 2) * 50; x < W; x += 100) rr(x + 2, y + 2, 96, 76, 4, '#d4b48c');
+  ventana(150, 300, (x, y, w, h, t) => { const g = X.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#cfe0e6'); g.addColorStop(1, '#eef2ee'); X.fillStyle = g; X.fillRect(x, y, w, h);
+    X.fillStyle = '#8fae9a'; X.beginPath(); X.moveTo(x, y + 170); X.quadraticCurveTo(x + 110, y + 100, x + 200, y + 150); X.quadraticCurveTo(x + 260, y + 120, x + w, y + 140); X.lineTo(x + w, y + h); X.lineTo(x, y + h); X.fill();
+    X.fillStyle = '#6d9480'; X.beginPath(); X.moveTo(x, y + 220); X.quadraticCurveTo(x + 150, y + 170, x + w, y + 210); X.lineTo(x + w, y + h); X.lineTo(x, y + h); X.fill();
+    for (let i = 0; i < 3; i++) { X.save(); X.globalAlpha = 0.55; elip(x + ((i * 120 + t * 12) % (w + 120)) - 40, y + 130 + i * 30, 80, 10, '#fff'); X.restore(); } }, t);
+  // repisa a 1,6 m con frascos de 12 cm
+  rr(520, PISO - 400, 200, 10, 3, '#8a5a3c'); [0, 1, 2].forEach(i => { rr(534 + i * 60, PISO - 432, 34, 32, 6, 'rgba(225,240,245,0.7)'); rr(534 + i * 60, PISO - 420, 34, 20, 5, ['#b8743a', '#e9d3ac', '#3b1d0e'][i]); });
+  rr(0, PISO - 225, W, 14, 4, '#c9b48f'); rr(0, PISO - 211, W, 211, 0, '#e2d5bb'); for (let x = 10; x < W; x += 110) rr(x, PISO - 198, 98, 184, 6, '#d8c9ab');
+  X.fillStyle = '#c9a77f'; X.fillRect(0, PISO, W, 1940 - PISO); for (let y = PISO; y < 1940; y += 60) for (let x = (y / 60 % 2) * 40; x < W; x += 80) rr(x + 2, y + 2, 76, 56, 4, '#d4b48c');
+  mata(770, 1640, t, 0.55);
 }
 function carton(x, y, txtL, col) { rr(x - 22, y - 78, 44, 78, 4, '#f4efe4'); poli([[x - 22, y - 78], [x + 22, y - 78], [x, y - 94]], '#e6dccb'); rr(x - 22, y - 56, 44, 26, 0, col); txt(txtL, x, y - 38, 11, '#fff', 900); }
 const AVENA = '#efe5cf', CAFE = '#3b1d0e';

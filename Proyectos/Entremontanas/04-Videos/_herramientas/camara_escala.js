@@ -7,7 +7,8 @@ function camara(t, f, A, B) { const k = ease(cl((t - f.a) / Math.max(f.b - f.a, 
   fx = Math.min(Math.max(fx, 540 / z), W - 540 / z); fy = Math.min(Math.max(fy, 960 / z), 1920 - 960 / z); CAMZ = z;
   X.save(); X.translate(540, 960); X.scale(z, z); X.translate(-fx, -fy); }
 // tomas: general, plano medio (cuerpo entero), medio corto (mesa + ella), primer plano de la mesa
-const T_GEN = [1, 540, 960], T_GEN2 = [1.15, 540, 1180], T_MED = [1.9, 560, 1440], T_MC = [2.4, 540, 1560], T_MC2 = [2.1, 540, 1520], T_PP = [2.7, 450, 1585], T_PP2 = [3.1, 450, 1600];
+// el plano más abierto muestra ~4,4 m de alto; el fondo (ventanas, árboles, muebles) va a la misma escala, 1 m = 250 px
+const T_GEN = [1.75, 450, 1371], T_GEN2 = [1.9, 460, 1400], T_MED = [2.2, 480, 1450], T_MC = [2.5, 480, 1520], T_MC2 = [2.3, 480, 1500], T_PP = [2.8, 500, 1585], T_PP2 = [3.0, 500, 1600];
 // mesa de 0,75 m (190 px) y 1,45 m de ancho
 function mesa(x = 380, w = 360, c = '#8a5a3c', c2 = '#6a4330') { elip(x, 1884, w * 0.6, 16, 'rgba(0,0,0,0.22)'); rr(x - w / 2, MESA, w, 22, 6, c); rr(x - w / 2 + 20, MESA + 22, 14, 1880 - MESA - 22, 4, c2); rr(x + w / 2 - 34, MESA + 22, 14, 1880 - MESA - 22, 4, c2); return MESA; }
 function mantel(x = 380, w = 360, c = '#f4efe4', c2 = '#c8372b') { rr(x - w / 2 - 6, MESA - 3, w + 12, 40, 6, c); for (let i = 0; i < w + 12; i += 24) rr(x - w / 2 - 6 + i, MESA + 30, 12, 10, 2, c2); }

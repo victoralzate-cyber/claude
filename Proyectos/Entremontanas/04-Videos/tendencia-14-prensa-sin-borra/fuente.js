@@ -19,7 +19,10 @@ function camara(t, f, A, B) { const k = ease(cl((t - f.a) / Math.max(f.b - f.a, 
   fx = Math.min(Math.max(fx, 540 / z), W - 540 / z); fy = Math.min(Math.max(fy, 960 / z), 1920 - 960 / z); CAMZ = z;
   X.save(); X.translate(540, 960); X.scale(z, z); X.translate(-fx, -fy); }
 // tomas: general, plano medio (cuerpo entero), medio corto (mesa + ella), primer plano de la mesa
-const T_GEN = [1, 540, 960], T_GEN2 = [1.15, 540, 1180], T_MED = [1.9, 560, 1440], T_MC = [2.4, 540, 1560], T_MC2 = [2.1, 540, 1520], T_PP = [2.5, 500, 1585], T_PP2 = [2.8, 500, 1600];
+// medida real: pared hasta 1560 (unión con el piso), 1 m = 250 px. El plano más abierto muestra ~4,4 m de alto, nunca más.
+const T_GEN = [1.75, 450, 1371], T_GEN2 = [1.9, 460, 1400], T_MED = [2.2, 480, 1450], T_MC = [2.5, 480, 1520], T_MC2 = [2.3, 480, 1500], T_PP = [2.8, 500, 1585], T_PP2 = [3.0, 500, 1600];
+// ventana a escala: alféizar a 1 m, dintel a 2,1 m
+function ventana(x0, w, pais, t) { const y0 = PISO - 525, h = 275; rr(x0 - 14, y0 - 14, w + 28, h + 28, 8, '#6a4330'); X.save(); X.beginPath(); X.rect(x0, y0, w, h); X.clip(); pais(x0, y0, w, h, t); X.restore(); rr(x0 + w / 2 - 4, y0, 8, h, 0, '#6a4330'); rr(x0, y0 + h / 2 - 4, w, 8, 0, '#6a4330'); rr(x0 - 26, y0 + h + 10, w + 52, 14, 4, '#8a5a3c'); }
 // mesa de 0,75 m (190 px) y 1,45 m de ancho
 function mesa(x = 380, w = 360, c = '#8a5a3c', c2 = '#6a4330') { elip(x, 1884, w * 0.6, 16, 'rgba(0,0,0,0.22)'); rr(x - w / 2, MESA, w, 22, 6, c); rr(x - w / 2 + 20, MESA + 22, 14, 1880 - MESA - 22, 4, c2); rr(x + w / 2 - 34, MESA + 22, 14, 1880 - MESA - 22, 4, c2); return MESA; }
 function mantel(x = 380, w = 360, c = '#f4efe4', c2 = '#c8372b') { rr(x - w / 2 - 6, MESA - 3, w + 12, 40, 6, c); for (let i = 0; i < w + 12; i += 24) rr(x - w / 2 - 6 + i, MESA + 30, 12, 10, 2, c2); }
@@ -43,16 +46,15 @@ function mata(x, y, t, s = 1) { X.save(); X.translate(x, y); X.scale(s, s); poli
 function frasquito(x, y, col, tapa, etq) { rr(x - 15, y - 40, 30, 40, 6, 'rgba(225,240,245,0.7)'); rr(x - 13, y - 30, 26, 28, 5, col); rr(x - 16, y - 46, 32, 9, 3, tapa); if (etq) { rr(x - 12, y - 26, 24, 10, 2, '#f4efe4'); } }
 
 function salaLluvia(t) {
-  X.fillStyle = '#d9cdb8'; X.fillRect(0, 0, W, PISO); for (let x = 0; x < W; x += 90) rr(x, 0, 40, PISO, 0, '#d2c5ae');
-  rr(200, 380, 440, 560, 16, '#5a3d2a'); X.save(); X.beginPath(); X.rect(218, 398, 404, 524); X.clip(); const g = X.createLinearGradient(0, 398, 0, 922); g.addColorStop(0, '#7f8f9c'); g.addColorStop(1, '#b8c4cc'); X.fillStyle = g; X.fillRect(218, 398, 404, 524);
-  X.fillStyle = '#5f7a6a'; X.beginPath(); X.moveTo(218, 820); X.quadraticCurveTo(420, 700, 622, 800); X.lineTo(622, 922); X.lineTo(218, 922); X.fill(); X.restore(); lluviaDe(t, 218, 398, 404, 524, 60, 'rgba(255,255,255,0.55)');
-  rr(414, 398, 10, 524, 0, '#5a3d2a'); rr(218, 655, 404, 10, 0, '#5a3d2a'); rr(180, 940, 480, 22, 6, '#6a4330');
-  // biblioteca (2 m ≈ 500 px)
-  rr(760, PISO - 500, 300, 500, 8, '#6a4330'); for (let r = 0; r < 4; r++) { rr(772, PISO - 486 + r * 122, 276, 10, 2, '#4a3222'); for (let i = 0; i < 9; i++) rr(780 + i * 29, PISO - 476 + r * 122 + (i % 3) * 6, 24, 110 - (i % 3) * 6, 3, ['#c8372b', '#354a27', '#b99a42', '#553c2d', '#5b8fd9', '#f4efe4'][(i + r) % 6]); }
-  // lámpara de pie (1,6 m) y sillón (0,9 m)
-  rr(118, PISO - 400, 8, 400, 3, '#2b2b2b'); poli([[80, PISO - 400], [164, PISO - 400], [146, PISO - 470], [98, PISO - 470]], '#f6d36b'); X.save(); X.globalAlpha = 0.18; circ(122, PISO - 420, 140, '#f6d36b'); X.restore();
-  X.fillStyle = '#c96a4a'; X.fillRect(0, PISO, W, 1940 - PISO); for (let x = 0; x < W; x += 120) rr(x, PISO, 4, 400, 0, '#b85a3a');
-  elip(540, 1800, 420, 90, '#8a3a2a'); elip(540, 1800, 380, 76, '#a8452f');
+  X.fillStyle = '#d9cdb8'; X.fillRect(0, 0, W, PISO); for (let x = 0; x < W; x += 60) rr(x, 0, 26, PISO, 0, '#d2c5ae');
+  ventana(190, 300, (x, y, w, h, t) => { const g = X.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#7f8f9c'); g.addColorStop(1, '#b8c4cc'); X.fillStyle = g; X.fillRect(x, y, w, h);
+    X.fillStyle = '#5f7a6a'; X.beginPath(); X.moveTo(x, y + 200); X.quadraticCurveTo(x + 150, y + 150, x + w, y + 190); X.lineTo(x + w, y + h); X.lineTo(x, y + h); X.fill(); lluviaDe(t, x, y, w, h, 40, 'rgba(255,255,255,0.55)'); }, t);
+  // biblioteca de 2 m de alto y 0,8 m de ancho
+  rr(600, PISO - 500, 200, 500, 6, '#6a4330'); for (let r = 0; r < 4; r++) { rr(610, PISO - 488 + r * 122, 180, 8, 2, '#4a3222'); for (let i = 0; i < 7; i++) rr(616 + i * 24, PISO - 478 + r * 122 + (i % 3) * 6, 20, 110 - (i % 3) * 6, 3, ['#c8372b', '#354a27', '#b99a42', '#553c2d', '#5b8fd9', '#f4efe4'][(i + r) % 6]); }
+  // lámpara de pie de 1,6 m
+  rr(158, PISO - 400, 6, 400, 3, '#2b2b2b'); poli([[130, PISO - 400], [192, PISO - 400], [178, PISO - 452], [144, PISO - 452]], '#f6d36b'); X.save(); X.globalAlpha = 0.16; circ(161, PISO - 420, 110, '#f6d36b'); X.restore();
+  X.fillStyle = '#c96a4a'; X.fillRect(0, PISO, W, 1940 - PISO); for (let x = 0; x < W; x += 90) rr(x, PISO, 3, 400, 0, '#b85a3a');
+  elip(460, 1800, 330, 70, '#8a3a2a'); elip(460, 1800, 300, 60, '#a8452f');
 }
 // prensa francesa (≈ 20 cm): s=0.32 → 90 px
 function prensa(x, y, s, nivel, espuma, baja, t) { X.save(); X.translate(x, y); X.scale(s, s); elip(0, 4, 120, 16, 'rgba(0,0,0,0.18)');
