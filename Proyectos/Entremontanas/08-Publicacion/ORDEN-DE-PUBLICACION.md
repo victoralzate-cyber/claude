@@ -106,6 +106,7 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Mie | Carrusel · Lavado, Honey o Natural (`3-Mie-CARRUSEL-Carrusel06-procesos`) | CATA |
 | Vie | Reel · Espuma fría de panela (`5-Vie-REEL-Tendencia09-espuma-panela`) | FRIO |
 | Sab | Carrusel · Café de tienda vs. café del Club (`6-Sab-CARRUSEL-Carrusel14-club`) | CLUB |
+| Dom | Reel · Café en capas con leche de avena (`7-Dom-REEL-Tendencia11-capas-avena`) | FRIO |
 
 ## Semana 8
 
@@ -113,9 +114,17 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 |---|---|---|
 | Mar | Reel · Espresso en casa con moka (`2-Mar-REEL-Tendencia10-moka-espresso`) | PREPARACION |
 | Mie | Carrusel · Arábica vs. Robusta (`3-Mie-CARRUSEL-Carrusel04-arabica-robusta`) | CATA |
+| Jue | Reel · Café con agua de coco (`4-Jue-REEL-Tendencia12-cafe-coco`) | FRIO |
 | Sab | Carrusel · 3 bebidas virales con café de origen (`6-Sab-CARRUSEL-Carrusel16-bebidas-virales`) | FRIO |
 | Dom | Carrusel · La historia del café en 6 paradas (`7-Dom-CARRUSEL-Carrusel08-historia`) | ORIGEN |
 
-**Listas: 55 piezas · Pendientes por producir: 3.**
+## Semana 9
+
+| Día | Pieza | Palabra |
+|---|---|---|
+| Mar | Reel · Café con naranja y miel (`2-Mar-REEL-Tendencia13-cafe-naranja`) | RECETAS |
+| Sab | Reel · Prensa francesa sin borra (`6-Sab-REEL-Tendencia14-prensa-sin-borra`) | PREPARACION |
+
+**Listas: 59 piezas · Pendientes por producir: 3.**
 
 Cada pieza pide la palabra de su guía (FRIO, PREPARACION, CATA, REGALO, RECETAS) u ORIGEN para la tienda: el bot debe aceptarlas con y sin tilde.

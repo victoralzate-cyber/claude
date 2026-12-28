@@ -36,8 +36,9 @@ SEM = {
  'Semana-5': [m(9), cf(1), k(3), e(2), p('REAL C.A.F.E. Practices (cuando llegue el certificado)'), k(13), m(8)],
  'Semana-6': [e(3), cf(2), k(5), m(6), None, tn(8), e(6)],
  # CLUB: publicar solo cuando el Club esté activo (margen validado y entrega mensual garantizada)
- 'Semana-7': [m(3), cl(1), k(6), None, tn(9), k(14), None],
- 'Semana-8': [None, tn(10), k(4), None, None, k(16), k(8)],
+ 'Semana-7': [m(3), cl(1), k(6), None, tn(9), k(14), tn(11)],
+ 'Semana-8': [None, tn(10), k(4), tn(12), None, k(16), k(8)],
+ 'Semana-9': [None, tn(13), None, None, None, tn(14), None],
 }
 if os.path.exists(OUT):
     for x in os.listdir(OUT):

@@ -15,8 +15,11 @@ Revisión: 28 de diciembre de 2026. Fuentes: WebstaurantStore (Coffee & Tea Tren
 | Banana latte | Tendencia 08 Café con banano | En la finca el banano da sombra al café | FRIO |
 | Brown sugar cold foam | Tendencia 09 Espuma fría de panela | Panela en vez de azúcar morena | FRIO |
 | Espresso en casa | Tendencia 10 Espresso con moka | Sin máquina cara: moka y café de origen | PREPARACION |
+| Café en capas con leche vegetal | Tendencia 11 Capas con avena | Miel de panela para que la capa de abajo pese más | FRIO |
+| Café con agua de coco | Tendencia 12 Agua de coco | Café frutal (Castillo Natural) con coco sin azúcar | FRIO |
+| Café con jugo de naranja | Tendencia 13 Café con naranja | Notas frutales del café de origen | RECETAS |
+| Prensa francesa "sin borra" (método de los 9 minutos) | Tendencia 14 Prensa sin borra | Molido grueso y paciencia | PREPARACION |
 
 ## Próximas ideas
-- Café en capas con leche de coco o avena (visual, vaso transparente).
 - "Descafeinado: ¿café de mentira?" (solo si hay producto).
 - Carrusel 16: "3 bebidas virales con café de origen" (reúne 08, 09 y 10) · Hecho (semana 8, sábado).

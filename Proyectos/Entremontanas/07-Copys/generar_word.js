@@ -11,7 +11,7 @@ P.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun('
  ['El nombre del archivo de cada video o carrusel aparece debajo del título para que encuentres la pieza correcta.'],
  ['Cada copy cierra con la palabra de su guía: ', 'FRIO, PREPARACION, CATA u ORIGEN (tienda)', '. El bot responde con el enlace de la guía; acepta las palabras con y sin tilde.']]
   .forEach(ps => P.push(new Paragraph({ numbering: { reference: 'vinetas', level: 0 }, children: ps.map((t, i) => new TextRun({ text: t, bold: i % 2 === 1 })), spacing: { after: 80 } })));
-P.push(new Paragraph({ spacing: { before: 200 }, children: [new TextRun({ text: 'Contenido: 10 reels Mitos y Verdades · 9 reels Escuela de Café · 10 reels de tendencia · 2 reels de Navidad · 1 reel de Año Nuevo · 2 reels de recetas · 2 reels para cafeterías · 1 reel del Club · 1 resumen del mes · 2 videos reales de la finca · 16 carruseles', color: CAFE, size: 22, bold: true })] }));
+P.push(new Paragraph({ spacing: { before: 200 }, children: [new TextRun({ text: 'Contenido: 10 reels Mitos y Verdades · 9 reels Escuela de Café · 14 reels de tendencia · 2 reels de Navidad · 1 reel de Año Nuevo · 2 reels de recetas · 2 reels para cafeterías · 1 reel del Club · 1 resumen del mes · 2 videos reales de la finca · 16 carruseles', color: CAFE, size: 22, bold: true })] }));
 const seccion = (titulo, sub, lista, pref) => {
   P.push(new Paragraph({ children: [new PageBreak()] }));
   P.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(titulo)] }));

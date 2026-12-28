@@ -8,7 +8,7 @@ const P = [];
 P.push(new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun('Entremontañas · Calendario de publicación')] }));
 P.push(new Paragraph({ children: [new TextRun({ text: 'Orden del Director CMO, con el copy de cada pieza', size: 28, color: CAFE, bold: true })], spacing: { after: 120 } }));
 P.push(new Paragraph({ children: [new TextRun({ text: 'Encendemos tu día sorbo a sorbo', italics: true, color: DORADO, size: 24 })], spacing: { after: 240 } }));
-[['Semanas 1 a 4: ', 'mes 1', '. Semanas 5 a 8: material de reserva para el mes 2.'],
+[['Semanas 1 a 4: ', 'mes 1', '. Semanas 5 a 9: material de reserva para el mes 2.'],
  ['Horario de prueba: ', '12:00–13:00 o 19:00–21:00', '. Cada reel también va a TikTok, Facebook Reels y YouTube Shorts.'],
  ['Cada pieza pide la palabra de su guía: ', 'FRIO, PREPARACION, CATA u ORIGEN (tienda)', '. El bot debe aceptarlas con y sin tilde.'],
  ['Los archivos están en la carpeta ', '08-Publicacion', ', una carpeta por semana y con el día en el nombre.']]
