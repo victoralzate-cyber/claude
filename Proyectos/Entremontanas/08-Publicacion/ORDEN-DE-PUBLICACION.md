@@ -123,8 +123,17 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Día | Pieza | Palabra |
 |---|---|---|
 | Mar | Reel · Café con naranja y miel (`2-Mar-REEL-Tendencia13-cafe-naranja`) | RECETAS |
+| Jue | Reel · Shakerato: café frío agitado (`4-Jue-REEL-Tendencia15-shakerato`) | FRIO |
 | Sab | Reel · Prensa francesa sin borra (`6-Sab-REEL-Tendencia14-prensa-sin-borra`) | PREPARACION |
 
-**Listas: 59 piezas · Pendientes por producir: 3.**
+## Semana 10
+
+| Día | Pieza | Palabra |
+|---|---|---|
+| Mar | Reel · Café con crema salada (`2-Mar-REEL-Tendencia16-crema-salada`) | FRIO |
+| Jue | Reel · Mocha casero con cacao (`4-Jue-REEL-Tendencia17-mocha-cacao`) | RECETAS |
+| Sab | Reel · Espuma de leche sin máquina (`6-Sab-REEL-Tendencia18-espuma-sin-maquina`) | PREPARACION |
+
+**Listas: 63 piezas · Pendientes por producir: 3.**
 
 Cada pieza pide la palabra de su guía (FRIO, PREPARACION, CATA, REGALO, RECETAS) u ORIGEN para la tienda: el bot debe aceptarlas con y sin tilde.

@@ -19,6 +19,10 @@ Revisión: 28 de diciembre de 2026. Fuentes: WebstaurantStore (Coffee & Tea Tren
 | Café con agua de coco | Tendencia 12 Agua de coco | Café frutal (Castillo Natural) con coco sin azúcar | FRIO |
 | Café con jugo de naranja | Tendencia 13 Café con naranja | Notas frutales del café de origen | RECETAS |
 | Prensa francesa "sin borra" (método de los 9 minutos) | Tendencia 14 Prensa sin borra | Molido grueso y paciencia | PREPARACION |
+| Shaken espresso / shakerato | Tendencia 15 Shakerato | En frasco, con panela | FRIO |
+| Sea salt cream coffee | Tendencia 16 Crema salada | La sal baja el amargor del café de origen | FRIO |
+| Mocha casero | Tendencia 17 Mocha con cacao | Cacao y panela, sin jarabes | RECETAS |
+| Espuma de leche sin máquina | Tendencia 18 Espuma sin máquina | Café de cafetería en casa | PREPARACION |
 
 ## Próximas ideas
 - "Descafeinado: ¿café de mentira?" (solo si hay producto).

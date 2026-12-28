@@ -5,16 +5,16 @@ Embudo: contenido → palabra clave → guía (captura el dato) → la guía rec
 
 | Palabra | Lleva a | Intención | Piezas |
 |---|---|---|---|
-| FRIO | Guía de café frío en casa | Recetas frías | Tendencia 01 Cold brew · 03 Cubos · 04 Proteína · 05 Vietnamita · 07 Tónico · 08 Banano · 09 Espuma de panela · 11 Capas con avena · 12 Agua de coco · Carrusel 16 Bebidas virales |
-| PREPARACION | Guía para preparar café de origen en casa | Preparar mejor | Tendencia 02 V60 · Tendencia 10 Moka · Tendencia 14 Prensa sin borra · Mito 01 Agua hirviendo · Mito 09 Molido vs grano · Mito 10 Nevera · Escuela 05 Regla de molienda · Escuela 06 Molienda por método · Carrusel 01 Molienda · Carrusel 03 Guardar · Carrusel 10 Errores · Carrusel 15 Propósitos 2027 |
+| FRIO | Guía de café frío en casa | Recetas frías | Tendencia 01 Cold brew · 03 Cubos · 04 Proteína · 05 Vietnamita · 07 Tónico · 08 Banano · 09 Espuma de panela · 11 Capas con avena · 12 Agua de coco · 15 Shakerato · 16 Crema salada · Carrusel 16 Bebidas virales |
+| PREPARACION | Guía para preparar café de origen en casa | Preparar mejor | Tendencia 02 V60 · Tendencia 10 Moka · Tendencia 14 Prensa sin borra · Tendencia 18 Espuma sin máquina · Mito 01 Agua hirviendo · Mito 09 Molido vs grano · Mito 10 Nevera · Escuela 05 Regla de molienda · Escuela 06 Molienda por método · Carrusel 01 Molienda · Carrusel 03 Guardar · Carrusel 10 Errores · Carrusel 15 Propósitos 2027 |
 | CATA | Guía para hacer una cata en casa | Entender el sabor | Tendencia 06 Prueba a ciegas · Mito 02 Azúcar · Mito 04 Altura · Mito 05 Café oscuro · Mito 06 Procesos · Mito 08 No todo es igual · Escuela 01 Arábica vs Robusta · Escuela 02 Variedades · Carrusel 02 Mitos · Carrusel 04 Arábica/Robusta · Carrusel 05 Variedades · Carrusel 06 Procesos · Carrusel 07 Etiqueta |
 | ORIGEN | Tienda (todos los cafés) | Comprar | Real 01 Del árbol a tu taza · Real 02 Tueste · Mito 03 Recolección a mano · Mito 07 El café es fruta · Escuela 03 Castillo · Escuela 04 Bourbon Rosado · Escuela 07 Kaldi · Escuela 08 Etiopía · Escuela 09 Colombia · Carrusel 08 Historia · Resumen 01 Mes 1 · Especial 01 Feliz 2027 |
 | REGALO | Guía para regalar café en Navidad (02-Oferta-y-Copy/GUIA-REGALO.md) | Regalar | Regalo 01 Un café para cada persona · Regalo 02 Kit de café · Carrusel 11 ¿Qué café le regalo? |
-| RECETAS | Recetario de bebidas y postres con café (02-Oferta-y-Copy/GUIA-RECETAS.md) | Recetas | Receta 01 Café con panela y canela · Receta 02 Affogato · Tendencia 13 Naranja · Carrusel 12 5 recetas |
+| RECETAS | Recetario de bebidas y postres con café (02-Oferta-y-Copy/GUIA-RECETAS.md) | Recetas | Receta 01 Café con panela y canela · Receta 02 Affogato · Tendencia 13 Naranja · Tendencia 17 Mocha · Carrusel 12 5 recetas |
 | CLUB | Club Entremontañas, suscripción mensual (02-Oferta-y-Copy/GUIA-CLUB.md) | Comprar cada mes | Club 01 ¿Cada cuánto se te acaba el café? · Carrusel 14 Tienda vs. Club (Semana 7; solo con el Club activo) · Pendiente: REAL armado de la caja |
 | CAFETERIA | Guía para elegir el café de tu negocio | B2B | Cafetería 01 ¿Café genérico? · Cafetería 02 3 preguntas al proveedor · Carrusel 13 5 preguntas |
 
-Reparto: 10 FRIO · 12 PREPARACION · 13 CATA · 12 ORIGEN · 3 REGALO · 4 RECETAS · 3 CAFETERIA · 2 CLUB.
+Reparto: 12 FRIO · 13 PREPARACION · 13 CATA · 12 ORIGEN · 3 REGALO · 5 RECETAS · 3 CAFETERIA · 2 CLUB.
 
 ## Ajustes al bot
 - Aceptar variantes sin y con tilde: FRIO / FRÍO, PREPARACION / PREPARACIÓN / PREPARAR, CATA, CAFETERIA / CAFETERÍA, ORIGEN, REGALO / REGALOS, CLUB / SUSCRIPCION / SUSCRIPCIÓN / SUSCRIBIRME, RECETAS / RECETA / RECETARIO.
