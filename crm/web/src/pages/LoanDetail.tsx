@@ -9,7 +9,7 @@ import { api } from '../lib/api';
 import { useMeta, programName, stageName, useSession } from '../lib/session';
 import { fmtTime, money, pct, fdate, fdatetime, relTime, daysUntil, fullName, fileSize, waLink, formatPhone, todayStr } from '../lib/format';
 import { ConversationPanel, DocRequest } from '../components/Conversation';
-import { Button, Card, CardHeader, Field, Input, MoneyInput, Modal, PageLoader, Select, Tabs, Textarea, Badge, Avatar, Empty, Progress, useToast, useConfirm, copyText } from '../components/ui';
+import { Button, Card, CardHeader, Field, Input, MoneyInput, Modal, PageLoader, Select, Tabs, Textarea, Badge, Avatar, Empty, Progress, Switch, useToast, useConfirm, copyText } from '../components/ui';
 import { StageBadge, LockBadge, KV } from '../components/bits';
 import { LicenseBanner } from '../components/Ops';
 import { ComplianceCard, ApptButton } from '../components/LoanPro';
@@ -245,12 +245,14 @@ function Summary({ data, refresh, goDocs, goMsg }: { data: Detail; refresh: () =
         </Card>
         <SignaturesCard loanId={l.id} sigs={data.signatures} onChange={refresh} />
         <FollowUpCard loanId={l.id} onChange={refresh} />
+        <ConsentsCard loanId={l.id} />
         <Card>
           <CardHeader title="Equipo y aliados" />
           <div className="space-y-3 px-5 pb-5 text-sm">
             <Row label="Loan Officer" value={l.lo_name} />
             {(l.processor_id || l.processor2_id) && <Row label="Processor" value={meta?.users.find((u) => u.id === l.processor_id)?.name || '—'} sub={l.processor2_id ? `Respaldo: ${meta?.users.find((u) => u.id === l.processor2_id)?.name}` : undefined} />}
             {realtor ? <Row label="Realtor" value={<Link to={`/partners/${realtor.id}`} className="hover:underline">{realtor.name}</Link>} sub={[realtor.company, formatPhone(realtor.phone)].filter(Boolean).join(' · ')} /> : <Row label="Realtor" value="—" />}
+            {realtor && <RealtorShare loanId={l.id} value={(l as any).realtor_share} realtorName={realtor.name} onChange={refresh} />}
             {title && <Row label="Title / Escrow" value={<Link to={`/partners/${title.id}`} className="hover:underline">{title.name}</Link>} />}
             <Row label="Lender" value={l.lender || '—'} sub={l.lender_loan_number ? `#${l.lender_loan_number}` : undefined} />
             <Row label="Origen" value={l.source || '—'} />
@@ -459,6 +461,8 @@ function Docs({ data, refresh, goMsg }: { data: Detail; refresh: () => void; goM
   const [target, setTarget] = useState<number | null>(null);
   const [uploading, setUploading] = useState<number | 'general' | null>(null);
   const filesBy = (id: number | null) => data.files.filter((f) => (f.item_id ?? null) === id);
+  const { user } = useSession();
+  const canDelete = ['admin', 'lo'].includes(user!.role);
 
   async function upload(files: FileList | null, itemId: number | null) {
     if (!files?.length) return;
@@ -522,7 +526,7 @@ function Docs({ data, refresh, goMsg }: { data: Detail; refresh: () => void; goM
                     <div className="flex gap-1">
                       <Button size="sm" variant="ghost" loading={uploading === it.id} onClick={() => { setTarget(it.id); fileRef.current?.click(); }} title="Subir archivo"><Upload className="size-4" /></Button>
                       <Button size="sm" variant="ghost" title={it.borrower_visible ? 'Ocultar al cliente' : 'Mostrar al cliente'} onClick={async () => { await api.patch(`/api/items/${it.id}`, { borrower_visible: it.borrower_visible ? 0 : 1 }); refresh(); }}>{it.borrower_visible ? <Eye className="size-4" /> : <EyeOff className="size-4" />}</Button>
-                      <Button size="sm" variant="ghost" title="Eliminar" onClick={async () => { if (await confirm({ title: 'Eliminar elemento', text: `"${it.name}" se quitará del checklist. Los archivos se conservan.`, danger: true, confirm: 'Eliminar' })) { await api.del(`/api/items/${it.id}`); refresh(); } }}><Trash2 className="size-4" /></Button>
+                      {canDelete && <Button size="sm" variant="ghost" title="Eliminar" onClick={async () => { if (await confirm({ title: 'Eliminar elemento', text: `"${it.name}" se quitará del checklist. Los archivos se conservan.`, danger: true, confirm: 'Eliminar' })) { await api.del(`/api/items/${it.id}`); refresh(); } }}><Trash2 className="size-4" /></Button>}
                     </div>
                   </li>
                 );
@@ -541,7 +545,7 @@ function Docs({ data, refresh, goMsg }: { data: Detail; refresh: () => void; goM
                 <span className="text-xs text-stone-500">{fileSize(f.size)} · {f.uploader_name} · {relTime(f.created_at)}</span>
                 <AiFileButton file={f} loanId={data.loan.id} onDone={refresh} />
                 <a href={`/api/files/${f.id}`}><Button size="sm" variant="ghost"><Download className="size-4" /></Button></a>
-                <Button size="sm" variant="ghost" onClick={async () => { if (await confirm({ title: 'Eliminar archivo', text: f.name, danger: true, confirm: 'Eliminar' })) { await api.del(`/api/files/${f.id}`); refresh(); } }}><Trash2 className="size-4" /></Button>
+                {canDelete && <Button size="sm" variant="ghost" onClick={async () => { if (await confirm({ title: 'Eliminar archivo', text: f.name, danger: true, confirm: 'Eliminar' })) { await api.del(`/api/files/${f.id}`); refresh(); } }}><Trash2 className="size-4" /></Button>}
               </li>
             ))}
           </ul>
@@ -750,6 +754,48 @@ function FollowUpCard({ loanId, onChange }: { loanId: number; onChange: () => vo
         )) : <p className="text-stone-500">Sin seguimiento activo.</p>}
         {past.map((e) => <div key={e.id} className="text-xs text-stone-500">{e.name}: {e.status === 'completed' ? 'completado' : `detenido (${e.stop_reason})`}</div>)}
         {!data.optOut && <div className="flex gap-2"><Select className="h-9 flex-1 text-sm" value={pick} onChange={(e) => setPick(e.target.value)}><option value="">Inscribir en…</option>{data.available.map((a) => <option key={a.key} value={a.key}>{a.name}</option>)}</Select><Button size="sm" onClick={add} disabled={!pick}>Inscribir</Button></div>}
+      </div>
+    </Card>
+  );
+}
+
+/** The client's authorization to let their Realtor follow the loan (GLBA privacy); the Realtor portal hides the loan until it is on. */
+function RealtorShare({ loanId, value, realtorName, onChange }: { loanId: number; value: number | null | undefined; realtorName: string; onChange: () => void }) {
+  const toast = useToast();
+  const on = value === 1;
+  async function set(v: boolean) {
+    try { await api.patch(`/api/loans/${loanId}`, { realtor_share: v }); toast(v ? `${realtorName} ya puede ver el avance en su portal` : 'Autorización retirada'); onChange(); }
+    catch (e: any) { toast(e.message, 'error'); }
+  }
+  return (
+    <div className="rounded-lg bg-stone-50 px-3 py-2 text-xs">
+      <div className="flex items-center gap-2"><Switch on={on} onChange={set} label={false} /><span className="font-medium text-stone-700">El cliente autorizó compartir el avance con su Realtor</span></div>
+      <p className="mt-1 text-stone-500">{on ? 'El Realtor ve etapa y fechas en su portal (sin datos financieros personales).' : value === 0 ? 'El cliente dijo que no. El Realtor no ve este préstamo.' : 'Pendiente: el cliente puede autorizarlo desde su portal, o márcalo aquí si lo autorizó por escrito.'}</p>
+    </div>
+  );
+}
+
+/** Proof of consent: TCPA (calls / texts), email unsubscribes and Realtor sharing, with date, page and IP. */
+function ConsentsCard({ loanId }: { loanId: number }) {
+  const { data } = useQuery<{ id: number; kind: string; granted: number; text: string | null; page: string | null; ip: string | null; actor: string | null; created_at: string }[]>({
+    queryKey: ['consents', loanId], queryFn: () => api.get(`/api/loans/${loanId}/consents`),
+  });
+  const KIND: Record<string, string> = { tcpa: 'Llamadas, SMS y WhatsApp (TCPA)', email: 'Correos', realtor_share: 'Compartir con Realtor' };
+  return (
+    <Card>
+      <CardHeader title="Consentimientos" subtitle="Prueba de lo que aceptó el cliente: texto, fecha, página e IP" />
+      <div className="px-5 pb-5 text-sm">
+        {!data?.length ? <p className="text-stone-500">Sin registros. Los formularios web y el portal los guardan solos.</p> : (
+          <ul className="space-y-2">
+            {data.map((c) => (
+              <li key={c.id} className="rounded-lg border border-stone-100 px-3 py-2">
+                <div className="flex flex-wrap items-center gap-2"><Badge tone={c.granted ? 'green' : 'red'}>{c.granted ? 'Aceptó' : 'Retiró / no aceptó'}</Badge><span className="font-medium">{KIND[c.kind] || c.kind}</span><span className="text-xs text-stone-500">{fdatetime(c.created_at)}</span></div>
+                {c.text && <p className="mt-1 text-xs text-stone-600">{c.text}</p>}
+                <p className="mt-0.5 text-[11px] text-stone-400">{[c.page && `Página: ${c.page}`, c.ip && `IP ${c.ip}`, c.actor].filter(Boolean).join(' · ')}</p>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </Card>
   );

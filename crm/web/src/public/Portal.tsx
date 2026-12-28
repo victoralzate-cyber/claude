@@ -147,6 +147,7 @@ export default function Portal() {
                 {(lo.email || company.email) && <a href={`mailto:${lo.email || company.email}`} className="flex h-10 items-center gap-1.5 rounded-lg bg-stone-100 px-3 text-sm font-medium"><Mail className="size-4" />Email</a>}
               </div></div>}
             {realtor && <div className="mt-4 border-t border-stone-100 pt-3 text-sm"><span className="text-stone-500">Realtor:</span> <span className="font-medium">{realtor.name}</span>{realtor.company && <span className="text-stone-500"> · {realtor.company}</span>}</div>}
+            {realtor && <RealtorShareCard token={token!} name={realtor.name} initial={data.realtor_share} lang={L} />}
           </div>
         </section>
         {data.referral && <ReferCard token={token!} url={data.referral} reward={data.referral_reward} lang={L} />}
@@ -297,5 +298,26 @@ function ReferCard({ token, url, reward, lang }: { token: string; url: string; r
           <button disabled={state === 'busy'} className="h-11 rounded-lg bg-ink-950 font-semibold text-white sm:col-span-2">{state === 'busy' ? '…' : es ? 'Enviar referido' : 'Send referral'}</button>
         </form>)}
     </section>
+  );
+}
+
+/** The client chooses whether their Realtor can follow the loan's progress (stage and dates only). */
+function RealtorShareCard({ token, name, initial, lang }: { token: string; name: string; initial: boolean | null | undefined; lang: 'es' | 'en' }) {
+  const [v, setV] = useState<boolean | null | undefined>(initial);
+  const [busy, setBusy] = useState(false);
+  const en = lang === 'en';
+  async function set(allow: boolean) {
+    setBusy(true);
+    try { const r = await api.post(`/api/portal/${token}/share-realtor`, { allow }); setV(r.realtor_share); } finally { setBusy(false); }
+  }
+  return (
+    <div className="mt-3 rounded-xl bg-stone-50 p-3 text-sm">
+      <p className="font-medium text-ink-950">{en ? `Can ${name} follow your loan's progress?` : `¿${name} puede ver el avance de tu préstamo?`}</p>
+      <p className="mt-0.5 text-xs text-stone-500">{en ? 'Only the stage and key dates, never your income, credit or documents. You can change this anytime.' : 'Solo la etapa y las fechas clave, nunca tus ingresos, crédito ni documentos. Puedes cambiarlo cuando quieras.'}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button disabled={busy} onClick={() => set(true)} className={clsx('h-9 rounded-lg px-3 text-sm font-semibold', v === true ? 'bg-emerald-600 text-white' : 'bg-white ring-1 ring-stone-200')}>{v === true && <Check className="mr-1 inline size-4" />}{en ? 'Yes, I authorize' : 'Sí, lo autorizo'}</button>
+        <button disabled={busy} onClick={() => set(false)} className={clsx('h-9 rounded-lg px-3 text-sm font-semibold', v === false ? 'bg-ink-950 text-white' : 'bg-white ring-1 ring-stone-200')}>{en ? 'No' : 'No'}</button>
+      </div>
+    </div>
   );
 }

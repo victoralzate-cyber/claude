@@ -38,6 +38,8 @@ export const config = {
   dbFile: path.join(dataDir, 'crm.db'),
   filesDir: path.join(dataDir, 'files'),
   port: Number(env.PORT || 3000),
+  // How many reverse proxies sit in front (Easypanel / Caddy = 1; behind Cloudflare too = 2). 'true' trusts any X-Forwarded-For.
+  trustProxy: env.TRUST_PROXY === 'true' ? true : Math.max(0, Number(env.TRUST_PROXY ?? 1) || 0),
   host: env.HOST || '0.0.0.0',
   production: env.NODE_ENV === 'production',
   publicUrl: (env.PUBLIC_URL || 'http://localhost:3000').replace(/\/$/, ''),

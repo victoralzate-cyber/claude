@@ -1,4 +1,5 @@
 import QRCode from 'qrcode';
+import { recordConsent } from '../compliance.js';
 import { db, audit, getSettings } from '../db.js';
 import { requireUser } from '../auth.js';
 import { config } from '../config.js';
@@ -122,6 +123,7 @@ export default async function growthRoutes(app) {
     const t = unsubTarget({ ...(req.query || {}), ...(req.body || {}) });
     if (!t) return reply.code(400).type('text/html').send(page('Enlace no válido', 'Este enlace no es válido o está incompleto.'));
     db.prepare(`UPDATE ${t.kind === 'p' ? 'partners' : 'borrowers'} SET opt_out = 1 WHERE id = ?`).run(t.id);
+    if (t.kind !== 'p') recordConsent({ borrowerId: t.id, granted: false, kind: 'email', text: 'Se dio de baja de los correos (enlace de baja).', ip: req.ip, ua: req.headers['user-agent'], actor: 'Cliente' });
     const r = String(req.body?.r || req.query?.r || '');
     if (r) recordUnsubscribe(r, t.kind, t.id);
     if (t.kind === 'b') {

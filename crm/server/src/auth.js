@@ -6,16 +6,20 @@ import { token, sha256, verifyTotp, decryptText } from './crypto.js';
 const COOKIE = 'tvl_sid';
 const MAX_FAILED = 5;
 const LOCK_MINUTES = 15;
+const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 12);
 
 export const hashPassword = (p) => bcrypt.hashSync(p, 12);
 export const passwordProblem = (p) =>
   !p || p.length < 10 ? 'La contraseña debe tener al menos 10 caracteres.'
   : !/[A-Za-z]/.test(p) || !/\d/.test(p) ? 'La contraseña debe incluir letras y números.' : null;
 
+/** FTC Safeguards Rule: admins and LOs must use two-step verification (Ajustes → Seguridad can turn the rule off). */
+export const mfaSetupRequired = (u) => !!u && !u.totp_enabled && ['admin', 'lo'].includes(u.role) && getSettings().mfa_required !== '0';
+
 export function publicUser(u) {
   if (!u) return null;
   const { password_hash, totp_secret, failed_logins, locked_until, ...rest } = u;
-  return { ...rest, totp_enabled: !!u.totp_enabled, active: !!u.active };
+  return { ...rest, totp_enabled: !!u.totp_enabled, active: !!u.active, mfa_setup_required: mfaSetupRequired(u) };
 }
 
 function createSession(reply, req, userId, mfaPending) {
@@ -84,8 +88,11 @@ export function registerAuth(app) {
   app.post('/api/auth/login', { config: { rateLimit: { max: 10, timeWindow: '5 minutes' } } }, async (req, reply) => {
     const { email, password } = req.body || {};
     const u = db.prepare('SELECT * FROM users WHERE email = ?').get(String(email || '').trim());
-    if (u?.locked_until && u.locked_until > new Date().toISOString())
-      return reply.code(423).send({ error: `Cuenta bloqueada temporalmente por intentos fallidos. Intenta en ${LOCK_MINUTES} minutos.` });
+    if (u?.locked_until && u.locked_until > new Date().toISOString()) {
+      bcrypt.compareSync(String(password || ''), DUMMY_HASH);
+      return reply.code(401).send({ error: `Email o contraseña incorrectos. Después de ${MAX_FAILED} intentos la cuenta se bloquea ${LOCK_MINUTES} minutos.` });
+    }
+    if (!u) bcrypt.compareSync(String(password || ''), DUMMY_HASH); // same response time whether or not the email exists
     if (!u || !u.active || !bcrypt.compareSync(String(password || ''), u.password_hash)) {
       if (u) {
         const n = u.failed_logins + 1;
@@ -93,7 +100,7 @@ export function registerAuth(app) {
           .run(n >= MAX_FAILED ? 0 : n, n >= MAX_FAILED ? new Date(Date.now() + LOCK_MINUTES * 60e3).toISOString() : null, u.id);
       }
       audit({ ip: req.ip, actor: String(email || '') }, 'login_failed', 'user', u?.id);
-      return reply.code(401).send({ error: 'Email o contraseña incorrectos.' });
+      return reply.code(401).send({ error: `Email o contraseña incorrectos. Después de ${MAX_FAILED} intentos la cuenta se bloquea ${LOCK_MINUTES} minutos.` });
     }
     db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?').run(u.id);
     if (u.totp_enabled) { createSession(reply, req, u.id, true); return { mfa: true }; }
@@ -143,6 +150,11 @@ export function requireUser(roles) {
     if (req.user.role === 'web' && !(roles && roles.includes('web'))) {
       const url = req.routeOptions?.url || '';
       if (!(url === '/api/meta' || url === '/api/me' || url.startsWith('/api/me/'))) return reply.code(403).send({ error: 'Tu usuario solo tiene acceso al panel del sitio web.' });
+    }
+    // Until an admin / LO turns on 2FA they only reach their own account (to set it up).
+    if (mfaSetupRequired(req.user)) {
+      const url = req.routeOptions?.url || '';
+      if (!(url === '/api/meta' || url === '/api/me' || url.startsWith('/api/me/'))) return reply.code(403).send({ error: 'Activa la verificación en 2 pasos para continuar.', code: 'mfa_setup' });
     }
     if (roles && !roles.includes(req.user.role)) return reply.code(403).send({ error: 'No tienes permiso para esta acción.' });
   };

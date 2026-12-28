@@ -2,6 +2,7 @@
 // The conversation engine (advance) is pure, so the settings page can simulate it without sending anything.
 // Nothing is sent to a client until an admin approves every text and turns the assistant on.
 import crypto from 'node:crypto';
+import { recordConsent } from './compliance.js';
 import { db, getSettings } from './db.js';
 import { brand } from './brand.js';
 import { sendMessage } from './notify.js';
@@ -621,7 +622,7 @@ function applyEvents(sess, state, events) {
       if (sess.loan_id) logActivity(sess.loan_id, 'note', `🏠 Asistente TVRE: terminó las preguntas (${ev.outcome === 'qualified' ? 'quiere consulta' : 'seguimiento más adelante'}).`, { actor: 'Asistente TVRE' });
     }
     if (ev.type === 'optout') {
-      if (sess.borrower_id) db.prepare('UPDATE borrowers SET opt_out = 1 WHERE id = ?').run(sess.borrower_id);
+      if (sess.borrower_id) { db.prepare('UPDATE borrowers SET opt_out = 1 WHERE id = ?').run(sess.borrower_id); recordConsent({ borrowerId: sess.borrower_id, granted: false, text: 'El cliente pidió no recibir más mensajes (STOP) al asistente.', actor: 'Cliente' }); }
       for (const d of deals.filter(Boolean)) mergeData(d, { estado_asistente: 'De baja (pidió no recibir mensajes)' });
     }
   }

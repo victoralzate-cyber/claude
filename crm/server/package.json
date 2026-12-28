@@ -10,6 +10,7 @@
     "seed": "node src/seed.js",
     "create-admin": "node src/cli/create-admin.js",
     "create-panel-user": "node src/cli/create-panel-user.js",
+    "decrypt-backup": "node src/cli/decrypt-backup.js",
     "test": "node --test --test-concurrency=1 \"test/*.test.js\""
   },
   "engines": {

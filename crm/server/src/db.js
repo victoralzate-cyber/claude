@@ -466,6 +466,21 @@ const MIGRATIONS = [
   ALTER TABLE calls ADD COLUMN secret TEXT;
   ALTER TABLE calendar_links ADD COLUMN sync_token TEXT;
   `,
+  // 24: audit fixes: documents copied to S3, 30-day trash, TCPA consent records, client authorization to share with the Realtor
+  `
+  CREATE TABLE backup_files (storage_key TEXT PRIMARY KEY, at TEXT NOT NULL DEFAULT (datetime('now')));
+  CREATE TABLE files_trash (
+    id INTEGER PRIMARY KEY, loan_id INTEGER, name TEXT, storage_key TEXT NOT NULL, row TEXT NOT NULL,
+    deleted_by TEXT, deleted_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE consents (
+    id INTEGER PRIMARY KEY, borrower_id INTEGER REFERENCES borrowers(id) ON DELETE CASCADE, loan_id INTEGER REFERENCES loans(id) ON DELETE SET NULL,
+    kind TEXT NOT NULL, granted INTEGER NOT NULL DEFAULT 1, text TEXT, page TEXT, ip TEXT, user_agent TEXT, actor TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX consents_borrower ON consents (borrower_id, kind);
+  ALTER TABLE loans ADD COLUMN realtor_share INTEGER;
+  UPDATE loans SET realtor_share = 1 WHERE realtor_id IS NOT NULL;
+  `,
 ];
 
 function migrate() {
@@ -516,6 +531,7 @@ function migrate() {
     market_rate_30y: '', refi_threshold: '0.75', refi_alerts_auto: '0', referral_reward: '', celebrations_enabled: '0', celebration_channels: 'email,sms', site_pixel_id: '', site_ga4_id: '', site_reviews: '1', ai_chat_enabled: '1', ai_inbox_mode: 'off', ai_inbox_channels: 'whatsapp,messenger,instagram,sms', ai_inbox_start: '9', ai_inbox_end: '18', ai_auto_analyze: '0', flyer_apr: '', notify_realtor_leads: '1', newsletter_reminder: '1',
     equity_reports: '0', equity_day: '5', equity_appreciation: '4', equity_max_cltv: '80', reactivation_enabled: '1', reactivation_days: '60', reactivation_weekly: '20', investor_rate: '', investor_flip_rate: '11',
     social_footer: '{empresa} · NMLS {nmls} · Equal Housing Opportunity', social_hashtags: '#TonyValdesLoans #PrestamosHipotecarios #CasaPropia', social_default_time: '10:00',
+    mfa_required: '1', ftsa_guard: '1', retention_lead_months: '25', retention_closed_years: '5',
   };
   const ins = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(defaults)) ins.run(k, v);

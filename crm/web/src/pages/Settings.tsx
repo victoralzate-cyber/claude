@@ -10,9 +10,10 @@ import { Badge, Button, Card, CardHeader, Field, Input, Modal, PageLoader, Selec
 import { PageHeader } from '../components/bits';
 import BrandSettings from './BrandSettings';
 import TvreBotSettings from '../components/TvreBot';
-import { DevicesCard, SecurityPolicyCard, LicensesPanel, SystemStatus, CalendarSync, StagePackCard } from '../components/Ops';
+import { DevicesCard, SecurityPolicyCard, LicensesPanel, SystemStatus, CalendarSync, StagePackCard, DataCare } from '../components/Ops';
 import { BadgeCheck, Activity, CalendarDays } from 'lucide-react';
 import { useAi, AiInboxSettings } from '../components/ai';
+import { TwoFactorSetup } from '../components/TwoFactor';
 import type { Automation, Template, User as U } from '../lib/types';
 
 export default function Settings() {
@@ -36,6 +37,7 @@ export default function Settings() {
     { to: 'lenders', label: 'Lenders', icon: Landmark, show: staff },
     { to: 'system', label: 'IA y respaldos', icon: DatabaseBackup, show: admin },
     { to: 'status', label: 'Estado del sistema', icon: Activity, show: admin },
+    { to: 'datos', label: 'Papelera y datos', icon: Trash2, show: manager },
     { to: 'audit', label: 'Auditoría', icon: ScrollText, show: admin },
   ].filter((n) => n.show);
   return (
@@ -60,6 +62,7 @@ export default function Settings() {
             {admin && <Route path="users" element={<UsersAdmin />} />}
             {manager && <Route path="licenses" element={<LicensesPanel />} />}
             {admin && <Route path="status" element={<SystemStatus />} />}
+            {manager && <Route path="datos" element={<DataCare />} />}
             {staff && <Route path="templates" element={<Templates canEdit={manager} />} />}
             {staff && <Route path="automations" element={<Automations canEdit={manager} />} />}
             {staff && <Route path="autoreplies" element={<AutoReplies canEdit={manager} />} />}
@@ -99,8 +102,6 @@ function Security() {
   const { user, setUser } = useSession();
   const toast = useToast();
   const [pw, setPw] = useState({ current_password: '', new_password: '', confirm: '' });
-  const [setup, setSetup] = useState<{ qr: string; secret: string } | null>(null);
-  const [code, setCode] = useState('');
   const [disablePw, setDisablePw] = useState('');
   const { data: sessions, refetch } = useQuery<any[]>({ queryKey: ['sessions'], queryFn: () => api.get('/api/me/sessions') });
   const reloadMe = async () => setUser((await api.get('/api/auth/me')).user);
@@ -117,19 +118,8 @@ function Security() {
               <Field label="Contraseña para desactivar" className="w-64"><Input type="password" value={disablePw} onChange={(e) => setDisablePw(e.target.value)} /></Field>
               <Button variant="danger" onClick={async () => { try { await api.post('/api/me/2fa/disable', { password: disablePw }); setDisablePw(''); await reloadMe(); toast('2FA desactivada'); } catch (e: any) { toast(e.message, 'error'); } }}>Desactivar</Button>
             </div>
-          ) : !setup ? (
-            <Button variant="primary" icon={<KeyRound className="size-4" />} onClick={async () => setSetup(await api.post('/api/me/2fa/setup'))}>Activar 2FA</Button>
           ) : (
-            <div className="flex flex-wrap gap-6">
-              <img src={setup.qr} alt="Código QR para tu app autenticadora" className="size-44 rounded-lg border border-stone-200" />
-              <div className="min-w-0 flex-1 space-y-3 text-sm">
-                <p>1. Abre Google Authenticator, Microsoft Authenticator o 1Password y escanea el código.</p>
-                <p className="text-stone-500">¿No puedes escanear? Escribe esta clave: <code className="rounded bg-stone-100 px-1.5 py-0.5 break-all">{setup.secret}</code></p>
-                <p>2. Escribe el código de 6 dígitos que aparece:</p>
-                <div className="flex gap-2"><Input className="w-40 text-center tracking-[0.3em]" maxLength={6} inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
-                  <Button variant="primary" onClick={async () => { try { await api.post('/api/me/2fa/enable', { code }); setSetup(null); setCode(''); await reloadMe(); toast('2FA activada ✓'); } catch (e: any) { toast(e.message, 'error'); } }}>Confirmar</Button></div>
-              </div>
-            </div>
+            <TwoFactorSetup />
           )}
         </div>
       </Card>

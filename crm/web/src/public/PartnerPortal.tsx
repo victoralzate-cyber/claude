@@ -35,6 +35,7 @@ export default function PartnerPortal() {
         </Link>
         <PortalLetters token={token!} />
         <PortalOpenHouses token={token!} />
+        {data.awaiting_auth > 0 && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">🔒 {data.awaiting_auth === 1 ? '1 cliente tuyo aún no autoriza' : `${data.awaiting_auth} clientes tuyos aún no autorizan`} compartir el avance de su préstamo. Aparecerán aquí cuando lo autoricen desde su portal o se lo confirmen a su Loan Officer.</p>}
         {stats && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {([['En proceso', stats.active], ['Cerrados este año', stats.closed_ytd], ['Volumen este año', money(stats.volume_ytd, true)], ['Referidos este año', stats.referred_ytd]] as const).map(([k, v]) => (
             <div key={k} className="rounded-2xl bg-white p-4 text-center shadow-sm ring-1 ring-stone-200"><div className="font-display text-2xl font-extrabold text-ink-950 tabular">{v}</div><div className="text-xs text-stone-500">{k}</div></div>))}

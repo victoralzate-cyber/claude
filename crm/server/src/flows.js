@@ -194,7 +194,8 @@ export async function runScheduled() {
       const optOut = db.prepare('SELECT b.opt_out FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.id = ?').get(m.loan_id)?.opt_out;
       if (optOut && m.channel !== 'portal') throw new Error('El cliente pidió no recibir mensajes');
       const r = await sendChat(m.loan_id, { channel: m.channel, subject: m.subject, body: m.body }, m.user_id);
-      if (r.status !== 'sent') { status = 'failed'; error = r.error; }
+      if (r.status === 'scheduled') { status = 'rescheduled'; error = r.error; }
+      else if (r.status !== 'sent') { status = 'failed'; error = r.error; }
     } catch (e) { status = 'failed'; error = e.message; }
     db.prepare('UPDATE scheduled_messages SET status = ?, error = ? WHERE id = ?').run(status, error, m.id);
     if (status === 'failed' && m.user_id) notifyUser(m.user_id, { title: '⚠️ Mensaje programado no enviado', body: error || '', url: `/inbox?loan=${m.loan_id}` }).catch(() => {});

@@ -4,6 +4,7 @@ import { db, getSettings } from './db.js';
 import { inboxTurn, aiStatus, analyzeDocument, AiError, AI_DOC_MIME } from './ai.js';
 import { readFile } from './crypto.js';
 import { sendMessage } from './notify.js';
+import { riskyText } from './compliance.js';
 import { logActivity } from './loans.js';
 import { localNow } from './growth.js';
 import { PROGRAMS, STAGES } from './domain.js';
@@ -73,9 +74,18 @@ export async function aiReply(loanId, channel, sender) {
   const out = await inboxTurn({ history, context });
 
   let body = out.reply.trim().slice(0, 600);
+  // Reg Z / UDAAP: rates, payments, amounts or guarantees written by the AI wait for a person instead of going out.
+  const risk = riskyText(body);
+  if (risk) {
+    db.prepare("INSERT INTO tasks (loan_id, title, notes, due_date, priority, assigned_to, automated) VALUES (?,?,?,date('now'),'high',?,1)")
+      .run(loanId, `🤖 Revisar respuesta de la IA antes de enviarla (${risk})`, `Canal: ${channel}\nBorrador de la IA (no se envió):\n\n${body}`, l.lo_id ?? null);
+    logActivity(loanId, 'note', `🤖 La IA preparó una respuesta pero no la envió porque ${risk}. Revísala en Tareas y envíala tú si está bien.`, { actor: 'Asistente IA' });
+    db.prepare("INSERT INTO ai_threads (loan_id, paused_until) VALUES (?, datetime('now', '+2 hours')) ON CONFLICT(loan_id) DO UPDATE SET paused_until = excluded.paused_until").run(loanId);
+    return { skipped: 'needs_review', reason: risk };
+  }
   if (channel === 'sms' && !t?.total) body += out.language === 'en' ? ' Reply STOP to opt out.' : ' Responde STOP para salir.';
   const r = await sendMessage({ loanId, channel, to: sender, body });
-  db.prepare("UPDATE messages SET sender = 'ai' WHERE id = ?").run(r.id);
+  if (r.id) db.prepare("UPDATE messages SET sender = 'ai' WHERE id = ?").run(r.id);
   db.prepare(`INSERT INTO ai_threads (loan_id, day, replies, total, last_at) VALUES (?, ?, 1, 1, datetime('now'))
     ON CONFLICT(loan_id) DO UPDATE SET replies = CASE WHEN day = excluded.day THEN replies + 1 ELSE 1 END, day = excluded.day, total = total + 1, last_at = excluded.last_at`).run(loanId, today);
   db.prepare("UPDATE activities SET actor = 'Asistente IA' WHERE id = (SELECT MAX(id) FROM activities WHERE loan_id = ? AND actor = 'Automatización')").run(loanId);

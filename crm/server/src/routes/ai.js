@@ -1,3 +1,4 @@
+import { riskyText } from '../compliance.js';
 import { db, audit, getSettings } from '../db.js';
 import { requireUser } from '../auth.js';
 import { token } from '../crypto.js';
@@ -62,6 +63,10 @@ export default async function aiRoutes(app) {
     history.push({ role: 'user', content: text });
     let out;
     try { out = await chatTurn(history); } catch (e) { return fail(reply, e); }
+    // Reg Z: figures in a chat answer are advertising trigger terms; the visitor gets a safe answer instead.
+    if (riskyText(out.reply)) out.reply = out.language === 'en'
+      ? `Great question. Rates, payments and down payments depend on each profile and change every day, so I can't quote numbers here. ${brand().short} can review your case and give you exact figures. Would you like to schedule a quick call?`
+      : `Buena pregunta. Las tasas, pagos y enganches dependen de cada perfil y cambian todos los días, así que no puedo darte cifras por aquí. ${brand().short} puede revisar tu caso y darte números exactos. ¿Quieres agendar una llamada rápida?`;
     history.push({ role: 'assistant', content: out.reply });
     const prev = s.contact ? JSON.parse(s.contact) : {};
     const contact = { ...prev };

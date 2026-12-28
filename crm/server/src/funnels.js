@@ -1,6 +1,7 @@
 // Lead funnels: niche landing pages that capture leads, plus automatic follow-up sequences
 // that cover every lead from the first minute until years after closing.
 import { db, getSettings } from './db.js';
+import { recordConsent } from './compliance.js';
 import { config } from './config.js';
 import { STAGES } from './domain.js';
 import { loanContext, renderTemplate, sendMessage, channelsAvailable } from './notify.js';
@@ -293,6 +294,7 @@ export function onReply(loanId, body) {
   if (!loanId) return;
   if (OPT_OUT.test(body || '')) {
     db.prepare('UPDATE borrowers SET opt_out = 1 WHERE id = (SELECT borrower_id FROM loans WHERE id = ?)').run(loanId);
+    recordConsent({ borrowerId: db.prepare('SELECT borrower_id FROM loans WHERE id = ?').get(loanId)?.borrower_id, loanId, granted: false, text: 'El cliente pidió no recibir más mensajes (STOP / baja).', actor: 'Cliente' });
     stopEnrollments(loanId, 'el cliente pidió no recibir mensajes');
     return;
   }
@@ -308,7 +310,7 @@ loanHooks.onStage.push(onStage);
 loanHooks.onStatus.push(onStatus);
 
 // ---------------------------------------------------------------- engine
-const QUIET_START = 8, QUIET_END = 21; // messages only between 8 am and 9 pm, client's (company) time zone
+const QUIET_START = 8, QUIET_END = 20; // messages only between 8 am and 8 pm (Florida FTSA); notify.js also checks the client's own time zone
 function localHour(tz, ms = Date.now()) {
   return Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: '2-digit', hour12: false }).format(new Date(ms))) % 24;
 }
@@ -367,7 +369,7 @@ export async function runSequences({ limit = 100 } = {}) {
       } else if (channel === 'email' && avail.email && b.email) to = b.email;
       if (to) {
         const r = await sendMessage({ loanId: e.loan_id, channel, to, subject: channel === 'email' ? subject : null, body: text });
-        result = r.status === 'sent' ? `enviado por ${channel}` : `no enviado: ${r.error}`;
+        result = r.status === 'sent' ? `enviado por ${channel}` : r.status === 'scheduled' ? `reprogramado: ${r.error}` : `no enviado: ${r.error}`;
       } else result = 'sin canal o sin contacto';
     }
     const next = steps[e.step + 1];

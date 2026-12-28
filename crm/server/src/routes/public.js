@@ -16,6 +16,7 @@ import { landingOff, basePage } from '../site.js';
 import { referrerByCode, creditReferral, ensureRefCode, referralUrl } from '../growth.js';
 import { portalPlan } from '../creditpath.js';
 import { brand } from '../brand.js';
+import { recordConsent, consentText } from '../compliance.js';
 
 const ALLOWED_MIME = /^(application\/pdf|image\/(jpeg|png|heic|heif|webp)|application\/(msword|vnd\.openxmlformats-officedocument\.[\w.]+|vnd\.ms-excel)|text\/csv)$/;
 const companyInfo = () => {
@@ -38,7 +39,7 @@ export default async function publicRoutes(app) {
     const stage = STAGES.find((s) => s.key === l.stage);
     return {
       company: companyInfo(),
-      borrower: b, lo, realtor,
+      borrower: b, lo, realtor, realtor_share: l.realtor_id ? (l.realtor_share == null ? null : !!l.realtor_share) : undefined,
       referral: referralUrl(ensureRefCode(l.borrower_id)), referral_reward: getSettings().referral_reward || '',
       loan: {
         number: l.number, program: PROGRAMS[l.program]?.name, purpose: l.purpose, status: l.status,
@@ -52,6 +53,18 @@ export default async function publicRoutes(app) {
       signatures: db.prepare("SELECT id, title, body, status, signer_name, signed_at FROM signatures WHERE loan_id = ? AND status != 'void' ORDER BY status = 'signed', id").all(l.id),
       messages: db.prepare("SELECT m.id, m.body, m.direction, m.created_at, u.name AS author FROM messages m LEFT JOIN users u ON u.id = m.user_id WHERE m.loan_id = ? AND m.channel = 'portal' ORDER BY m.id DESC LIMIT 200").all(l.id).reverse(),
     };
+  });
+
+  // The client decides whether their Realtor may follow the loan's progress (GLBA privacy).
+  app.post('/api/portal/:token/share-realtor', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } }, bodyLimit: 1024 }, async (req, reply) => {
+    const l = loanByToken(req.params.token);
+    if (!l || !l.realtor_id) return reply.code(404).send({ error: 'Enlace inválido o expirado' });
+    const allow = req.body?.allow === true;
+    db.prepare('UPDATE loans SET realtor_share = ? WHERE id = ?').run(allow ? 1 : 0, l.id);
+    const p = db.prepare('SELECT name FROM partners WHERE id = ?').get(l.realtor_id);
+    recordConsent({ borrowerId: l.borrower_id, loanId: l.id, kind: 'realtor_share', granted: allow, text: allow ? `Autorizo que mi Realtor (${p?.name || ''}) vea el avance de mi préstamo, sin datos financieros personales.` : `No autorizo compartir el avance de mi préstamo con mi Realtor (${p?.name || ''}).`, page: 'portal', ip: req.ip, ua: req.headers['user-agent'], actor: 'Cliente (portal)' });
+    logActivity(l.id, 'portal', allow ? `🤝 El cliente autorizó compartir el avance con su Realtor (${p?.name || ''}).` : `🔒 El cliente NO autorizó compartir el avance con su Realtor (${p?.name || ''}).`, { actor: 'Portal del cliente' });
+    return { ok: true, realtor_share: allow };
   });
 
   app.post('/api/portal/:token/messages', { config: { rateLimit: { max: 20, timeWindow: '10 minutes' } }, bodyLimit: 16 * 1024 }, async (req, reply) => {
@@ -154,17 +167,20 @@ export default async function publicRoutes(app) {
         l.appraisal_due, l.contingency_date, l.amount, l.purchase_price,
         b.first_name, substr(b.last_name,1,1) AS last_initial, u.name AS lo_name, u.phone AS lo_phone
       FROM loans l JOIN borrowers b ON b.id = l.borrower_id LEFT JOIN users u ON u.id = l.lo_id
-      WHERE (l.realtor_id = ? OR l.title_partner_id = ?) AND (l.status IN ('active','on_hold') OR (l.status = 'closed' AND l.funded_date >= date('now','-120 days')))
+      WHERE ((l.realtor_id = ? AND l.realtor_share = 1) OR l.title_partner_id = ?) AND (l.status IN ('active','on_hold') OR (l.status = 'closed' AND l.funded_date >= date('now','-120 days')))
       ORDER BY l.status, l.closing_date`).all(p.id, p.id);
     // Totals and the full history of deals closed together (first name and initial only, no financial details of the client).
     const hist = db.prepare(`SELECT l.funded_date, l.purchase_price, l.amount, l.program, b.first_name, substr(b.last_name,1,1) AS li FROM loans l JOIN borrowers b ON b.id = l.borrower_id
-      WHERE (l.realtor_id = ? OR l.title_partner_id = ?) AND l.status = 'closed' ORDER BY l.funded_date DESC LIMIT 100`).all(p.id, p.id);
+      WHERE ((l.realtor_id = ? AND l.realtor_share = 1) OR l.title_partner_id = ?) AND l.status = 'closed' ORDER BY l.funded_date DESC LIMIT 100`).all(p.id, p.id);
     const y = new Date().getFullYear().toString();
     const ytd = hist.filter((h) => h.funded_date?.startsWith(y));
     const referred = db.prepare("SELECT COUNT(*) n FROM loans WHERE realtor_id = ? AND created_at >= date('now','start of year')").get(p.id).n;
     const pending = db.prepare(`SELECT i.name, i.due_date, b.first_name, substr(b.last_name,1,1) AS li FROM items i JOIN loans l ON l.id = i.loan_id JOIN borrowers b ON b.id = l.borrower_id
-      WHERE i.status IN ('needed','rejected') AND ((i.owner = 'realtor' AND l.realtor_id = ?) OR (i.owner = 'title' AND l.title_partner_id = ?)) AND l.status IN ('active','on_hold')`).all(p.id, p.id);
+      WHERE i.status IN ('needed','rejected') AND ((i.owner = 'realtor' AND l.realtor_id = ? AND l.realtor_share = 1) OR (i.owner = 'title' AND l.title_partner_id = ?)) AND l.status IN ('active','on_hold')`).all(p.id, p.id);
+    // Clients who have not yet authorized sharing their loan with this Realtor are only counted, never shown.
+    const awaiting = db.prepare("SELECT COUNT(*) n FROM loans WHERE realtor_id = ? AND COALESCE(realtor_share, 0) = 0 AND status IN ('active','on_hold')").get(p.id).n;
     return {
+      awaiting_auth: awaiting,
       stats: { active: loans.filter((l) => l.status !== 'closed').length, closed_ytd: ytd.length, volume_ytd: ytd.reduce((a, h) => a + (h.purchase_price || h.amount || 0), 0), referred_ytd: referred, closed_all: hist.length },
       history: hist.map((h) => ({ client: `${h.first_name} ${h.li ? h.li + '.' : ''}`.trim(), funded_date: h.funded_date, price: h.purchase_price || null, program: PROGRAMS[h.program]?.name })),
       pending: pending.map((x) => ({ client: `${x.first_name} ${x.li ? x.li + '.' : ''}`.trim(), name: x.name, due_date: x.due_date })),
@@ -285,10 +301,10 @@ export default async function publicRoutes(app) {
       language: d.idioma === 'en' ? 'en' : 'es', funnel: page, goal_text: goal, page: d.pagina,
       program: map.program, purpose: map.purpose || 'purchase', occupancy: map.occupancy || 'primary',
       employment: map.employment || (d.tipo_ingreso ? String(d.tipo_ingreso).slice(0, 60) : undefined), first_time: map.first_time, timeline: PLAZO[d.plazo] || d.plazo || undefined, ...utm,
-      credit_range: (String(d.credito || '').match(/\d{3}/) || [])[0] || (d.credito ? String(d.credito).slice(0, 40) : undefined),
+      credit_range: (String(d.credito || '').match(/\d{3}/) || [])[0] || (d.credito ? String(d.credito).slice(0, 40) : undefined), consent_text: d.consent_text,
       message: Object.entries(d).filter(([k, v]) => !WEB_KNOWN.has(k) && v != null && v !== '' && typeof v !== 'object').slice(0, 14)
         .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${String(v).slice(0, 120)}`).join('\n') || undefined,
-    }, req.ip);
+    }, req.ip, { ua: req.headers['user-agent'] });
     if (r.code) return reply.code(r.code).send({ error: r.error });
     if (map.sequence && r.id && !r.existing) { stopEnrollments(r.id, 'pidió ayuda con su crédito', (x) => x.key === 'nuevo_lead'); enroll(r.id, map.sequence); }
     const webinar = webinarOfPage(page.slice(4));
@@ -332,7 +348,7 @@ export default async function publicRoutes(app) {
 
   // ---------- public lead / pre-qualification form ----------
   app.post('/api/public/lead', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } } }, async (req, reply) => {
-    const r = createPublicLead(req.body || {}, req.ip);
+    const r = createPublicLead(req.body || {}, req.ip, { ua: req.headers['user-agent'] });
     return r.code ? reply.code(r.code).send({ error: r.error }) : { ok: true, portal: r.portal, existing: r.existing, ref: r.id ? bookingRef(r.id) : undefined };
   });
 }
@@ -352,7 +368,9 @@ export const bookingProvider = (url) => (/^https:\/\/([\w-]+\.)?calendly\.com\//
 const OWN_FUNNEL = /^(apply|alerta-tasa|referido|chat-web|newsletter|analizador|open-house|(web|guia)-[a-z-]{2,30})$/;
 const OWN_FUNNEL_LABEL = (f) => (/^guia-/.test(f || '') ? `la guía "${f.slice(5)}"` : { 'alerta-tasa': 'la alerta de tasa', analizador: 'el analizador de inversión', 'open-house': 'un Open House', referido: 'un link de referido', 'chat-web': 'el chat de la web', newsletter: 'el newsletter' }[f]);
 
-/** `trusted` carries values set by our own code (never by the form): realtorId for open houses. */
+const consentFrom = (d) => (typeof d.consent_text === 'string' && d.consent_text.trim().length > 20 ? d.consent_text.trim() : `${consentText()} (texto estándar del formulario)`);
+
+/** `trusted` carries values set by our own code (never by the form): realtorId for open houses, ua (browser). */
 export function createPublicLead(d, ip, trusted = {}) {
   if (d.website) return { ok: true }; // honeypot: bots fill hidden field
   const first = String(d.first_name || '').trim().slice(0, 80), last = String(d.last_name || '').trim().slice(0, 80);
@@ -366,6 +384,8 @@ export function createPublicLead(d, ip, trusted = {}) {
     logActivity(recent.id, 'portal', `El cliente volvió a escribir desde ${d.funnel ? `"${d.funnel}"` : 'la web'}${d.goal_text ? `\nObjetivo: ${String(d.goal_text).slice(0, 200)}` : ''}${d.message ? `\n${String(d.message).slice(0, 1000)}` : ''}`, { actor: 'Formulario web' });
     const lo = db.prepare('SELECT lo_id FROM loans WHERE id = ?').get(recent.id);
     db.prepare("INSERT INTO tasks (loan_id, title, due_date, priority, assigned_to, automated) VALUES (?,?,date('now'),'high',?,1)").run(recent.id, `🔁 ${first} volvió a llenar el formulario: llamar hoy`, lo?.lo_id ?? null);
+    const bid = db.prepare('SELECT borrower_id FROM loans WHERE id = ?').get(recent.id)?.borrower_id;
+    recordConsent({ borrowerId: bid, loanId: recent.id, text: consentFrom(d), page: d.page || d.funnel, ip, ua: trusted.ua, actor: 'Formulario web' });
     // Never hand out an existing client's portal link to whoever typed their phone or email.
     return { ok: true, existing: true, id: recent.id };
   }
@@ -404,6 +424,12 @@ export function createPublicLead(d, ip, trusted = {}) {
     return loanId;
   })();
   audit({ ip, actor: 'lead-form' }, 'lead_created', 'loan', id);
+  const bid = db.prepare('SELECT borrower_id FROM loans WHERE id = ?').get(id)?.borrower_id;
+  recordConsent({ borrowerId: bid, loanId: id, text: consentFrom(d), page: d.page || d.funnel, ip, ua: trusted.ua, actor: 'Formulario web' });
+  if (d.realtor_share === true || d.realtor_share === 'si') {
+    db.prepare('UPDATE loans SET realtor_share = 1 WHERE id = ?').run(id);
+    recordConsent({ borrowerId: bid, loanId: id, kind: 'realtor_share', text: 'Autorizo compartir el avance de mi préstamo con mi Realtor.', page: d.page || d.funnel, ip, ua: trusted.ua, actor: 'Formulario web' });
+  }
   announceLead(id);
   // Tell the Realtor a lead came from their flyer/link: first name and initial only (the same they see in their portal).
   if (realtor && getSettings().notify_realtor_leads !== '0') {

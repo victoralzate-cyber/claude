@@ -51,7 +51,7 @@ export async function build() {
   // the CRM keeps working on its own domain (PUBLIC_URL).
   const app = Fastify({
     logger: { level: config.production ? 'info' : 'warn', redact: ['req.headers.cookie', 'req.headers.authorization'] },
-    trustProxy: true,
+    trustProxy: config.trustProxy,
     rewriteUrl(req) {
       if (!config.webHost) return req.url;
       const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().toLowerCase().replace(/:\d+$/, '');

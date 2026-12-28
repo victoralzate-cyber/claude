@@ -65,7 +65,7 @@ const LETTER_LOANS = "l.status IN ('active','on_hold') AND l.stage IN ('preappro
 /** Loans the Realtor can ask a letter for: their clients, already pre-approved. */
 export function letterLoans(partnerId) {
   return db.prepare(`SELECT l.number, l.purchase_price, l.program, b.first_name, b.last_name FROM loans l JOIN borrowers b ON b.id = l.borrower_id
-    WHERE l.realtor_id = ? AND ${LETTER_LOANS} ORDER BY b.first_name`).all(partnerId)
+    WHERE l.realtor_id = ? AND l.realtor_share = 1 AND ${LETTER_LOANS} ORDER BY b.first_name`).all(partnerId)
     .map((l) => ({ number: l.number, client: initial(l), max_price: l.purchase_price, program: PROGRAMS[l.program]?.name }));
 }
 export function partnerLetters(partnerId) {
@@ -75,7 +75,7 @@ export function partnerLetters(partnerId) {
 }
 
 export function requestLetter(partner, d) {
-  const loan = db.prepare(`SELECT l.*, b.first_name, b.last_name FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.number = ? AND l.realtor_id = ? AND ${LETTER_LOANS}`).get(clip(d.number, 30), partner.id);
+  const loan = db.prepare(`SELECT l.*, b.first_name, b.last_name FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.number = ? AND l.realtor_id = ? AND l.realtor_share = 1 AND ${LETTER_LOANS}`).get(clip(d.number, 30), partner.id);
   if (!loan) throw Object.assign(new Error('Ese cliente todavía no está pre-aprobado o no es tu cliente.'), { code: 400 });
   const address = clip(d.address, 200), price = num(d.price);
   if (address.length < 5) throw Object.assign(new Error('Escribe la dirección de la propiedad de la oferta.'), { code: 400 });

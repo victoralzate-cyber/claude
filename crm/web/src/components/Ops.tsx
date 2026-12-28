@@ -33,7 +33,9 @@ export function SecurityPolicyCard() {
   const toast = useToast();
   const [idle, setIdle] = useState('60');
   const [alert, setAlert] = useState(true);
-  useEffect(() => { if (meta) { setIdle(meta.settings.idle_logout_minutes ?? '60'); setAlert(meta.settings.new_device_alert !== '0'); } }, [meta]);
+  const [mfa, setMfa] = useState(true);
+  const [ftsa, setFtsa] = useState(true);
+  useEffect(() => { if (meta) { setIdle(meta.settings.idle_logout_minutes ?? '60'); setAlert(meta.settings.new_device_alert !== '0'); setMfa(meta.settings.mfa_required !== '0'); setFtsa(meta.settings.ftsa_guard !== '0'); } }, [meta]);
   async function save(patch: Record<string, string>) { await api.put('/api/settings', patch); qc.invalidateQueries({ queryKey: ['meta'] }); toast('Guardado'); }
   return (
     <Card>
@@ -48,6 +50,16 @@ export function SecurityPolicyCard() {
           <p className="mb-1.5 text-sm font-medium text-stone-700">Aviso de nuevo dispositivo</p>
           <div className="flex items-center gap-3 text-sm text-stone-600"><Switch on={alert} onChange={(v) => { setAlert(v); save({ new_device_alert: v ? '1' : '0' }); }} />
             Avisar al usuario cuando su cuenta se abre en un navegador o equipo nuevo</div>
+        </div>
+        <div>
+          <p className="mb-1.5 text-sm font-medium text-stone-700">2FA obligatoria</p>
+          <div className="flex items-center gap-3 text-sm text-stone-600"><Switch on={mfa} onChange={(v) => { setMfa(v); save({ mfa_required: v ? '1' : '0' }); }} />
+            Administradores y Loan Officers deben usar verificación en 2 pasos (FTC Safeguards Rule)</div>
+        </div>
+        <div>
+          <p className="mb-1.5 text-sm font-medium text-stone-700">Horario legal de mensajes automáticos</p>
+          <div className="flex items-center gap-3 text-sm text-stone-600"><Switch on={ftsa} onChange={(v) => { setFtsa(v); save({ ftsa_guard: v ? '1' : '0' }); }} />
+            SMS y WhatsApp automáticos solo de 8 am a 8 pm, hora del cliente, y máximo 3 en 24 horas (ley de Florida FTSA). Lo que llegue fuera de horario se reprograma solo.</div>
         </div>
       </div>
     </Card>
@@ -272,5 +284,68 @@ export function StagePackCard() {
         const r = await api.post('/api/automations/stage-pack'); toast(`${r.added} actualizaciones agregadas. Puedes editar cada texto en Plantillas.`); refetch(); qc.invalidateQueries({ queryKey: ['automations'] }); qc.invalidateQueries({ queryKey: ['templates'] });
       }}>Agregar las que faltan</Button></div>
     </Card>
+  );
+}
+
+// ---------------------------------------------------------------- trash and data retention
+type TrashRow = { id: number; loan_id: number; name: string; deleted_by: string; deleted_at: string; number?: string; first_name?: string; last_name?: string };
+export function DataCare() {
+  const { user } = useSession();
+  const admin = user?.role === 'admin';
+  const toast = useToast();
+  const qc = useQueryClient();
+  const { data: trash, isLoading } = useQuery<TrashRow[]>({ queryKey: ['trash'], queryFn: () => api.get('/api/trash') });
+  const { data: ret } = useQuery<{ lead_months: number; closed_years: number; count: number; sample: { id: number; first_name: string; last_name: string; last_date: string; closed: number }[] }>({
+    queryKey: ['retention'], queryFn: () => api.get('/api/retention'), enabled: admin,
+  });
+  const [word, setWord] = useState('');
+  async function restore(t: TrashRow) {
+    try { await api.post(`/api/trash/${t.id}/restore`); toast('Archivo restaurado'); qc.invalidateQueries({ queryKey: ['trash'] }); } catch (e: any) { toast(e.message, 'error'); }
+  }
+  async function purge() {
+    try { const r = await api.post('/api/retention/purge', { confirm: word }); setWord(''); toast(`${r.deleted} cliente(s) eliminados`); qc.invalidateQueries({ queryKey: ['retention'] }); } catch (e: any) { toast(e.message, 'error'); }
+  }
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader title="Papelera de documentos" subtitle="Los documentos borrados se guardan 30 días y luego se eliminan para siempre. Solo administradores y Loan Officers pueden borrar o restaurar." />
+        <div className="px-5 pb-5">
+          {isLoading ? <PageLoader /> : !trash?.length ? <Empty title="La papelera está vacía" /> : (
+            <ul className="divide-y divide-stone-100 text-sm">
+              {trash.map((t) => (
+                <li key={t.id} className="flex flex-wrap items-center gap-3 py-2.5">
+                  <Trash2 className="size-4 text-stone-400" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{t.name}</p>
+                    <p className="text-xs text-stone-500">{t.number ? <Link className="hover:underline" to={`/loans/${t.loan_id}`}>{t.number} · {t.first_name} {t.last_name}</Link> : 'Préstamo eliminado'} · borrado por {t.deleted_by || '—'} {relTime(t.deleted_at)}</p>
+                  </div>
+                  {t.number && <Button size="sm" variant="ghost" icon={<RefreshCw className="size-4" />} onClick={() => restore(t)}>Restaurar</Button>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </Card>
+      {admin && ret && (
+        <Card>
+          <CardHeader title="Retención de datos" subtitle={`FTC Safeguards Rule: no guardar datos de clientes más tiempo del necesario. Aquí aparecen clientes sin préstamos abiertos: leads o solicitudes sin cerrar con más de ${ret.lead_months} meses sin movimiento (ECOA pide guardarlos 25 meses) y préstamos cerrados hace más de ${ret.closed_years} años.`} />
+          <div className="space-y-4 px-5 pb-5 text-sm">
+            {!ret.count ? <p className="flex items-center gap-2 text-emerald-700"><CheckCircle2 className="size-4" />No hay clientes que hayan pasado el periodo de retención.</p> : (
+              <>
+                <p className="flex items-center gap-2 text-amber-700"><AlertTriangle className="size-4" />{ret.count} cliente(s) pasaron el periodo de retención.</p>
+                <ul className="max-h-60 overflow-auto rounded-lg border border-stone-200 text-xs">
+                  {ret.sample.map((r) => <li key={r.id} className="flex justify-between border-b border-stone-100 px-3 py-1.5 last:border-0"><span>{r.first_name} {r.last_name}</span><span className="text-stone-500">{r.closed ? 'Cerrado' : 'Lead / no cerró'} · último movimiento {fdate(r.last_date)}</span></li>)}
+                </ul>
+                <p className="text-stone-600">Antes de eliminar, confirma con tu compañía (Loan Factory) si alguno debe conservarse por una auditoría o un caso legal. Se borran el cliente, sus préstamos y sus documentos. Esta acción no se puede deshacer.</p>
+                <div className="flex flex-wrap items-end gap-2">
+                  <Field label="Escribe ELIMINAR para confirmar" className="w-56"><Input value={word} onChange={(e) => setWord(e.target.value)} /></Field>
+                  <Button variant="danger" disabled={word !== 'ELIMINAR'} onClick={purge}>Eliminar {ret.count} cliente(s)</Button>
+                </div>
+              </>
+            )}
+          </div>
+        </Card>
+      )}
+    </div>
   );
 }

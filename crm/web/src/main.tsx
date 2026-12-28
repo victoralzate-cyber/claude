@@ -7,6 +7,7 @@ import { ToastProvider, ConfirmProvider, PageLoader } from './components/ui';
 import { SessionProvider, useSession } from './lib/session';
 import Shell from './components/Shell';
 import Login from './pages/Login';
+import { MfaRequired } from './components/TwoFactor';
 import { registerSw } from './lib/push';
 import { BrandTheme } from './lib/brand';
 
@@ -73,6 +74,7 @@ function Staff() {
   if (!user) return <Login />;
   // The website panel (/web/panel) has its own users; old "web" CRM users no longer enter the CRM.
   if (user.role === 'web') return <NoCrmAccess />;
+  if (user.mfa_setup_required) return <MfaRequired />;
   return (
     <Shell>
       <Suspense fallback={<PageLoader />}>

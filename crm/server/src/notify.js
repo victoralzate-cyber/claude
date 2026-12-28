@@ -3,6 +3,7 @@ import nodemailer from 'nodemailer';
 import { db, getSettings } from './db.js';
 import { config } from './config.js';
 import { PROGRAMS, STAGES } from './domain.js';
+import { autoTextHold } from './compliance.js';
 
 const transport = config.smtp ? nodemailer.createTransport(config.smtp) : null;
 
@@ -94,6 +95,17 @@ export const channelsAvailable = () => ({ email: !!transport, sms: !!config.twil
  * the message is stored with status "not_sent" so nothing is ever reported as delivered falsely.
  */
 export async function sendMessage({ loanId, channel, to, subject, body, userId }) {
+  // FTSA / TCPA: an automated text outside 8 am – 8 pm (client's time) or past 3 in 24 h waits in the scheduled queue.
+  if (!userId && loanId && (channel === 'sms' || channel === 'whatsapp')) {
+    const hold = autoTextHold({ loanId, to });
+    if (hold) {
+      const at = new Date(hold.until).toISOString().slice(0, 19).replace('T', ' ');
+      db.prepare("INSERT INTO scheduled_messages (loan_id, channel, subject, body, send_at) VALUES (?,?,?,?,?)").run(loanId, channel, subject ?? null, body, at);
+      db.prepare("INSERT INTO activities (loan_id, type, body, actor) VALUES (?, 'system', ?, 'Cumplimiento')")
+        .run(loanId, `⏸️ Mensaje automático por ${channel === 'sms' ? 'SMS' : 'WhatsApp'} reprogramado para ${at} UTC. ${hold.reason}.`);
+      return { id: null, status: 'scheduled', error: hold.reason };
+    }
+  }
   const info = db.prepare("INSERT INTO messages (loan_id, channel, recipient, subject, body, user_id, direction, read_at) VALUES (?,?,?,?,?,?,'out',datetime('now'))")
     .run(loanId ?? null, channel, to, subject ?? null, body, userId ?? null);
   const id = info.lastInsertRowid;

@@ -18,6 +18,7 @@ import { localToday } from '../alerts.js';
 import { createPanelLink } from '../panelauth.js';
 import { brand } from '../brand.js';
 import { invalidateSite } from '../site.js';
+import { recordConsent } from '../compliance.js';
 
 const STAFF = requireUser();
 const ADMIN = requireUser(['admin']);
@@ -36,7 +37,7 @@ const LOAN_FIELDS = ['co_borrower_id', 'realtor_id', 'title_partner_id', 'lo_id'
   'amount', 'purchase_price', 'appraised_value', 'down_payment', 'rate', 'term_months', 'lender', 'lender_loan_number', 'credit_score',
   'monthly_income', 'monthly_debts', 'monthly_rent', 'arv', 'rehab_budget', 'comp_bps', 'property_address', 'property_city',
   'property_state', 'property_zip', 'property_type', 'units', 'lock_date', 'lock_expires', 'contract_date', 'appraisal_due',
-  'contingency_date', 'closing_date', 'funded_date', 'source', 'app_date', 'le_sent_date', 'cd_sent_date', 'comp_actual', 'comp_paid_date'];
+  'contingency_date', 'closing_date', 'funded_date', 'source', 'app_date', 'le_sent_date', 'cd_sent_date', 'comp_actual', 'comp_paid_date', 'realtor_share'];
 const BORROWER_FIELDS = ['first_name', 'last_name', 'email', 'phone', 'language', 'entity_name', 'address', 'city', 'state', 'zip',
   'birthday', 'source', 'referred_by_partner_id', 'notes', 'tags', 'owner_id'];
 const PARTNER_FIELDS = ['type', 'name', 'company', 'email', 'phone', 'license', 'notes'];
@@ -52,6 +53,9 @@ const LOAN_LIST_SQL = `
 // Probability a loan in each stage ends up funding (industry pull-through rule of thumb), used for the weighted pipeline forecast.
 const STAGE_PROB = { lead: 0.05, contacted: 0.1, prequal: 0.2, application: 0.35, preapproved: 0.45, contract: 0.6, processing: 0.7, underwriting: 0.8, conditional: 0.88, ctc: 0.97, closed: 1 };
 const withMetrics = (l) => ({ ...l, ...loanMetrics(l) });
+// Settings every team member may read: never private keys, secrets, tokens or passwords.
+const SECRET_SETTING = /(private|secret|password|passwd|_pass$|token|api_key|apikey)/;
+const safeSettings = () => Object.fromEntries(Object.entries(getSettings()).filter(([k]) => !SECRET_SETTING.test(k)));
 
 export default async function api(app) {
   // ---------- meta ----------
@@ -66,7 +70,7 @@ export default async function api(app) {
   app.get('/api/meta', { preHandler: STAFF }, async () => ({
     stages: STAGES, milestones: MILESTONES, programs: PROGRAMS, sources: LEAD_SOURCES, partnerTypes: PARTNER_TYPES,
     roles: ROLES, lostReasons: LOST_REASONS, routes: ROUTES, clientTypes: CLIENT_TYPES, escalation: ESCALATION, lenderCategories: LENDER_CATEGORIES,
-    lenders: db.prepare('SELECT id, name, category, foreign_national FROM lenders WHERE active = 1 ORDER BY position, name').all(), settings: getSettings(), channels: channelsAvailable(), signatureTemplates: SIGNATURE_TEMPLATES,
+    lenders: db.prepare('SELECT id, name, category, foreign_national FROM lenders WHERE active = 1 ORDER BY position, name').all(), settings: safeSettings(), channels: channelsAvailable(), signatureTemplates: SIGNATURE_TEMPLATES,
     docLibrary: DOC_LIBRARY.map(({ key, cat, es, en, tip }) => ({ key, cat, es, en, tip })), docCategories: DOC_CATEGORIES, docPackages: DOC_PACKAGES,
     inbound: { twilio: !!config.twilio, email: !!imapConfig(), webhook: `${config.publicUrl}/api/webhooks/twilio` },
     social: { ...metaStatus(), webhook: `${config.publicUrl}/api/webhooks/meta` },
@@ -217,7 +221,16 @@ export default async function api(app) {
     if (f.program && !PROGRAMS[f.program]) return reply.code(400).send({ error: 'Programa inválido' });
     if ('client_type' in f && f.client_type && !CLIENT_TYPES[f.client_type]) return reply.code(400).send({ error: 'Tipo de cliente inválido' });
     if ('escalation' in f && f.escalation && !ESCALATION[f.escalation]) return reply.code(400).send({ error: 'Nivel de escalación inválido' });
+    if ('realtor_share' in f) f.realtor_share = f.realtor_share == null ? null : f.realtor_share ? 1 : 0;
+    // A new Realtor on the file needs a new authorization from the client.
+    if ('realtor_id' in f && String(f.realtor_id ?? '') !== String(loan.realtor_id ?? '') && !('realtor_share' in f)) f.realtor_share = null;
     update('loans', loan.id, f);
+    if ('realtor_share' in req.body && String(f.realtor_share ?? '') !== String(loan.realtor_share ?? '') && f.realtor_share != null) {
+      recordConsent({ borrowerId: loan.borrower_id, loanId: loan.id, kind: 'realtor_share', granted: !!f.realtor_share,
+        text: f.realtor_share ? `El cliente autorizó compartir el avance con su Realtor (lo registró ${req.user.name}${req.body.share_note ? ': ' + String(req.body.share_note).slice(0, 200) : ''}).` : `El cliente retiró la autorización para compartir con su Realtor (lo registró ${req.user.name}).`,
+        ip: req.ip, ua: req.headers['user-agent'], actor: req.user.name });
+      logActivity(loan.id, 'system', f.realtor_share ? '🤝 Autorización del cliente para compartir con el Realtor: Sí' : '🔒 Autorización del cliente para compartir con el Realtor: No', { userId: req.user.id });
+    }
     const labels = { client_type: 'Tipo de cliente', escalation: 'Escalación', app_date: 'Fecha de aplicación', le_sent_date: 'LE enviado', cd_sent_date: 'CD enviado', lock_expires: 'Rate lock vence', closing_date: 'Fecha de cierre', rate: 'Tasa', amount: 'Monto', program: 'Programa', lender: 'Lender' };
     const changed = Object.keys(f).filter((k) => String(loan[k] ?? '') !== String(f[k] ?? '') && labels[k]);
     if (changed.length) logActivity(loan.id, 'system', changed.map((k) => `${labels[k]}: ${loan[k] ?? '—'} → ${f[k] ?? '—'}`).join(' · '), { userId: req.user.id });
@@ -284,7 +297,49 @@ export default async function api(app) {
     }
     return { ok: true };
   });
-  app.delete('/api/items/:id', { preHandler: STAFF }, async (req) => { db.prepare('DELETE FROM items WHERE id = ?').run(req.params.id); return { ok: true }; });
+  // Proof of consent (TCPA, email, Realtor sharing) for one loan's client.
+  app.get('/api/loans/:id/consents', { preHandler: STAFF }, async (req) => db.prepare(`SELECT c.id, c.kind, c.granted, c.text, c.page, c.ip, c.actor, c.created_at FROM consents c
+    WHERE c.borrower_id = (SELECT borrower_id FROM loans WHERE id = ?) ORDER BY c.id DESC LIMIT 100`).all(req.params.id));
+
+  // Data retention (FTC Safeguards Rule): clients with no open loan, past the retention period, can be erased by an admin.
+  const retentionCandidates = () => {
+    const s = getSettings();
+    const leadM = Math.max(25, Number(s.retention_lead_months) || 25), closedY = Math.max(5, Number(s.retention_closed_years) || 5);
+    return db.prepare(`SELECT b.id, b.first_name, b.last_name, MAX(COALESCE(l.funded_date, l.updated_at, b.created_at)) AS last_date,
+        SUM(l.status = 'closed') AS closed, COUNT(l.id) AS loans
+      FROM borrowers b LEFT JOIN loans l ON l.borrower_id = b.id
+      GROUP BY b.id
+      HAVING SUM(CASE WHEN l.status IN ('active','on_hold') THEN 1 ELSE 0 END) = 0
+        AND NOT EXISTS (SELECT 1 FROM loans x WHERE x.co_borrower_id = b.id AND x.status IN ('active','on_hold'))
+        AND MAX(COALESCE(b.updated_at, b.created_at)) < datetime('now', ?)
+        AND ((SUM(l.status = 'closed') > 0 AND MAX(COALESCE(l.funded_date, l.updated_at)) < date('now', ?))
+          OR (COALESCE(SUM(l.status = 'closed'), 0) = 0 AND MAX(COALESCE(l.updated_at, b.created_at)) < datetime('now', ?)))
+      ORDER BY last_date LIMIT 500`).all(`-${leadM} months`, `-${closedY} years`, `-${leadM} months`).map((r) => ({ ...r, leadM, closedY }));
+  };
+  app.get('/api/retention', { preHandler: ADMIN }, async () => {
+    const rows = retentionCandidates();
+    const s = getSettings();
+    return { lead_months: Math.max(25, Number(s.retention_lead_months) || 25), closed_years: Math.max(5, Number(s.retention_closed_years) || 5), count: rows.length, sample: rows.slice(0, 50) };
+  });
+  app.post('/api/retention/purge', { preHandler: ADMIN, config: { rateLimit: { max: 3, timeWindow: '10 minutes' } } }, async (req, reply) => {
+    if (req.body?.confirm !== 'ELIMINAR') return reply.code(400).send({ error: 'Escribe ELIMINAR para confirmar.' });
+    const rows = retentionCandidates();
+    for (const r of rows) {
+      for (const f of db.prepare('SELECT f.storage_key FROM files f JOIN loans l ON l.id = f.loan_id WHERE l.borrower_id = ?').all(r.id)) deleteFile(f.storage_key);
+      for (const t of db.prepare('SELECT t.id, t.storage_key FROM files_trash t JOIN loans l ON l.id = t.loan_id WHERE l.borrower_id = ?').all(r.id)) { deleteFile(t.storage_key); db.prepare('DELETE FROM files_trash WHERE id = ?').run(t.id); }
+      db.prepare('DELETE FROM borrowers WHERE id = ?').run(r.id);
+    }
+    audit(req, 'retention_purge', 'borrower', null, { count: rows.length });
+    return { ok: true, deleted: rows.length };
+  });
+
+  app.delete('/api/items/:id', { preHandler: MANAGERS }, async (req) => {
+    const it = db.prepare('SELECT id, loan_id, name FROM items WHERE id = ?').get(req.params.id);
+    if (!it) return { ok: true };
+    db.prepare('DELETE FROM items WHERE id = ?').run(it.id);
+    logActivity(it.loan_id, 'doc', `Condición eliminada: ${it.name}`, { userId: req.user.id }); audit(req, 'delete', 'item', it.id, { name: it.name, loan: it.loan_id });
+    return { ok: true };
+  });
 
   // ---------- files (encrypted at rest) ----------
   app.post('/api/loans/:id/files', { preHandler: STAFF }, async (req, reply) => {
@@ -315,9 +370,32 @@ export default async function api(app) {
     reply.header('Cache-Control', 'private, no-store');
     return reply.send(readFile(f.storage_key));
   });
-  app.delete('/api/files/:id', { preHandler: STAFF }, async (req) => {
+  // Deleting a document moves it to the trash for 30 days (admins and LOs only); it can be restored from Control → Papelera.
+  app.delete('/api/files/:id', { preHandler: MANAGERS }, async (req) => {
     const f = db.prepare('SELECT * FROM files WHERE id = ?').get(req.params.id);
-    if (f) { deleteFile(f.storage_key); db.prepare('DELETE FROM files WHERE id = ?').run(f.id); logActivity(f.loan_id, 'system', `Archivo eliminado: ${f.name}`, { userId: req.user.id }); audit(req, 'delete', 'file', f.id); }
+    if (f) {
+      db.transaction(() => {
+        db.prepare('INSERT INTO files_trash (loan_id, name, storage_key, row, deleted_by) VALUES (?,?,?,?,?)').run(f.loan_id, f.name, f.storage_key, JSON.stringify(f), req.user.name);
+        db.prepare('DELETE FROM files WHERE id = ?').run(f.id);
+      })();
+      logActivity(f.loan_id, 'system', `Archivo enviado a la papelera (30 días): ${f.name}`, { userId: req.user.id }); audit(req, 'delete', 'file', f.id, { name: f.name, loan: f.loan_id });
+    }
+    return { ok: true };
+  });
+  app.get('/api/trash', { preHandler: MANAGERS }, async () => db.prepare(`SELECT t.id, t.loan_id, t.name, t.deleted_by, t.deleted_at, l.number, b.first_name, b.last_name
+    FROM files_trash t LEFT JOIN loans l ON l.id = t.loan_id LEFT JOIN borrowers b ON b.id = l.borrower_id ORDER BY t.id DESC LIMIT 300`).all());
+  app.post('/api/trash/:id/restore', { preHandler: MANAGERS }, async (req, reply) => {
+    const t = db.prepare('SELECT * FROM files_trash WHERE id = ?').get(req.params.id);
+    if (!t) return notFound(reply);
+    if (!db.prepare('SELECT 1 FROM loans WHERE id = ?').get(t.loan_id)) return reply.code(409).send({ error: 'El préstamo de este archivo ya no existe.' });
+    const r = JSON.parse(t.row);
+    const item = r.item_id && db.prepare('SELECT 1 FROM items WHERE id = ? AND loan_id = ?').get(r.item_id, t.loan_id) ? r.item_id : null;
+    db.transaction(() => {
+      db.prepare('INSERT INTO files (loan_id, item_id, name, mime, size, storage_key, uploaded_by, uploader_name, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
+        .run(t.loan_id, item, r.name, r.mime, r.size, r.storage_key, r.uploaded_by, r.uploader_name, r.created_at || new Date().toISOString());
+      db.prepare('DELETE FROM files_trash WHERE id = ?').run(t.id);
+    })();
+    logActivity(t.loan_id, 'system', `Archivo restaurado de la papelera: ${t.name}`, { userId: req.user.id }); audit(req, 'restore', 'file', t.id, { name: t.name });
     return { ok: true };
   });
 
@@ -651,6 +729,7 @@ export default async function api(app) {
   });
   app.delete('/api/borrowers/:id', { preHandler: ADMIN }, async (req) => {
     for (const f of db.prepare('SELECT f.storage_key FROM files f JOIN loans l ON l.id = f.loan_id WHERE l.borrower_id = ?').all(req.params.id)) deleteFile(f.storage_key);
+    for (const t of db.prepare('SELECT t.id, t.storage_key FROM files_trash t JOIN loans l ON l.id = t.loan_id WHERE l.borrower_id = ?').all(req.params.id)) { deleteFile(t.storage_key); db.prepare('DELETE FROM files_trash WHERE id = ?').run(t.id); }
     db.prepare('DELETE FROM borrowers WHERE id = ?').run(req.params.id);
     audit(req, 'delete', 'borrower', Number(req.params.id));
     return { ok: true };
@@ -855,9 +934,10 @@ export default async function api(app) {
   // ---------- settings, users, audit ----------
   app.put('/api/settings', { preHandler: ADMIN }, async (req) => {
     const ins = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
-    for (const [k, v] of Object.entries(req.body || {})) if (/^[a-z_]+$/.test(k)) ins.run(k, String(v ?? ''));
+    const keys = Object.keys(req.body || {}).filter((k) => /^[a-z][a-z0-9_]{0,59}$/.test(k) && !SECRET_SETTING.test(k));
+    for (const k of keys) ins.run(k, String(req.body[k] ?? ''));
     if (Object.keys(req.body || {}).some((k) => /^(company_|brand_|mod_|site_)/.test(k))) invalidateSite();
-    audit(req, 'update', 'settings');
+    audit(req, 'update', 'settings', null, { keys: keys.slice(0, 40) });
     return { ok: true };
   });
   app.get('/api/users', { preHandler: STAFF }, async () => db.prepare('SELECT * FROM users ORDER BY name').all().map(publicUser));
@@ -914,6 +994,7 @@ export default async function api(app) {
     return { ok: true };
   });
   app.post('/api/me/2fa/disable', { preHandler: STAFF }, async (req, reply) => {
+    if (['admin', 'lo'].includes(req.user.role) && getSettings().mfa_required !== '0') return reply.code(400).send({ error: 'La verificación en 2 pasos es obligatoria para administradores y Loan Officers. Si cambiaste de teléfono, actívala de nuevo después de que un administrador la reinicie.' });
     if (!bcrypt.compareSync(String(req.body?.password || ''), req.user.password_hash)) return reply.code(400).send({ error: 'Contraseña incorrecta' });
     db.prepare('UPDATE users SET totp_enabled = 0, totp_secret = NULL WHERE id = ?').run(req.user.id);
     audit(req, 'disable_2fa', 'user', req.user.id);
