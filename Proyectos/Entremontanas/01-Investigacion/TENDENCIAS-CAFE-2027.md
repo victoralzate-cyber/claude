@@ -19,4 +19,4 @@ Revisión: 28 de diciembre de 2026. Fuentes: WebstaurantStore (Coffee & Tea Tren
 ## Próximas ideas
 - Café en capas con leche de coco o avena (visual, vaso transparente).
 - "Descafeinado: ¿café de mentira?" (solo si hay producto).
-- Carrusel: "3 bebidas virales hechas con café de origen" (reúne 08, 09 y 10).
+- Carrusel 16: "3 bebidas virales con café de origen" (reúne 08, 09 y 10) · Hecho (semana 8, sábado).

@@ -113,8 +113,9 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 |---|---|---|
 | Mar | Reel · Espresso en casa con moka (`2-Mar-REEL-Tendencia10-moka-espresso`) | PREPARACION |
 | Mie | Carrusel · Arábica vs. Robusta (`3-Mie-CARRUSEL-Carrusel04-arabica-robusta`) | CATA |
+| Sab | Carrusel · 3 bebidas virales con café de origen (`6-Sab-CARRUSEL-Carrusel16-bebidas-virales`) | FRIO |
 | Dom | Carrusel · La historia del café en 6 paradas (`7-Dom-CARRUSEL-Carrusel08-historia`) | ORIGEN |
 
-**Listas: 54 piezas · Pendientes por producir: 3.**
+**Listas: 55 piezas · Pendientes por producir: 3.**
 
 Cada pieza pide la palabra de su guía (FRIO, PREPARACION, CATA, REGALO, RECETAS) u ORIGEN para la tienda: el bot debe aceptarlas con y sin tilde.

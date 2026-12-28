@@ -17,8 +17,13 @@ src = open(os.path.join(D, 'fuente.js')).read()
 # '// usa: carpeta1 carpeta2' trae los dibujos (bloque /*ELEM*/) de esos episodios de video
 m = re.search(r'// usa: (.*)', src)
 if m:
+    vistas = set()  # una constante repetida entre episodios (SUELO, etc.) se declara una sola vez
+    def una_vez(mm):
+        n = mm.group(1)
+        if n in ('PAL_CTA', 'PLANOS') or n in vistas: return ''
+        vistas.add(n); return mm.group(0)
     for c in m.group(1).split():
-        f = open(os.path.join(V, c, 'fuente.js')).read(); comun += '\n' + re.sub(r'(?m)^const (PAL_CTA|PLANOS).*\n', '', f[f.index('/*ELEM*/') + 8:f.index('/*ESC*/')])
+        f = open(os.path.join(V, c, 'fuente.js')).read(); comun += '\n' + re.sub(r'(?m)^const (\w+).*\n', una_vez, f[f.index('/*ELEM*/') + 8:f.index('/*ESC*/')])
 fondo = "const fondoV = (c1, c2) => { const g = X.createRadialGradient(540, 700, 100, 540, 700, 900); g.addColorStop(0, c1); g.addColorStop(1, c2); X.fillStyle = g; X.fillRect(0, 0, W, H); };\n"
 tail = """window.n = () => SLIDES.length;
 window.slide = i => { X.setTransform(1, 0, 0, 1, 0, 0); X.clearRect(0, 0, W, H); SLIDES[i](1.0); grano(120); marco(i, SLIDES.length); };

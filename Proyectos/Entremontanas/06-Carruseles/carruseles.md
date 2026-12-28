@@ -74,3 +74,4 @@ Necesito de ustedes: notas de cata, proceso, altura y región de Blend de Campo,
 | 13 | 5 preguntas antes de elegir el café de tu negocio (CAFETERIA) | 7 | Guardados y compartidos | Listo |
 | 14 | Café de tienda vs. café del Club (CLUB) | 7 | Guardados y compartidos | Listo (publicar con el Club activo) |
 | 15 | 5 propósitos cafeteros para el 2027 (PREPARACION) | 7 | Guardados y comentarios | Listo (1 de enero) |
+| 16 | 3 bebidas virales con café de origen (FRIO) | 7 | Guardados y comentarios | Listo |

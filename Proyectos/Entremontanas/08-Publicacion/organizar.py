@@ -37,7 +37,7 @@ SEM = {
  'Semana-6': [e(3), cf(2), k(5), m(6), None, tn(8), e(6)],
  # CLUB: publicar solo cuando el Club esté activo (margen validado y entrega mensual garantizada)
  'Semana-7': [m(3), cl(1), k(6), None, tn(9), k(14), None],
- 'Semana-8': [None, tn(10), k(4), None, None, None, k(8)],
+ 'Semana-8': [None, tn(10), k(4), None, None, k(16), k(8)],
 }
 if os.path.exists(OUT):
     for x in os.listdir(OUT):
