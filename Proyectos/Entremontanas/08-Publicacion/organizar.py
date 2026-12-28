@@ -26,8 +26,8 @@ SEM = {
  'Especial-Navidad': [None, None, g(1), None, k(11), None, g(2)],
  # temporada: recetas para las fiestas, miércoles 23, viernes 25 y domingo 27 de diciembre
  'Especial-Recetas': [None, None, rc(1), None, k(12), None, rc(2)],
- # temporada: jueves 31 de diciembre, buenos deseos para el 2027
- 'Especial-Ano-Nuevo': [None, None, None, es(1), None, None, None],
+ # temporada: jueves 31 de diciembre (buenos deseos) y viernes 1 de enero (propósitos 2027)
+ 'Especial-Ano-Nuevo': [None, None, None, es(1), k(15), None, None],
  'Semana-1': [m(5), tn(1), k(2), e(7), r(1), tn(2), m(10)],
  'Semana-2': [e(8), tn(3), k(1), m(2), r(2), tn(4), e(5)],
  'Semana-3': [e(9), tn(5), k(10), m(7), p('REAL Cosecha'), tn(6), e(1)],
