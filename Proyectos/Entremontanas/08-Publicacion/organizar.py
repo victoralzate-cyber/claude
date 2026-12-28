@@ -18,6 +18,7 @@ def rs(n): return ('reel', f'Resumen{n:02d}', sorted(os.path.basename(x) for x i
 def rc(n): return ('reel', f'Receta{n:02d}', sorted(os.path.basename(x) for x in glob.glob(V + '/receta-0*'))[n - 1], C['recetas'][n - 1])
 def cf(n): return ('reel', f'Cafeteria{n:02d}', sorted(os.path.basename(x) for x in glob.glob(V + '/cafeteria-0*'))[n - 1], C['cafeteria'][n - 1])
 def cl(n): return ('reel', f'Club{n:02d}', sorted(os.path.basename(x) for x in glob.glob(V + '/club-0*'))[n - 1], C['club'][n - 1])
+def es(n): return ('reel', f'Especial{n:02d}', sorted(os.path.basename(x) for x in glob.glob(V + '/especial-0*'))[n - 1], C['especiales'][n - 1])
 def p(t): return ('pendiente', t, None, None)
 DIAS = ['1-Lun', '2-Mar', '3-Mie', '4-Jue', '5-Vie', '6-Sab', '7-Dom']
 SEM = {
@@ -25,6 +26,8 @@ SEM = {
  'Especial-Navidad': [None, None, g(1), None, k(11), None, g(2)],
  # temporada: recetas para las fiestas, miércoles 23, viernes 25 y domingo 27 de diciembre
  'Especial-Recetas': [None, None, rc(1), None, k(12), None, rc(2)],
+ # temporada: jueves 31 de diciembre, buenos deseos para el 2027
+ 'Especial-Ano-Nuevo': [None, None, None, es(1), None, None, None],
  'Semana-1': [m(5), tn(1), k(2), e(7), r(1), tn(2), m(10)],
  'Semana-2': [e(8), tn(3), k(1), m(2), r(2), tn(4), e(5)],
  'Semana-3': [e(9), tn(5), k(10), m(7), p('REAL Cosecha'), tn(6), e(1)],

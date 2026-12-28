@@ -19,6 +19,12 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Vie | Carrusel · 5 recetas con café para estas fiestas (`5-Vie-CARRUSEL-Carrusel12-recetas`) | RECETAS |
 | Dom | Reel · Affogato: el postre con café de 2 ingredientes (`7-Dom-REEL-Receta02-affogato`) | RECETAS |
 
+## Especial Ano Nuevo
+
+| Día | Pieza | Palabra |
+|---|---|---|
+| Jue | Reel · Feliz 2027 desde la finca (`4-Jue-REEL-Especial01-ano-nuevo-2027`) | ORIGEN |
+
 ## Semana 1
 
 | Día | Pieza | Palabra |
@@ -105,6 +111,6 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Mie | Carrusel · Arábica vs. Robusta (`3-Mie-CARRUSEL-Carrusel04-arabica-robusta`) | CATA |
 | Dom | Carrusel · La historia del café en 6 paradas (`7-Dom-CARRUSEL-Carrusel08-historia`) | ORIGEN |
 
-**Listas: 49 piezas · Pendientes por producir: 3.**
+**Listas: 50 piezas · Pendientes por producir: 3.**
 
 Cada pieza pide la palabra de su guía (FRIO, PREPARACION, CATA, REGALO, RECETAS) u ORIGEN para la tienda: el bot debe aceptarlas con y sin tilde.
