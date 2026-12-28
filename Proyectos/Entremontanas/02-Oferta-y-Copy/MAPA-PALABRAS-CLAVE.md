@@ -5,8 +5,8 @@ Embudo: contenido → palabra clave → guía (captura el dato) → la guía rec
 
 | Palabra | Lleva a | Intención | Piezas |
 |---|---|---|---|
-| FRIO | Guía de café frío en casa | Recetas frías | Tendencia 01 Cold brew · 03 Cubos · 04 Proteína · 05 Vietnamita · 07 Tónico |
-| PREPARACION | Guía para preparar café de origen en casa | Preparar mejor | Tendencia 02 V60 · Mito 01 Agua hirviendo · Mito 09 Molido vs grano · Mito 10 Nevera · Escuela 05 Regla de molienda · Escuela 06 Molienda por método · Carrusel 01 Molienda · Carrusel 03 Guardar · Carrusel 10 Errores · Carrusel 15 Propósitos 2027 |
+| FRIO | Guía de café frío en casa | Recetas frías | Tendencia 01 Cold brew · 03 Cubos · 04 Proteína · 05 Vietnamita · 07 Tónico · 08 Banano · 09 Espuma de panela |
+| PREPARACION | Guía para preparar café de origen en casa | Preparar mejor | Tendencia 02 V60 · Tendencia 10 Moka · Mito 01 Agua hirviendo · Mito 09 Molido vs grano · Mito 10 Nevera · Escuela 05 Regla de molienda · Escuela 06 Molienda por método · Carrusel 01 Molienda · Carrusel 03 Guardar · Carrusel 10 Errores · Carrusel 15 Propósitos 2027 |
 | CATA | Guía para hacer una cata en casa | Entender el sabor | Tendencia 06 Prueba a ciegas · Mito 02 Azúcar · Mito 04 Altura · Mito 05 Café oscuro · Mito 06 Procesos · Mito 08 No todo es igual · Escuela 01 Arábica vs Robusta · Escuela 02 Variedades · Carrusel 02 Mitos · Carrusel 04 Arábica/Robusta · Carrusel 05 Variedades · Carrusel 06 Procesos · Carrusel 07 Etiqueta |
 | ORIGEN | Tienda (todos los cafés) | Comprar | Real 01 Del árbol a tu taza · Real 02 Tueste · Mito 03 Recolección a mano · Mito 07 El café es fruta · Escuela 03 Castillo · Escuela 04 Bourbon Rosado · Escuela 07 Kaldi · Escuela 08 Etiopía · Escuela 09 Colombia · Carrusel 08 Historia · Resumen 01 Mes 1 · Especial 01 Feliz 2027 |
 | REGALO | Guía para regalar café en Navidad (02-Oferta-y-Copy/GUIA-REGALO.md) | Regalar | Regalo 01 Un café para cada persona · Regalo 02 Kit de café · Carrusel 11 ¿Qué café le regalo? |
@@ -14,7 +14,7 @@ Embudo: contenido → palabra clave → guía (captura el dato) → la guía rec
 | CLUB | Club Entremontañas, suscripción mensual (02-Oferta-y-Copy/GUIA-CLUB.md) | Comprar cada mes | Club 01 ¿Cada cuánto se te acaba el café? · Carrusel 14 Tienda vs. Club (Semana 7; solo con el Club activo) · Pendiente: REAL armado de la caja |
 | CAFETERIA | Guía para elegir el café de tu negocio | B2B | Cafetería 01 ¿Café genérico? · Cafetería 02 3 preguntas al proveedor · Carrusel 13 5 preguntas |
 
-Reparto: 5 FRIO · 10 PREPARACION · 13 CATA · 12 ORIGEN · 3 REGALO · 3 RECETAS · 3 CAFETERIA · 2 CLUB.
+Reparto: 7 FRIO · 11 PREPARACION · 13 CATA · 12 ORIGEN · 3 REGALO · 3 RECETAS · 3 CAFETERIA · 2 CLUB.
 
 ## Ajustes al bot
 - Aceptar variantes sin y con tilde: FRIO / FRÍO, PREPARACION / PREPARACIÓN / PREPARAR, CATA, CAFETERIA / CAFETERÍA, ORIGEN, REGALO / REGALOS, CLUB / SUSCRIPCION / SUSCRIPCIÓN / SUSCRIBIRME, RECETAS / RECETA / RECETARIO.

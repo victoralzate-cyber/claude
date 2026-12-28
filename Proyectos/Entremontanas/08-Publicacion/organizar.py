@@ -12,7 +12,7 @@ def m(n): return ('reel', f'Mito{n:02d}', MITO[n], C['mitos'][n - 1])
 def e(n): return ('reel', f'Escuela{n:02d}', ESC[n], C['escuela'][n - 1])
 def k(n): return ('carrusel', f'Carrusel{n:02d}', CAR[n], next((c for c in C['carruseles'] if c.get('num') == n), None) or C['carruseles'][n - 1])
 def r(n): return ('reel', f'Real{n:02d}', ['real-01-arbol-a-taza', 'real-02-tueste'][n - 1], C['reales'][n - 1])
-def tn(n): return ('reel', f'Tendencia{n:02d}', sorted(os.path.basename(x) for x in glob.glob(V + '/tendencia-0*'))[n - 1], C['tendencias'][n - 1])
+def tn(n): return ('reel', f'Tendencia{n:02d}', sorted(os.path.basename(x) for x in glob.glob(V + '/tendencia-[0-9][0-9]-*'))[n - 1], C['tendencias'][n - 1])
 def g(n): return ('reel', f'Regalo{n:02d}', sorted(os.path.basename(x) for x in glob.glob(V + '/regalo-0*'))[n - 1], C['regalos'][n - 1])
 def rs(n): return ('reel', f'Resumen{n:02d}', sorted(os.path.basename(x) for x in glob.glob(V + '/resumen-0*'))[n - 1], C['resumenes'][n - 1])
 def rc(n): return ('reel', f'Receta{n:02d}', sorted(os.path.basename(x) for x in glob.glob(V + '/receta-0*'))[n - 1], C['recetas'][n - 1])
@@ -34,10 +34,10 @@ SEM = {
  'Semana-4': [m(4), tn(7), k(7), e(4), p('REAL Empaque de un pedido'), rs(1), m(1)],
  # mes 2: el material de reserva, en el mismo ritmo (lunes, miércoles, jueves, domingo); martes, viernes y sábado quedan para piezas nuevas
  'Semana-5': [m(9), cf(1), k(3), e(2), p('REAL C.A.F.E. Practices (cuando llegue el certificado)'), k(13), m(8)],
- 'Semana-6': [e(3), cf(2), k(5), m(6), None, None, e(6)],
+ 'Semana-6': [e(3), cf(2), k(5), m(6), None, tn(8), e(6)],
  # CLUB: publicar solo cuando el Club esté activo (margen validado y entrega mensual garantizada)
- 'Semana-7': [m(3), cl(1), k(6), None, None, k(14), None],
- 'Semana-8': [None, None, k(4), None, None, None, k(8)],
+ 'Semana-7': [m(3), cl(1), k(6), None, tn(9), k(14), None],
+ 'Semana-8': [None, tn(10), k(4), None, None, None, k(8)],
 }
 if os.path.exists(OUT):
     for x in os.listdir(OUT):

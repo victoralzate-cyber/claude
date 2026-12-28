@@ -94,6 +94,7 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Mar | Reel · 3 preguntas antes de comprarle café a un proveedor (`2-Mar-REEL-Cafeteria02-preguntas-proveedor`) | CAFETERIA |
 | Mie | Carrusel · Variedades de café (`3-Mie-CARRUSEL-Carrusel05-variedades`) | CATA |
 | Jue | Reel · Lavado, honey o natural (`4-Jue-REEL-Mito06-proceso`) | CATA |
+| Sab | Reel · Café con banano (`6-Sab-REEL-Tendencia08-cafe-banano`) | FRIO |
 | Dom | Reel · Qué molienda va con cada método (`7-Dom-REEL-Escuela06-molienda-metodos`) | PREPARACION |
 
 ## Semana 7
@@ -103,15 +104,17 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Lun | Reel · ¿Por qué el buen café se recoge a mano? (`1-Lun-REEL-Mito03-recoleccion`) | ORIGEN |
 | Mar | Reel · ¿Cada cuánto se te acaba el café? (`2-Mar-REEL-Club01-se-acaba-el-cafe`) | CLUB |
 | Mie | Carrusel · Lavado, Honey o Natural (`3-Mie-CARRUSEL-Carrusel06-procesos`) | CATA |
+| Vie | Reel · Espuma fría de panela (`5-Vie-REEL-Tendencia09-espuma-panela`) | FRIO |
 | Sab | Carrusel · Café de tienda vs. café del Club (`6-Sab-CARRUSEL-Carrusel14-club`) | CLUB |
 
 ## Semana 8
 
 | Día | Pieza | Palabra |
 |---|---|---|
+| Mar | Reel · Espresso en casa con moka (`2-Mar-REEL-Tendencia10-moka-espresso`) | PREPARACION |
 | Mie | Carrusel · Arábica vs. Robusta (`3-Mie-CARRUSEL-Carrusel04-arabica-robusta`) | CATA |
 | Dom | Carrusel · La historia del café en 6 paradas (`7-Dom-CARRUSEL-Carrusel08-historia`) | ORIGEN |
 
-**Listas: 51 piezas · Pendientes por producir: 3.**
+**Listas: 54 piezas · Pendientes por producir: 3.**
 
 Cada pieza pide la palabra de su guía (FRIO, PREPARACION, CATA, REGALO, RECETAS) u ORIGEN para la tienda: el bot debe aceptarlas con y sin tilde.

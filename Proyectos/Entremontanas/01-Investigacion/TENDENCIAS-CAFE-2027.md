@@ -1,0 +1,22 @@
+# Tendencias de café para el 2027 · Entremontañas
+Revisión: 28 de diciembre de 2026. Fuentes: WebstaurantStore (Coffee & Tea Trends 2027), Coffee Lovers (Coffee Trends 2027), Rising Trends (Beverage Trends 2027), Perfect Daily Grind en español. Varias cifras vienen de blogs y marcas: sirven como dirección, no como dato exacto.
+
+## Lo que se mueve
+1. Bebidas con banano (banana latte, banana bread latte): las búsquedas en TikTok crecen fuerte.
+2. Café frío y helado: sigue creciendo varios años seguidos y ya vende más que el caliente en las cadenas.
+3. Espumas frías dulces (azúcar morena, galleta, vainilla) y bebidas en capas que se ven en vaso transparente.
+4. Café en casa con máquina: crecen las búsquedas de máquinas de espresso para la casa; la gente busca resultados de cafetería sin gastar.
+5. Café funcional (proteína, fibra): ya lo hicimos con el reel de proteína; el auge podría no durar (Perfect Daily Grind, oct. 2026).
+6. Descafeinado al alza: tenerlo en cuenta si en algún momento hay un descafeinado de origen.
+
+## Cómo lo convertimos en contenido de origen
+| Tendencia | Pieza | Giro Entremontañas | Palabra |
+|---|---|---|---|
+| Banana latte | Tendencia 08 Café con banano | En la finca el banano da sombra al café | FRIO |
+| Brown sugar cold foam | Tendencia 09 Espuma fría de panela | Panela en vez de azúcar morena | FRIO |
+| Espresso en casa | Tendencia 10 Espresso con moka | Sin máquina cara: moka y café de origen | PREPARACION |
+
+## Próximas ideas
+- Café en capas con leche de coco o avena (visual, vaso transparente).
+- "Descafeinado: ¿café de mentira?" (solo si hay producto).
+- Carrusel: "3 bebidas virales hechas con café de origen" (reúne 08, 09 y 10).
