@@ -6,13 +6,13 @@ import numpy as np
 SR = 48000
 DIR = os.path.dirname(os.path.abspath(__file__))
 FR = [
-    ('gancho', 'Se acaba el dos mil veintiséis, y desde la finca queremos darte las gracias.'),
-    ('anio', 'Gracias por cada taza, cada comentario y cada vez que compartiste nuestra historia.'),
-    ('deseos', 'Para el dos mil veintisiete te deseamos mañanas tranquilas, mesas llenas y gente buena alrededor.'),
-    ('cafe', 'Y que nunca te falte un buen café para empezar el día.'),
-    ('brindis', 'Que sea un año para crecer, sorbo a sorbo. ¡Feliz año nuevo!'),
-    ('comparte', 'Mándaselo a quien quieres que tenga un gran año.'),
-    ('origen', 'Y si quieres empezar el año con café de origen, comenta ORIGEN.'),
+    ('gancho', 'Hay noches que no se olvidan, y esta es una de ellas.'),
+    ('anio', 'Este año sembramos, recogimos y tostamos cada grano pensando en ti.'),
+    ('gracias', 'Y tú nos abriste la puerta de tu casa, taza tras taza. Gracias de corazón.'),
+    ('deseos', 'Para el dos mil veintisiete te deseamos salud, mesas llenas y abrazos que no se acaben.'),
+    ('doce', 'Que cuando suenen las doce, estés con la gente que amas.'),
+    ('brindis', 'Que cada mañana empiece con un sorbo de esperanza. ¡Feliz año nuevo!'),
+    ('origen', 'Y si quieres que nuestro café te acompañe cada mañana del nuevo año, comenta ORIGEN.'),
 ]
 def norm(s): return ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if c.isalnum() and not unicodedata.combining(c))
 
@@ -109,7 +109,7 @@ def fanfarria():
 E = {e['id']: e for e in ESC}
 for i, e in enumerate(ESC):
     if i > 0: add(fx, e['a'] - 0.06, whoosh(), 0.35)
-CLAVES = {"gancho": ["acaba", "finca", "gracias"], "anio": ["taza", "comentario", "compartiste"], "deseos": ["deseamos", "tranquilas", "llenas", "buena"], "cafe": ["nunca", "café", "día"], "brindis": ["crecer", "sorbo", "Feliz", "nuevo"], "comparte": ["quieres", "gran", "año"], "origen": ["ORIGEN"]}
+CLAVES = {"gancho": ["noches", "olvidan", "esta"], "anio": ["sembramos", "recogimos", "tostamos", "ti"], "gracias": ["puerta", "casa", "taza", "corazón"], "deseos": ["deseamos", "salud", "llenas", "abrazos"], "doce": ["doce", "gente", "amas"], "brindis": ["mañana", "esperanza", "Feliz", "nuevo"], "origen": ["acompañe", "mañana", "ORIGEN"]}
 for i, e in enumerate(ESC):
     ws = CLAVES.get(e['id'], [])
     if e['id'] == 'origen':

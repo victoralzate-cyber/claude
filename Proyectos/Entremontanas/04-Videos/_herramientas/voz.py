@@ -4,11 +4,11 @@
 import json, subprocess, base64, sys, os, re, wave, numpy as np
 D = os.path.abspath(sys.argv[1]); FR = json.load(open(os.path.join(D, 'frases.json')))
 TMP = os.path.join(os.environ.get('TMPDIR_VOZ', '/tmp/claude-0/s/575662340167/scratchpad/voz'), os.path.basename(D)); os.makedirs(TMP, exist_ok=True)
-FF = os.environ.get('FFMPEG', 'ffmpeg'); V = 'yfUfwZTRubVrsUZWqzwp'; SR = 48000; TEMPO = 1.1
+FF = os.environ.get('FFMPEG', 'ffmpeg'); V = 'yfUfwZTRubVrsUZWqzwp'; SR = 48000; TEMPO = float(os.environ.get('TEMPO', '1.1'))
 for i, t in enumerate(FR):
     mp3 = os.path.join(TMP, f'f{i}.mp3'); js = os.path.join(TMP, f'f{i}.json'); wv = os.path.join(TMP, f'f{i}.wav')
     if not os.path.exists(js):
-        body = {'text': t, 'model_id': 'eleven_multilingual_v2', 'voice_settings': {'stability': 0.45, 'similarity_boost': 0.75, 'style': 0.2, 'use_speaker_boost': True, 'speed': 1.05},
+        body = {'text': t, 'model_id': 'eleven_multilingual_v2', 'voice_settings': {'stability': float(os.environ.get('ESTAB', '0.45')), 'similarity_boost': 0.75, 'style': 0.2, 'use_speaker_boost': True, 'speed': float(os.environ.get('VEL', '1.05'))},
                 'previous_text': FR[i-1] if i else None, 'next_text': FR[i+1] if i < len(FR)-1 else None}
         r = subprocess.run(['curl', '-s', '-w', '\n%{http_code}', '-X', 'POST', f'https://api.elevenlabs.io/v1/text-to-speech/{V}/with-timestamps?output_format=mp3_44100_128',
                             '-H', 'Content-Type: application/json', '-H', 'xi-api-key: proxy-injected', '--data-binary', '@-'], input=json.dumps(body).encode(), capture_output=True)
