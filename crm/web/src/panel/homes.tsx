@@ -22,7 +22,7 @@ type Sec = { on: boolean; kicker?: Pair; title?: Pair; text?: Pair; button?: Pai
 type Sections = Record<'why' | 'who' | 'how' | 'quote' | 'faq' | 'cta', Sec>;
 type FactGroup = { key: string; es: string; fields: [string, string, string][] };
 type PageCfg = { on: boolean; hero: string; show_sold: boolean; alert_box: boolean; badge: Pair; title: Pair; text: Pair; sections: Sections };
-type Data = { page: PageCfg; homes: HomeRow[]; steps: { key: string; name: string; path: string }[]; statuses: Record<string, string>; types: Record<string, string>; strategies: Record<string, string>; facts: FactGroup[]; conditions: Record<string, string>; section_defaults: Sections };
+type Data = { page: PageCfg; homes: HomeRow[]; steps: { key: string; name: string; path: string }[]; statuses: Record<string, string>; types: Record<string, string>; strategies: Record<string, string>; popup: { on: boolean; home_id: number | null }; facts: FactGroup[]; conditions: Record<string, string>; section_defaults: Sections };
 
 const FACT_HINT: Record<string, string> = { kitchen: 'Isla de cuarzo, gabinetes blancos', appliances: 'Estufa, refrigerador, lavaplatos', flooring: 'Madera y cerámica', laundry: 'Cuarto de lavado', basement: 'Terminado', fireplace: 'Eléctrica en la sala', cooling: 'Central', heating: 'Gas, forzado', water: 'Público', parking: 'Carport para 2 autos', exterior: 'Ladrillo', roof: 'Shingle, nuevo 2024', outdoor: 'Patio trasero amplio', pool: 'No', foundation: 'Crawl space', construction: 'Ladrillo y madera' };
 const money = (n: number | null) => (n == null ? 'Sin precio' : '$' + Math.round(n).toLocaleString('en-US'));
@@ -59,6 +59,16 @@ function PropertyList({ data, refetch, onEdit }: { data: Data; refetch: () => vo
   const toast = useToast(); const confirm = useConfirm();
   const origin = window.location.origin;
   const [promo, setPromo] = useState<HomeRow | null>(null);
+  const [popBusy, setPopBusy] = useState(0);
+  // the card switch: on = the website pop-up advertises this property; off = the pop-up is turned off
+  async function popupFor(h: HomeRow, on: boolean) {
+    setPopBusy(h.id);
+    try {
+      if (on) { const r = await api.post<{ warning: string | null }>(`/api/site/homes/${h.id}/popup`, {}); toast(r.warning || 'El pop-up ya anuncia esta propiedad ✓', r.warning ? 'error' : undefined); }
+      else { const cur = await api.get<{ popup: any }>('/api/site/popup'); await api.put('/api/site/popup', { ...cur.popup, on: false }); toast('Pop-up apagado'); }
+      await refetch();
+    } catch (e: any) { toast(e.message, 'error'); } finally { setPopBusy(0); }
+  }
   async function create() {
     try { const r = await api.post<{ home: HomeRow }>('/api/site/homes', { title: 'Nueva propiedad' }); await refetch(); onEdit(r.home.id); } catch (e: any) { toast(e.message, 'error'); }
   }
@@ -117,6 +127,14 @@ function PropertyList({ data, refetch, onEdit }: { data: Data; refetch: () => vo
               </div>
               <div className="flex flex-col items-end gap-1"><Switch on={h.active} onChange={(v) => toggle(h, v)} /></div>
             </div>
+            <div className="flex items-center gap-3 border-t border-stone-100 bg-gold-50/50 px-5 py-2.5 text-sm">
+              <Megaphone className="size-4 shrink-0 text-gold-700" />
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold text-ink-900">Anunciar en el pop-up</div>
+                <div className="truncate text-xs text-stone-500">{data.popup.on && data.popup.home_id === h.id ? 'Encendido: el pop-up de tu web muestra esta propiedad' : data.popup.on ? (data.popup.home_id ? 'Ahora anuncia otra propiedad: enciéndelo para cambiar a esta' : 'Ahora muestra otra promoción: enciéndelo para anunciar esta') : 'Apagado: enciéndelo para anunciar esta propiedad'}</div>
+              </div>
+              <Switch on={data.popup.on && data.popup.home_id === h.id} onChange={(v) => popupFor(h, v)} disabled={popBusy === h.id || (!h.active && !(data.popup.on && data.popup.home_id === h.id))} label={false} />
+            </div>
             <div className="divide-y divide-stone-100 border-t border-stone-100">
               {data.steps.map((s, k) => {
                 const url = `/web/homes/${h.slug}${s.path}`;
@@ -142,7 +160,7 @@ function PropertyList({ data, refetch, onEdit }: { data: Data; refetch: () => vo
           </Card>
         ))}
       </div>
-      {promo && <PromoteModal home={promo} origin={origin} catalogOn={data.page.on} onClose={() => setPromo(null)} />}
+      {promo && <PromoteModal home={promo} origin={origin} catalogOn={data.page.on} onClose={() => { setPromo(null); refetch(); }} />}
     </div>
   );
 }

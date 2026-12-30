@@ -152,6 +152,7 @@ export default async function homesRoutes(app) {
   app.get('/api/site/homes', { preHandler: EDITORS }, async () => ({
     page: homesPage(), homes: list(), steps: STEPS, statuses: HOME_STATUS, types: HOME_TYPES, strategies: STRATEGIES, empty: EMPTY_HOME,
     facts: FACT_GROUPS, conditions: Object.fromEntries(Object.entries(CONDITIONS).map(([k, v]) => [k, v[0]])), section_defaults: HOMES_SECTIONS_DEFAULT,
+    popup: (() => { const p = sitePopup(); return { on: !!p.on, home_id: p.home_id || null }; })(),
   }));
 
   app.put('/api/site/homes-page', { preHandler: EDITORS }, async (req) => {
