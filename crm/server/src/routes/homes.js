@@ -1,7 +1,7 @@
 // Homes: public catalog and property funnels (/web/homes) + their editor in the website panel (Panel de la web → Homes).
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, audit } from '../db.js';
+import { db, audit, getSettings } from '../db.js';
 import { requirePanel } from '../panelauth.js';
 import { brand } from '../brand.js';
 import { sniffImage, saveImage, removeImage, imageOverride, invalidateSite, SITE_DIR } from '../site.js';
@@ -41,7 +41,57 @@ export function homesWebRoutes(app, send) {
   });
 }
 
+/**
+ * Example properties with real photos ("Precio a consultar", no address). With publish, they go live and the
+ * catalog is switched on, so the menu shows "Homes" at once; the team then edits or deletes them.
+ */
+export function loadHomeExamples(who, { publish = false } = {}) {
+  const dir = path.join(SITE_DIR, 'assets/homes-demo');
+  let made = 0;
+  for (const e of HOME_EXAMPLES) {
+    const id = db.prepare('INSERT INTO homes (slug, status, active, sort, data, created_by_name) VALUES (?,?,?,?,?,?)')
+      .run(freeSlug(e.data.title.es), 'available', 0, made, JSON.stringify(normHome(e.data)), who).lastInsertRowid;
+    const photos = [];
+    e.photos.forEach((f, i) => {
+      const file = path.join(dir, f + '.jpg'); if (!fs.existsSync(file)) return;
+      const name = `home-${id}-${Date.now().toString(36)}${i}.jpg`;
+      saveImage(name, fs.readFileSync(file), 'image/jpeg', who); photos.push(name);
+    });
+    db.prepare('UPDATE homes SET data = ?, active = ? WHERE id = ?').run(JSON.stringify(normHome({ ...e.data, photos })), publish && photos.length ? 1 : 0, id);
+    made++;
+  }
+  const page = homesPage();
+  let hero = page.hero;
+  if (!hero && fs.existsSync(path.join(dir, 'colonial-despues.jpg'))) {
+    const name = `homes-hero-${Date.now().toString(36)}.jpg`;
+    saveImage(name, fs.readFileSync(path.join(dir, 'colonial-despues.jpg')), 'image/jpeg', who);
+    hero = `/web/assets/img/${name}`;
+  }
+  setSetting('homes_page', JSON.stringify({ ...page, hero, on: publish ? true : page.on }));
+  invalidateSite();
+  return made;
+}
+
+/** First start with Homes: publish the examples once, only when there are no properties yet (HOMES_DEMO=0 skips it). */
+export function seedHomesOnce() {
+  if (process.env.HOMES_DEMO === '0' || getSettings().homes_demo_seeded) return;
+  setSetting('homes_demo_seeded', new Date().toISOString());
+  try {
+    if (db.prepare('SELECT COUNT(*) n FROM homes WHERE active = 1').get().n) return; // the team already publishes its own
+    const titles = new Set(HOME_EXAMPLES.map((e) => e.data.title.es));
+    const rows = db.prepare('SELECT id, data FROM homes').all();
+    if (!rows.length) { loadHomeExamples('Ejemplo', { publish: true }); return; }
+    // examples loaded earlier from the panel (hidden): publish them
+    const ex = rows.filter((r) => { const d = JSON.parse(r.data || '{}'); return titles.has(d.title?.es) && d.photos?.length; });
+    if (!ex.length) return;
+    const up = db.prepare('UPDATE homes SET active = 1 WHERE id = ?'); ex.forEach((r) => up.run(r.id));
+    setSetting('homes_page', JSON.stringify({ ...homesPage(), on: true }));
+    invalidateSite();
+  } catch (e) { console.error('homes examples:', e.message); }
+}
+
 export default async function homesRoutes(app) {
+  seedHomesOnce();
   // ---------- public: step visits and the pre-qualification form ----------
   app.post('/api/public/homes/:slug/visit', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } }, bodyLimit: 512 }, async (req) => {
     const h = homeBySlug(req.params.slug);
@@ -151,28 +201,9 @@ export default async function homesRoutes(app) {
 
   // Example properties with real photos (hidden until reviewed: no price or address is invented).
   app.post('/api/site/homes/examples', { preHandler: EDITORS }, async (req) => {
-    const dir = path.join(SITE_DIR, 'assets/homes-demo');
-    const made = [];
-    for (const e of HOME_EXAMPLES) {
-      const id = db.prepare('INSERT INTO homes (slug, status, active, sort, data, created_by_name) VALUES (?,?,0,?,?,?)')
-        .run(freeSlug(e.data.title.es), 'available', made.length, JSON.stringify(normHome(e.data)), by(req)).lastInsertRowid;
-      const photos = [];
-      e.photos.forEach((f, i) => {
-        const file = path.join(dir, f + '.jpg'); if (!fs.existsSync(file)) return;
-        const name = `home-${id}-${Date.now().toString(36)}${i}.jpg`;
-        saveImage(name, fs.readFileSync(file), 'image/jpeg', by(req)); photos.push(name);
-      });
-      db.prepare('UPDATE homes SET data = ? WHERE id = ?').run(JSON.stringify(normHome({ ...e.data, photos })), id);
-      made.push(id);
-    }
-    const page = homesPage();
-    if (!page.hero && fs.existsSync(path.join(dir, 'colonial-despues.jpg'))) {
-      const name = `homes-hero-${Date.now().toString(36)}.jpg`;
-      saveImage(name, fs.readFileSync(path.join(dir, 'colonial-despues.jpg')), 'image/jpeg', by(req));
-      setSetting('homes_page', JSON.stringify({ ...page, hero: `/web/assets/img/${name}` }));
-    }
-    audit(req, 'create', 'home_examples', null, { n: made.length });
-    return { ok: true, created: made.length };
+    const made = loadHomeExamples(by(req), { publish: true });
+    audit(req, 'create', 'home_examples', null, { n: made });
+    return { ok: true, created: made };
   });
 
   app.put('/api/site/homes-order', { preHandler: EDITORS }, async (req) => {

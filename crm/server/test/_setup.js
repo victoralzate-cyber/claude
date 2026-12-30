@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'crm-test-'));
 process.env.NODE_ENV = 'test';
+process.env.HOMES_DEMO = '0';
 delete process.env.ENCRYPTION_KEY;
 process.on('exit', () => fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true }));
 // funnels first: breaks the loans ⇄ funnels import cycle, as the server's own load order does

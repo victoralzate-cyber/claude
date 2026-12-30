@@ -52,3 +52,17 @@ test('homes: every example property photo ships with the site', async () => {
     for (const f of e.photos) assert.ok(fs.existsSync(new URL(f + '.jpg', dir)), f);
   }
 });
+
+test('homes: on the first start the examples are published once (catalog on, 4 live properties)', async () => {
+  const { seedHomesOnce } = await import('../src/routes/homes.js');
+  db.prepare('DELETE FROM homes').run(); db.prepare("DELETE FROM settings WHERE key IN ('homes_page','homes_demo_seeded')").run();
+  delete process.env.HOMES_DEMO;
+  try {
+    seedHomesOnce();
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM homes WHERE active = 1').get().n, 4);
+    assert.equal(JSON.parse(db.prepare("SELECT value FROM settings WHERE key='homes_page'").get().value).on, true);
+    db.prepare('UPDATE homes SET active = 0').run();
+    seedHomesOnce(); // only once: a property the team hides stays hidden
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM homes WHERE active = 1').get().n, 0);
+  } finally { process.env.HOMES_DEMO = '0'; }
+});
