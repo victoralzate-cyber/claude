@@ -40,6 +40,8 @@ SEM = {
  'Semana-8': [None, tn(10), k(4), tn(12), None, k(16), k(8)],
  'Semana-9': [None, tn(13), None, tn(15), None, tn(14), None],
  'Semana-10': [None, tn(16), None, tn(17), None, tn(18), None],
+ 'Semana-11': [None, tn(19), None, tn(20), None, tn(21), None],
+ 'Semana-12': [None, tn(22), None, None, None, None, None],
 }
 if os.path.exists(OUT):
     for x in os.listdir(OUT):

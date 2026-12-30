@@ -134,6 +134,20 @@ Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpe
 | Jue | Reel · Mocha casero con cacao (`4-Jue-REEL-Tendencia17-mocha-cacao`) | RECETAS |
 | Sab | Reel · Espuma de leche sin máquina (`6-Sab-REEL-Tendencia18-espuma-sin-maquina`) | PREPARACION |
 
-**Listas: 63 piezas · Pendientes por producir: 3.**
+## Semana 11
+
+| Día | Pieza | Palabra |
+|---|---|---|
+| Mar | Reel · Frappé casero (`2-Mar-REEL-Tendencia19-frappe`) | FRIO |
+| Jue | Reel · Latte de fresa con café (`4-Jue-REEL-Tendencia20-latte-fresa`) | FRIO |
+| Sab | Reel · Café con limón: ¿adelgaza? (`6-Sab-REEL-Tendencia21-cafe-limon`) | CATA |
+
+## Semana 12
+
+| Día | Pieza | Palabra |
+|---|---|---|
+| Mar | Reel · Método vaquero: café sin cafetera (`2-Mar-REEL-Tendencia22-metodo-vaquero`) | PREPARACION |
+
+**Listas: 67 piezas · Pendientes por producir: 3.**
 
 Cada pieza pide la palabra de su guía (FRIO, PREPARACION, CATA, REGALO, RECETAS) u ORIGEN para la tienda: el bot debe aceptarlas con y sin tilde.

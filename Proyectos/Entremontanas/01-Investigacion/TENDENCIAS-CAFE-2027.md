@@ -23,6 +23,10 @@ Revisión: 28 de diciembre de 2026. Fuentes: WebstaurantStore (Coffee & Tea Tren
 | Sea salt cream coffee | Tendencia 16 Crema salada | La sal baja el amargor del café de origen | FRIO |
 | Mocha casero | Tendencia 17 Mocha con cacao | Cacao y panela, sin jarabes | RECETAS |
 | Espuma de leche sin máquina | Tendencia 18 Espuma sin máquina | Café de cafetería en casa | PREPARACION |
+| Frappé casero | Tendencia 19 Frappé | Cubos de café congelado, panela | FRIO |
+| Strawberry latte | Tendencia 20 Latte de fresa | Café frutal (Castillo Natural) | FRIO |
+| Café con limón "para adelgazar" | Tendencia 21 Café con limón | Desmiente el mito; la cáscara sí realza el sabor | CATA |
+| Cowboy coffee | Tendencia 22 Método vaquero | Café de origen en el paseo | PREPARACION |
 
 ## Próximas ideas
 - "Descafeinado: ¿café de mentira?" (solo si hay producto).
