@@ -538,6 +538,16 @@ export default async function api(app) {
   });
   // ---------- funnels & follow-up sequences ----------
   app.get('/api/funnels', { preHandler: STAFF }, async () => funnelOverview());
+  // "Links para clientes": the public origin, and a QR for any public page of this CRM (only relative paths)
+  app.get('/api/links', { preHandler: STAFF }, async () => ({ origin: config.publicUrl }));
+  app.get('/api/links/qr', { preHandler: STAFF }, async (req, reply) => {
+    const path = String(req.query.path || '');
+    if (!/^\/[A-Za-z0-9\-_/]*(\?[A-Za-z0-9=&_\-]*)?$/.test(path) || path.startsWith('//') || path.length > 200) return reply.code(400).send({ error: 'Link no válido' });
+    const png = await QRCode.toBuffer(config.publicUrl + path + (path.includes('?') ? '&' : '?') + 'utm_source=qr', { width: 900, margin: 2, color: { dark: '#0b1530', light: '#ffffff' } });
+    const name = path.replace(/^\//, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/-+$/, '') || 'inicio';
+    reply.header('Content-Type', 'image/png').header('Content-Disposition', `attachment; filename="qr-${name}.png"`);
+    return png;
+  });
   app.get('/api/funnels/:slug/qr', { preHandler: STAFF }, async (req, reply) => {
     const url = `${config.publicUrl}/f/${encodeURIComponent(req.params.slug)}${req.query.src ? `?utm_source=${encodeURIComponent(req.query.src)}` : ''}`;
     const png = await QRCode.toBuffer(url, { width: 900, margin: 2, color: { dark: '#0b1530', light: '#ffffff' } });

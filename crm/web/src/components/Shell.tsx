@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { MessagesSquare, LayoutDashboard, KanbanSquare, Users, Handshake, CheckSquare, BarChart3, Calculator, Settings, Search, Plus, LogOut, Menu, X, FileText, Building2, HelpCircle, BookOpen, Funnel, Sprout, CalendarDays, ShieldCheck, Globe, ExternalLink, Share2 } from 'lucide-react';
+import { MessagesSquare, LayoutDashboard, KanbanSquare, Users, Handshake, CheckSquare, BarChart3, Calculator, Settings, Search, Plus, LogOut, Menu, X, FileText, Building2, HelpCircle, BookOpen, Funnel, Sprout, CalendarDays, ShieldCheck, Globe, ExternalLink, Share2, Link2 } from 'lucide-react';
 import { useSession, useMeta, stageName } from '../lib/session';
 import { api, qs } from '../lib/api';
 import { money } from '../lib/format';
@@ -22,6 +22,7 @@ const NAV = [
   { to: '/tasks', label: 'Tareas', icon: CheckSquare, badge: 'tasks' },
   { to: '/agenda', label: 'Agenda', icon: CalendarDays },
   { to: '/contacts', label: 'Clientes', icon: Users },
+  { to: '/links', label: 'Links para clientes', icon: Link2 },
   { to: '/funnels', label: 'Embudos', icon: Funnel },
   { to: '/crecimiento', label: 'Crecimiento', icon: Sprout },
   { to: '/redes', label: 'Redes sociales', icon: Share2, badge: 'social' },

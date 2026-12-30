@@ -157,8 +157,9 @@ export const HELP: HelpTopic[] = [
     to: '/crecimiento', tags: 'guias referidos resenas refinanciar newsletter cumpleanos leads crecer' },
   { id: 'links', group: 'Conseguir clientes', icon: '🌐', title: 'Links públicos para clientes',
     what: 'Son páginas con tu marca que puedes compartir en anuncios, la bio de Instagram, videos y WhatsApp. Todo lo que llega por ahí entra solo al CRM.',
-    where: 'Comparte estos links (después de tu dominio):',
-    steps: ['/web → tu sitio web (se administra en /web/panel).', '/apply → aplicación para préstamo.', '/calculadora → calculadora de hipoteca.', '/agendar → el cliente reserva una cita contigo.', '/guia → todas las guías gratis.', '/alerta-tasa → el cliente pide que le avises cuando baje la tasa.'],
+    where: 'Menú → Links para clientes: ahí están todos, con cuándo usar cada uno, botón de WhatsApp, mensaje listo y QR. También puedes escribirlos después de tu dominio:',
+    steps: ['/web → tu sitio web (se administra en /web/panel).', '/apply → aplicación para préstamo.', '/calculadora → calculadora de hipoteca.', '/agendar → el cliente reserva una cita contigo.', '/guia → todas las guías gratis.', '/alerta-tasa → el cliente pide que le avises cuando baje la tasa.', '/analizador → analizador de propiedades (6 escenarios).'],
+    to: '/links',
     tags: 'links publicos apply calculadora agendar guia web pagina compartir bio' },
 
   // ───────── Realtors y aliados
