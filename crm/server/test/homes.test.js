@@ -41,3 +41,14 @@ test('homes: hidden until switched on, menu item, funnel pages and lead into the
     assert.equal(db.prepare("SELECT SUM(n) n FROM home_stats WHERE home_id = ? AND step IN ('plan','lead')").get(id).n, 2);
   } finally { await app.close(); }
 });
+
+test('homes: every example property photo ships with the site', async () => {
+  const { HOME_EXAMPLES } = await import('../src/homes.js');
+  const fs = await import('node:fs');
+  const dir = new URL('../../site/assets/homes-demo/', import.meta.url);
+  assert.equal(HOME_EXAMPLES.length, 4);
+  for (const e of HOME_EXAMPLES) {
+    assert.ok(!e.data.price && !e.data.street, 'no invented price or address');
+    for (const f of e.photos) assert.ok(fs.existsSync(new URL(f + '.jpg', dir)), f);
+  }
+});

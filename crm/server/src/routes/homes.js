@@ -1,14 +1,15 @@
 // Homes: public catalog and property funnels (/web/homes) + their editor in the website panel (Panel de la web → Homes).
 import fs from 'node:fs';
+import path from 'node:path';
 import { db, audit } from '../db.js';
 import { requirePanel } from '../panelauth.js';
 import { brand } from '../brand.js';
-import { sniffImage, saveImage, removeImage, imageOverride, invalidateSite } from '../site.js';
+import { sniffImage, saveImage, removeImage, imageOverride, invalidateSite, SITE_DIR } from '../site.js';
 import { riskyText } from '../compliance.js';
 import { createPublicLead, bookingRef } from './public.js';
 import {
   STEPS, HOME_STATUS, HOME_TYPES, STRATEGIES, EMPTY_HOME, normHome, homeById, homeBySlug, allHomes, freeSlug, slugify,
-  homesPage, HOMES_PAGE_DEFAULT, countStep, homeStats, renderCatalog, renderHome, renderStep, ALERT_HOME,
+  homesPage, HOMES_PAGE_DEFAULT, HOME_EXAMPLES, countStep, homeStats, renderCatalog, renderHome, renderStep, ALERT_HOME,
 } from '../homes.js';
 
 const EDITORS = requirePanel();
@@ -146,6 +147,32 @@ export default async function homesRoutes(app) {
     audit(req, 'update', 'home', h.id, { active, status });
     const words = [data.title.es, data.subtitle.es, data.description.es, data.features.es, data.badge.es, data.form_text.es, data.plan_text.es, data.cita_text.es, data.title.en, data.description.en].join(' ');
     return { ok: true, home: { ...homeById(h.id), stats: homeStats(h.id) }, warning: regReturn(words) };
+  });
+
+  // Example properties with real photos (hidden until reviewed: no price or address is invented).
+  app.post('/api/site/homes/examples', { preHandler: EDITORS }, async (req) => {
+    const dir = path.join(SITE_DIR, 'assets/homes-demo');
+    const made = [];
+    for (const e of HOME_EXAMPLES) {
+      const id = db.prepare('INSERT INTO homes (slug, status, active, sort, data, created_by_name) VALUES (?,?,0,?,?,?)')
+        .run(freeSlug(e.data.title.es), 'available', made.length, JSON.stringify(normHome(e.data)), by(req)).lastInsertRowid;
+      const photos = [];
+      e.photos.forEach((f, i) => {
+        const file = path.join(dir, f + '.jpg'); if (!fs.existsSync(file)) return;
+        const name = `home-${id}-${Date.now().toString(36)}${i}.jpg`;
+        saveImage(name, fs.readFileSync(file), 'image/jpeg', by(req)); photos.push(name);
+      });
+      db.prepare('UPDATE homes SET data = ? WHERE id = ?').run(JSON.stringify(normHome({ ...e.data, photos })), id);
+      made.push(id);
+    }
+    const page = homesPage();
+    if (!page.hero && fs.existsSync(path.join(dir, 'colonial-despues.jpg'))) {
+      const name = `homes-hero-${Date.now().toString(36)}.jpg`;
+      saveImage(name, fs.readFileSync(path.join(dir, 'colonial-despues.jpg')), 'image/jpeg', by(req));
+      setSetting('homes_page', JSON.stringify({ ...page, hero: `/web/assets/img/${name}` }));
+    }
+    audit(req, 'create', 'home_examples', null, { n: made.length });
+    return { ok: true, created: made.length };
   });
 
   app.put('/api/site/homes-order', { preHandler: EDITORS }, async (req) => {

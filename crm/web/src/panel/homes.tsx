@@ -55,6 +55,10 @@ function PropertyList({ data, refetch, onEdit }: { data: Data; refetch: () => vo
   async function create() {
     try { const r = await api.post<{ home: HomeRow }>('/api/site/homes', { title: 'Nueva propiedad' }); await refetch(); onEdit(r.home.id); } catch (e: any) { toast(e.message, 'error'); }
   }
+  async function examples() {
+    if (!(await confirm({ title: '¿Cargar 4 propiedades de ejemplo?', text: 'Se crean ocultas, con fotos y textos de ejemplo y sin precio ni dirección. Revísalas, completa los datos reales y actívalas, o elimínalas.', confirm: 'Cargar ejemplos' }))) return;
+    try { const r = await api.post<{ created: number }>('/api/site/homes/examples'); toast(`${r.created} propiedades de ejemplo creadas (ocultas)`); refetch(); } catch (e: any) { toast(e.message, 'error'); }
+  }
   async function toggle(h: HomeRow, active: boolean) {
     try { await api.put(`/api/site/homes/${h.id}`, { active }); toast(active ? 'Propiedad publicada ✓' : 'Propiedad oculta'); refetch(); } catch (e: any) { toast(e.message, 'error'); }
   }
@@ -78,13 +82,14 @@ function PropertyList({ data, refetch, onEdit }: { data: Data; refetch: () => vo
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Hint>Cada propiedad es un embudo de 4 pasos. El cliente la ve en el catálogo, entra a su landing, se precalifica (el lead entra al CRM con la propiedad), ve su plan y agenda la cita.</Hint>
-        <Button variant="primary" icon={<Plus className="size-4" />} onClick={create} className="ml-auto">Nueva propiedad</Button>
+        <Button icon={<ImagePlus className="size-4" />} onClick={examples} className="ml-auto">Cargar ejemplos</Button>
+        <Button variant="primary" icon={<Plus className="size-4" />} onClick={create}>Nueva propiedad</Button>
       </div>
       {!data.homes.length && (
         <Card className="p-10 text-center">
           <p className="text-4xl">🏡</p><p className="mt-3 font-bold text-ink-950">Todavía no tienes propiedades</p>
           <p className="mt-1 text-sm text-stone-500">Crea la primera: sube fotos, escribe la descripción y actívala.</p>
-          <Button variant="primary" className="mt-4" icon={<Plus className="size-4" />} onClick={create}>Nueva propiedad</Button>
+          <div className="mt-4 flex justify-center gap-2"><Button variant="primary" icon={<Plus className="size-4" />} onClick={create}>Nueva propiedad</Button><Button icon={<ImagePlus className="size-4" />} onClick={examples}>Cargar ejemplos</Button></div>
         </Card>
       )}
       <div className="grid gap-4 xl:grid-cols-2">

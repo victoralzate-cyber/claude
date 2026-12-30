@@ -264,3 +264,29 @@ ${Object.entries(cards).map(([k, list]) => `<div class="hx-plan" data-for="${k}"
   }
   return shell({ title: `${d.title.es || 'Homes'} · ${company}`, desc: d.subtitle.es || d.title.es, image: d.photos[0] && img(d.photos[0]), body, slug: h.slug, step });
 }
+
+// ---------- example properties (Panel → Homes → "Cargar ejemplos") ----------
+// Real photos, generic texts. No price, address or numbers: the team fills them in before publishing.
+const ex = (es, en) => ({ es, en });
+export const HOME_EXAMPLES = [
+  { photos: ['colonial-despues', 'colonial-cocina', 'colonial-sala', 'colonial-entretenimiento', 'colonial-antes'], data: {
+    title: ex('Casa de 2 pisos totalmente remodelada', 'Fully renovated two-story home'), subtitle: ex('Ladrillo pintado, techo nuevo y acabados modernos', 'Painted brick, new roof and modern finishes'),
+    badge: ex('Remodelada', 'Renovated'), type: 'casa', strategies: ['vivir', 'renta'],
+    description: ex('Casa de dos pisos con fachada de ladrillo pintado en negro, techo y canales nuevos. Por dentro: cocina con gabinetes blancos y grifería dorada, sala con techos altos y arcos, pisos nuevos y un salón con chimenea eléctrica y muebles empotrados.\n\nLa última foto muestra cómo estaba antes de la remodelación.', 'Two-story home with painted black brick, new roof and gutters. Inside: kitchen with white cabinets and gold fixtures, high ceilings and arches, new floors and a living room with an electric fireplace and built-ins.\n\nThe last photo shows the house before the renovation.'),
+    features: ex('Cocina remodelada\nTecho y canales nuevos\nPisos nuevos\nTechos altos con arcos\nSalón con chimenea eléctrica', 'Renovated kitchen\nNew roof and gutters\nNew floors\nHigh ceilings with arches\nLiving room with electric fireplace') } },
+  { photos: ['ranch-frente', 'ranch-porche', 'ranch-lateral', 'ranch-calle', 'ranch-jardin', 'ranch-calle-2', 'ranch-taller'], data: {
+    title: ex('Casa de una planta estilo moderno con carport', 'Modern single-story home with carport'), subtitle: ex('Ladrillo blanco, porche de madera y taller en el patio', 'White brick, wood porch and backyard workshop'),
+    badge: ex('Nuevo', 'New'), type: 'casa', strategies: ['vivir', 'renta'],
+    description: ex('Casa de una planta con ladrillo pintado en blanco, aleros negros, contraventanas de madera y porche nuevo. Carport amplio para dos autos, jardín grande y un taller o depósito de madera en el patio.', 'Single-story home with painted white brick, black eaves, wood shutters and a new porch. Large two-car carport, big yard and a wood workshop/storage building in the backyard.'),
+    features: ex('Carport para 2 autos\nPorche de madera nuevo\nTaller / depósito en el patio\nJardín amplio\nVentanas nuevas', 'Two-car carport\nNew wood porch\nBackyard workshop / storage\nLarge yard\nNew windows') } },
+  { photos: ['moderna-frente', 'moderna-esquina', 'moderna-cocina', 'moderna-cocina-diseno'], data: {
+    title: ex('Nueva construcción de diseño moderno', 'Modern new construction'), subtitle: ex('Líneas modernas, balcón y cocina con isla', 'Modern lines, balcony and kitchen with island'),
+    badge: ex('Nueva construcción', 'New build'), type: 'casa', strategies: ['vivir'],
+    description: ex('Casa nueva de dos pisos con fachada moderna, balcón al frente y garaje. Cocina con isla de cuarzo, gabinetes blancos e iluminación bajo los gabinetes. La última imagen es una referencia del diseño de cocina.', 'New two-story home with a modern facade, front balcony and garage. Kitchen with quartz island, white cabinets and under-cabinet lighting. The last image is a kitchen design reference.'),
+    features: ex('Construcción nueva\nCocina con isla de cuarzo\nBalcón al frente\nGaraje', 'New construction\nQuartz island kitchen\nFront balcony\nGarage') } },
+  { photos: ['flip-frente', 'flip-interior'], data: {
+    title: ex('Oportunidad para remodelar (Fix & Flip)', 'Fix & flip opportunity'), subtitle: ex('Buena estructura, necesita actualización', 'Solid structure, needs updating'),
+    badge: ex('Oportunidad', 'Opportunity'), type: 'casa', strategies: ['flip', 'renta'],
+    description: ex('Casa de dos pisos con buena estructura y pisos de madera, ideal para inversionistas que buscan remodelar y vender o rentar. Financiamos la compra y la remodelación.', 'Two-story home with good bones and hardwood floors, ideal for investors looking to renovate and sell or rent. We can finance the purchase and the rehab.'),
+    features: ex('Pisos de madera\nLote amplio con árboles\nIdeal para Fix & Flip o BRRRR', 'Hardwood floors\nLarge wooded lot\nGreat for fix & flip or BRRRR') } },
+];
