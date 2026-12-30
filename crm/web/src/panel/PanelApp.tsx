@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useState, type FormEvent } from '
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { LayoutDashboard, Rocket, Type, LayoutList, Link2, Image, Megaphone, Star, Phone, Paintbrush, UserCog, ExternalLink, LogOut, Menu, Lock, User, ShieldCheck } from 'lucide-react';
+import { LayoutDashboard, Rocket, Type, LayoutList, Link2, Image, Megaphone, MessageSquareShare, Star, Phone, Paintbrush, UserCog, ExternalLink, LogOut, Menu, Lock, User, ShieldCheck } from 'lucide-react';
 import { api } from '../lib/api';
 import { Avatar, Button, Field, Input, PageLoader } from '../components/ui';
 import { Logo, Mark } from '../components/Brand';
@@ -11,6 +11,7 @@ import { ForgotForm } from '../public/ResetPassword';
 import { OverviewTab, TextsTab, ContactTab, ImagesTab, type Overview } from './sections';
 import { SectionsPage, LinksPage, AnnouncePage, ReviewsPage, StylesPage, AccountPage } from './extras';
 import { LandingsPage } from './landings';
+import { PopupPage } from './popup';
 import { useBrand, brandLine } from '../lib/brand';
 
 const BASE = '/web/panel';
@@ -22,6 +23,7 @@ const NAV = [
   { to: 'botones', label: 'Botones y enlaces', icon: Link2, title: 'Botones y enlaces', sub: 'Elige a dónde lleva cada botón y cada enlace de la página.' },
   { to: 'imagenes', label: 'Imágenes', icon: Image, title: 'Imágenes', sub: 'Reemplaza las fotos y gráficos del sitio.' },
   { to: 'anuncio', label: 'Barra de anuncio', icon: Megaphone, title: 'Barra de anuncio', sub: 'Un aviso arriba de todas las páginas: promociones, eventos o noticias.' },
+  { to: 'popup', label: 'Pop-up', icon: MessageSquareShare, title: 'Pop-up', sub: 'Una ventana emergente para promociones, guías, eventos o captar leads. Actívala o apágala cuando quieras.' },
   { to: 'resenas', label: 'Reseñas', icon: Star, title: 'Reseñas', sub: 'Las opiniones de tus clientes que se muestran en la web.' },
   { to: 'contacto', label: 'Contacto y conexiones', icon: Phone, title: 'Contacto, agenda y conexiones', sub: 'Teléfono, WhatsApp, correo, redes, calendario, chat con IA, Pixel, Analytics y dominio.' },
   { to: 'estilos', label: 'Estilos (CSS)', icon: Paintbrush, title: 'Estilos personalizados', sub: 'Ajustes de diseño avanzados: colores, tamaños y espacios.' },
@@ -168,6 +170,7 @@ function PanelShell() {
               <Route path="botones" element={<LinksPage pages={site.data.pages} />} />
               <Route path="imagenes" element={<ImagesTab pages={site.data.pages} onSaved={site.refetch} />} />
               <Route path="anuncio" element={<AnnouncePage />} />
+              <Route path="popup" element={<PopupPage />} />
               <Route path="resenas" element={<ReviewsPage />} />
               <Route path="contacto" element={<ContactTab data={site.data} onSaved={site.refetch} />} />
               <Route path="estilos" element={<StylesPage />} />

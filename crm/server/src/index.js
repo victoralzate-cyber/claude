@@ -45,6 +45,8 @@ import { startBackupScheduler } from './backup.js';
 import { startGrowthScheduler } from './growth.js';
 import { SITE_DIR, renderPage, renderScript, imageOverride, sitePages, landingOff, baseImage } from './site.js';
 import { getSettings } from './db.js';
+import { startSignalsScheduler } from './signals.js';
+import signalsRoutes from './routes/signals.js';
 
 export async function build() {
   // Own domain (WEB_HOST=tonyvaldesloans.com): the website is served at the root of that host;
@@ -131,6 +133,7 @@ export async function build() {
   await app.register(flowRoutes);
   await app.register(aiRoutes);
   await app.register(opsRoutes);
+  await app.register(signalsRoutes);
   // Meta webhooks need the raw body to verify the signature, so they live in their own scope.
   await app.register(async (scope) => {
     scope.addContentTypeParser('application/json', { parseAs: 'buffer', bodyLimit: 1024 * 1024 }, (req, body, done) => done(null, body));
@@ -248,6 +251,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   startWebinarScheduler();
   seedLenders();
   startBackupScheduler();
+  startSignalsScheduler();
   const users = db.prepare('SELECT COUNT(*) n FROM users').get().n;
   console.log(`CRM escuchando en ${config.publicUrl} (puerto ${config.port})`);
   if (!users) console.log('⚠️  No hay usuarios. Crea el administrador con: npm run create-admin');

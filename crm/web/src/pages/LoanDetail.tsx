@@ -14,6 +14,7 @@ import { StageBadge, LockBadge, KV } from '../components/bits';
 import { LicenseBanner } from '../components/Ops';
 import { ComplianceCard, ApptButton } from '../components/LoanPro';
 import { AiFileButton, MismoButton, AiReviewButton } from '../components/ai';
+import { HeatBadge, DocDataCard } from '../components/Signals';
 import { CallNotesButton } from '../components/CallNotes';
 import { CallButton } from '../components/Calls';
 import { CreditPlanCard } from './GrowthPlus';
@@ -78,6 +79,7 @@ export default function LoanDetail() {
               <h1 className="text-[26px] leading-tight font-extrabold">{name}</h1>
               <StageBadge stage={l.stage} status={l.status} />
               {(l as any).lead_score != null && <Badge tone={(l as any).lead_score >= 65 ? 'red' : (l as any).lead_score >= 40 ? 'amber' : 'gray'}>{(l as any).lead_score >= 65 ? '🔥 ' : ''}Puntaje {(l as any).lead_score}</Badge>}
+              {['lead', 'contacted', 'prequal', 'application', 'preapproved'].includes(l.stage) && l.status === 'active' && <HeatBadge value={(l as any).heat} />}
               {l.priority === 'high' && <Badge tone="red">Prioridad alta</Badge>}
               <Badge tone={routeOf(meta, l) === 'B' ? 'blue' : 'gold'}>{meta?.routes?.[routeOf(meta, l)] || `Ruta ${routeOf(meta, l)}`}</Badge>
               {l.client_type && <Badge tone="gray">TYPE-{l.client_type}</Badge>}
@@ -187,6 +189,7 @@ function LostModal({ open, onClose, onSave, reasons }: { open: boolean; onClose:
 
 // ============ SUMMARY ============
 function Summary({ data, refresh, goDocs, goMsg }: { data: Detail; refresh: () => void; goDocs: () => void; goMsg: () => void }) {
+  const { user } = useSession();
   const { loan: l, borrower: b, realtor, title } = data;
   const meta = useMeta();
   const toast = useToast();
@@ -243,6 +246,7 @@ function Summary({ data, refresh, goDocs, goMsg }: { data: Detail; refresh: () =
             {docsPct < 100 && <Button size="sm" className="mt-4 w-full" icon={<Send className="size-4" />} onClick={goMsg}>Pedir documentos pendientes</Button>}
           </div>
         </Card>
+        {['admin', 'lo', 'processor'].includes(user!.role) && <DocDataCard loanId={l.id} onChange={refresh} />}
         <SignaturesCard loanId={l.id} sigs={data.signatures} onChange={refresh} />
         <FollowUpCard loanId={l.id} onChange={refresh} />
         <ConsentsCard loanId={l.id} />
@@ -425,6 +429,7 @@ function Details({ loan, refresh }: { loan: Loan; refresh: () => void }) {
           <Field label="Score de crédito"><Input type="number" value={f.credit_score ?? ''} onChange={n('credit_score')} /></Field>
           <Field label="Ingreso mensual"><MoneyInput value={f.monthly_income} onChange={m('monthly_income')} /></Field>
           <Field label="Deudas mensuales"><MoneyInput value={f.monthly_debts} onChange={m('monthly_debts')} /></Field>
+          <Field label="Activos líquidos (cuentas)"><MoneyInput value={f.liquid_assets} onChange={m('liquid_assets')} /></Field>
           <Field label="Renta mensual (DSCR)"><MoneyInput value={f.monthly_rent} onChange={m('monthly_rent')} /></Field>
           <Field label="ARV (Fix & Flip)"><MoneyInput value={f.arv} onChange={m('arv')} /></Field>
           <Field label="Presupuesto de remodelación"><MoneyInput value={f.rehab_budget} onChange={m('rehab_budget')} /></Field>

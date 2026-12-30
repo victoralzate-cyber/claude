@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { MonitorCard } from './Signals';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, CircleSlash, Laptop, RefreshCw, ShieldAlert, Trash2, XCircle } from 'lucide-react';
@@ -193,16 +194,7 @@ export function SystemStatus() {
           </ul>
         </Card>
       ))}
-      <Card>
-        <CardHeader title="Aviso si el CRM se cae" subtitle="Este panel solo se ve si el CRM está encendido. Para enterarte si se cae, usa un monitor externo gratuito." />
-        <div className="space-y-2 px-5 pb-5 text-sm text-stone-700">
-          <p>1. Crea una cuenta gratis en un servicio de monitoreo (por ejemplo UptimeRobot o Better Stack).</p>
-          <p>2. Agrega un monitor HTTP(S) cada 5 minutos a esta dirección:</p>
-          <div className="flex items-center gap-2"><code className="flex-1 truncate rounded bg-stone-100 px-2 py-1 text-xs">{data.health_url}</code>
-            <Button size="sm" onClick={() => { navigator.clipboard.writeText(data.health_url); toast('Copiado'); }}>Copiar</Button></div>
-          <p>3. Pon tu email y celular para alertas. Si el CRM no responde, te avisa en minutos.</p>
-        </div>
-      </Card>
+      <MonitorCard />
       {!groups.length && <Empty title="Sin datos" />}
     </div>
   );

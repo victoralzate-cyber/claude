@@ -120,6 +120,7 @@ export async function analyzeFile(fileId, { userId = null } = {}) {
   const item = f.item_id ? db.prepare('SELECT name FROM items WHERE id = ?').get(f.item_id) : null;
   const out = await analyzeDocument({ buffer: readFile(f.storage_key), mime: f.mime, name: f.name, loanHint: `Cliente del préstamo: ${loan.first_name} ${loan.last_name}.${item ? ` Se subió para: ${item.name}.` : ''}` });
   db.prepare("UPDATE files SET ai_json = ?, ai_at = datetime('now') WHERE id = ?").run(JSON.stringify(out), f.id);
+  try { afterDocRead(f, out, userId); } catch (e) { console.error('doc autofill', e.message); }
   const money = (n) => (n ? '$' + Math.round(n).toLocaleString('en-US') : null);
   logActivity(f.loan_id, 'note', [`🤖 Análisis con IA de "${f.name}" (${out.doc_type_label}, confianza ${out.confidence})`, out.summary,
     out.gross_monthly_income ? `Ingreso bruto mensual estimado: ${money(out.gross_monthly_income)} — ${out.monthly_income_method}` : null,
@@ -137,4 +138,73 @@ export function autoAnalyze(fileIds) {
       try { await analyzeFile(id); } catch (e) { console.error('AI auto-analyze:', e.message); }
     }
   })();
+}
+
+
+// ---------------------------------------------------------------- income and assets from the documents read
+const INCOME_DOCS = ['paystub', 'w2', 'tax_return', '1099', 'profit_loss'];
+const ASSET_TYPES = ['checking', 'savings', 'investment', 'retirement'];
+const normName = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\b(inc|llc|corp|co|ltd)\b/g, '').trim();
+const usd = (n) => '$' + Math.round(n || 0).toLocaleString('en-US');
+
+/** Qualifying-income and asset suggestions from every document the AI has read in this loan (newest per employer / account). */
+export function docData(loanId) {
+  const files = db.prepare('SELECT id, name, ai_json, ai_at, created_at FROM files WHERE loan_id = ? AND ai_json IS NOT NULL ORDER BY COALESCE(ai_at, created_at) DESC, id DESC').all(loanId);
+  const income = new Map(), assets = new Map(), missing = [], flags = [];
+  for (const f of files) {
+    let a; try { a = JSON.parse(f.ai_json); } catch { continue; }
+    if (INCOME_DOCS.includes(a.doc_type) && a.gross_monthly_income > 0) {
+      const k = `${normName(a.person_name)}|${normName(a.employer_or_business) || a.doc_type}`;
+      const prev = income.get(k);
+      // a pay stub with YTD beats an older W-2 for the same employer; otherwise the newest document wins
+      if (!prev || (a.doc_type === 'paystub' && prev.doc_type !== 'paystub')) income.set(k, { file_id: f.id, file: f.name, person: a.person_name, source: a.employer_or_business || a.doc_type_label, doc_type: a.doc_type, label: a.doc_type_label, monthly: a.gross_monthly_income, method: a.monthly_income_method, period: a.period, confidence: a.confidence });
+    }
+    if (a.doc_type === 'bank_statement' && ASSET_TYPES.includes(a.account_type) && a.ending_balance > 0) {
+      const k = a.account_last4 ? `${a.account_type}|${a.account_last4}` : `file|${f.id}`;
+      if (!assets.has(k)) assets.set(k, { file_id: f.id, file: f.name, account: `${{ checking: 'Cheques', savings: 'Ahorros', investment: 'Inversión', retirement: 'Retiro' }[a.account_type]}${a.account_last4 ? ' ••' + a.account_last4 : ''}`, type: a.account_type, balance: a.ending_balance, period: a.period, large_deposits: a.large_deposits?.length || 0 });
+    }
+    if (a.missing_pages?.length) missing.push({ file_id: f.id, file: f.name, label: a.doc_type_label, pages: a.missing_pages });
+    if (a.confidence === 'baja') flags.push(`${f.name}: la IA lo leyó con confianza baja; revísalo a mano.`);
+  }
+  const inc = [...income.values()], ast = [...assets.values()];
+  const cur = db.prepare('SELECT monthly_income, liquid_assets FROM loans WHERE id = ?').get(loanId) || {};
+  return {
+    income: { total: Math.round(inc.reduce((t, x) => t + x.monthly, 0) * 100) / 100, lines: inc },
+    assets: { total: Math.round(ast.reduce((t, x) => t + x.balance, 0) * 100) / 100, lines: ast, large_deposits: ast.reduce((t, x) => t + x.large_deposits, 0) },
+    missing_pages: missing, flags, analyzed: files.length,
+    current: { monthly_income: cur.monthly_income ?? null, liquid_assets: cur.liquid_assets ?? null },
+  };
+}
+
+/** After each document is read: fill empty income / assets, and ask for missing pages. Existing numbers are never overwritten. */
+function afterDocRead(f, out, userId) {
+  const by = userId ? { userId } : { actor: 'Asistente IA' };
+  if (out.missing_pages?.length) {
+    const title = `📄 Pedir ${out.missing_pages.length === 1 ? 'la página que falta' : 'las páginas que faltan'} de "${f.name}"`;
+    if (!db.prepare('SELECT 1 FROM tasks WHERE loan_id = ? AND title = ? AND done_at IS NULL').get(f.loan_id, title)) {
+      const l = db.prepare('SELECT lo_id, processor_id FROM loans WHERE id = ?').get(f.loan_id);
+      db.prepare("INSERT INTO tasks (loan_id, title, notes, due_date, priority, assigned_to, automated) VALUES (?,?,?,date('now'),'high',?,1)")
+        .run(f.loan_id, title, `${out.doc_type_label}: falta ${out.missing_pages.join(', ')}. El underwriter pide todas las páginas, incluso las que están en blanco.`, l?.processor_id ?? l?.lo_id ?? null);
+    }
+    logActivity(f.loan_id, 'note', `⚠️ "${f.name}" está incompleto: falta ${out.missing_pages.join(', ')}. Se creó una tarea para pedirlo.`, by);
+  }
+  if (getSettings().doc_autofill === '0') return;
+  const d = docData(f.loan_id);
+  const set = [];
+  if (d.current.monthly_income == null && d.income.total > 0) set.push(['monthly_income', d.income.total, `ingreso mensual ${usd(d.income.total)}`]);
+  if (d.current.liquid_assets == null && d.assets.total > 0) set.push(['liquid_assets', d.assets.total, `activos líquidos ${usd(d.assets.total)}`]);
+  if (!set.length) return;
+  db.prepare(`UPDATE loans SET ${set.map(([k]) => `${k} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`).run(...set.map((x) => x[1]), f.loan_id);
+  logActivity(f.loan_id, 'note', `🤖 Llenado automático con los documentos leídos: ${set.map((x) => x[2]).join(' y ')}. Verifícalo antes de calificar al cliente.`, by);
+}
+
+/** "Usar estos datos": copies the suggested totals into the loan (the team member confirms). */
+export function applyDocData(loanId, fields, userId) {
+  const d = docData(loanId);
+  const vals = { monthly_income: d.income.total, liquid_assets: d.assets.total };
+  const set = fields.filter((k) => k in vals && vals[k] > 0);
+  if (!set.length) return 0;
+  db.prepare(`UPDATE loans SET ${set.map((k) => `${k} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`).run(...set.map((k) => vals[k]), loanId);
+  logActivity(loanId, 'note', `Datos de los documentos aplicados: ${set.map((k) => `${k === 'monthly_income' ? 'ingreso mensual' : 'activos líquidos'} ${usd(d.current[k])} → ${usd(vals[k])}`).join('; ')}`, { userId });
+  return set.length;
 }

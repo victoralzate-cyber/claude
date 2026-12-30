@@ -102,11 +102,15 @@ const DOC_SCHEMA = {
     monthly_income_method: { type: 'string', description: 'Cómo se calculó el ingreso mensual.' },
     ending_balance: { type: 'number', description: 'Saldo final de cuenta o del préstamo; 0 si no aplica.' },
     large_deposits: { type: 'array', items: { type: 'object', properties: { date: { type: 'string' }, amount: { type: 'number' }, description: { type: 'string' } }, required: ['date', 'amount', 'description'], additionalProperties: false } },
+    account_type: { type: 'string', enum: ['checking', 'savings', 'retirement', 'investment', 'other', 'none'], description: 'Tipo de cuenta si es un estado de cuenta; none si no aplica.' },
+    account_last4: { type: 'string', description: 'Solo los últimos 4 dígitos de la cuenta, o cadena vacía. Nunca el número completo.' },
+    pages_seen: { type: 'string', description: 'Páginas incluidas según la numeración impresa, por ejemplo "1, 2 y 4 de 4"; cadena vacía si no hay numeración.' },
+    missing_pages: { type: 'array', items: { type: 'string' }, description: 'Páginas que faltan según la numeración ("Página 3 de 4") o porque el documento se corta; vacío si está completo.' },
     red_flags: { type: 'array', items: { type: 'string' }, description: 'Cosas a revisar: NSF/sobregiros, fechas viejas, nombres distintos, páginas faltantes, posibles alteraciones.' },
     summary: { type: 'string', description: 'Resumen en español de 2 a 4 frases para el Loan Officer.' },
     confidence: { type: 'string', enum: ['alta', 'media', 'baja'] },
   },
-  required: ['doc_type', 'doc_type_label', 'person_name', 'employer_or_business', 'period', 'pay_frequency', 'gross_this_period', 'ytd_gross', 'gross_monthly_income', 'monthly_income_method', 'ending_balance', 'large_deposits', 'red_flags', 'summary', 'confidence'],
+  required: ['doc_type', 'doc_type_label', 'person_name', 'employer_or_business', 'period', 'pay_frequency', 'gross_this_period', 'ytd_gross', 'gross_monthly_income', 'monthly_income_method', 'ending_balance', 'account_type', 'account_last4', 'pages_seen', 'missing_pages', 'large_deposits', 'red_flags', 'summary', 'confidence'],
   additionalProperties: false,
 };
 const DOC_SYSTEM = `Eres un procesador de préstamos hipotecarios con experiencia en EE. UU. Lees un documento que el cliente subió y extraes los datos que el Loan Officer necesita para calcular ingresos y revisar el expediente.
@@ -114,6 +118,8 @@ const DOC_SYSTEM = `Eres un procesador de préstamos hipotecarios con experienci
 - Usa solo lo que se ve en el documento. Si un dato no aparece, usa cadena vacía o 0. No inventes.
 - Ingreso mensual: talonario → usa el YTD dividido entre los meses transcurridos cuando sea posible, o el pago bruto según la frecuencia (semanal ×52/12, quincenal ×26/12, bimensual ×2). W-2 / 1099 / declaración → anual ÷ 12. Estado de cuenta → no calcules ingreso, deja 0.
 - Depósitos grandes: en estados de cuenta, lista los que no parecen nómina y superan aproximadamente el 25% del ingreso mensual o $1,000.
+- Páginas: revisa la numeración impresa ("Page 2 of 5", "Página 1 de 3") y si el periodo o los totales se cortan. Un underwriter exige TODAS las páginas de los estados de cuenta, aunque estén en blanco. Lista en missing_pages las que faltan.
+- Cuenta: escribe solo los últimos 4 dígitos. Nunca copies números completos de cuenta, Seguro Social ni ITIN.
 - Señala en red_flags lo que un underwriter preguntaría.
 - Es una ayuda, no una decisión de crédito: el Loan Officer verifica todo.`;
 

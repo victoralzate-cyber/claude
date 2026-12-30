@@ -418,6 +418,21 @@ export function removeImage(name) {
 // ---------- layout: sections (show/hide/order), button links, announcement bar, custom CSS ----------
 const json = (v, d) => { try { return v ? JSON.parse(v) : d; } catch { return d; } };
 export const siteLayout = () => json(getSettings().site_layout, {});
+// Website pop-up (panel → Pop-up): shown by tvl-crm.js on the chosen pages, with its own timing and frequency.
+export const POPUP_GOALS = { general: 'Pop-up', compra: 'Comprar mi primera casa', inversion: 'Inversión DSCR renta larga', refi: 'Refinanciar', credito: 'Mejorar mi crédito', realtor: 'Realtor: quiero trabajar juntos' };
+export const sitePopup = () => ({
+  on: false, kind: 'link', style: 'light', trigger: 'delay', delay: 8, scroll: 50, frequency: 'days', days: 7, pages: [], start: '', end: '',
+  badge: { es: '', en: '', pt: '' }, title: { es: '', en: '', pt: '' }, text: { es: '', en: '', pt: '' }, button: { es: '', en: '', pt: '' },
+  link: '', goal: 'general', image: '', version: 1, ...json(getSettings().site_popup, {}),
+});
+/** What the public page needs (nothing when the pop-up is off). */
+export function publicPopup() {
+  const p = sitePopup();
+  if (!p.on || !p.title.es) return null;
+  const { on, ...rest } = p;
+  return { ...rest, goal_text: POPUP_GOALS[p.goal] || 'Pop-up', company: getSettings().company_name || '' };
+}
+
 export const siteAnnounce = () => ({ on: false, es: '', en: '', pt: '', link: '', style: 'gold', ...json(getSettings().site_announce, {}) });
 
 /** Top-level <section> blocks of a page (they are siblings inside <main>). */

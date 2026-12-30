@@ -35,7 +35,7 @@ const notFound = (reply) => reply.code(404).send({ error: 'No encontrado' });
 
 const LOAN_FIELDS = ['co_borrower_id', 'realtor_id', 'title_partner_id', 'lo_id', 'processor_id', 'processor2_id', 'client_type', 'escalation', 'program', 'purpose', 'occupancy', 'priority',
   'amount', 'purchase_price', 'appraised_value', 'down_payment', 'rate', 'term_months', 'lender', 'lender_loan_number', 'credit_score',
-  'monthly_income', 'monthly_debts', 'monthly_rent', 'arv', 'rehab_budget', 'comp_bps', 'property_address', 'property_city',
+  'monthly_income', 'monthly_debts', 'monthly_rent', 'liquid_assets', 'arv', 'rehab_budget', 'comp_bps', 'property_address', 'property_city',
   'property_state', 'property_zip', 'property_type', 'units', 'lock_date', 'lock_expires', 'contract_date', 'appraisal_due',
   'contingency_date', 'closing_date', 'funded_date', 'source', 'app_date', 'le_sent_date', 'cd_sent_date', 'comp_actual', 'comp_paid_date', 'realtor_share'];
 const BORROWER_FIELDS = ['first_name', 'last_name', 'email', 'phone', 'language', 'entity_name', 'address', 'city', 'state', 'zip',

@@ -63,6 +63,9 @@
     CFG = c || {};
     if (CFG.chat) chatWidget();
     if (CFG.pixel || CFG.ga4) consentBanner();
+    var preview = /[?&]popup=preview\b/.test(location.search);
+    if (preview) fetch('/api/site/popup', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.popup && j.popup.title.es) popup(Object.assign({}, j.popup, { pages: [], start: '', end: '', trigger: 'delay', delay: 0, frequency: 'always', preview: true, company: (CFG.popup || {}).company || j.company || '', goal_text: j.goals[j.popup.goal] })); }).catch(function () {});
+    else if (CFG.popup) popup(CFG.popup);
   }).catch(function () {});
 
   var CK = {
@@ -104,6 +107,97 @@
   function conversion(kind) {
     try { if (window.fbq) window.fbq('track', kind === 'chat' ? 'Contact' : 'Lead', { content_name: page }); } catch (e) {}
     try { if (window.gtag) window.gtag('event', 'generate_lead', { page_name: page, method: kind || 'form' }); } catch (e) {}
+  }
+
+  // ---------- pop-up (panel de la web → Pop-up) ----------
+  var PT = {
+    es: { close: 'Cerrar', name: 'Nombre completo', phone: 'Teléfono', email: 'Email (opcional)', send: 'Enviar', ok: '¡Listo! Te contactamos muy pronto.', need: 'Escribe tu nombre y teléfono, y acepta ser contactado.',
+      consent: function (c) { return 'Acepto que ' + c + ' y sus representantes me contacten por llamada, mensaje de texto (SMS), WhatsApp y email, incluso con sistemas automáticos, al teléfono y correo que proporcioné. Mi consentimiento no es condición de compra. Pueden aplicar tarifas de mensajes y datos. Puedo responder STOP para dejar de recibir mensajes.'; } },
+    en: { close: 'Close', name: 'Full name', phone: 'Phone', email: 'Email (optional)', send: 'Send', ok: 'Done! We will contact you very soon.', need: 'Enter your name and phone, and agree to be contacted.',
+      consent: function (c) { return 'I agree that ' + c + ' and its representatives may contact me by call, text message (SMS), WhatsApp and email, including with automated systems, at the phone and email I provided. Consent is not a condition of purchase. Message and data rates may apply. I can reply STOP to opt out.'; } }
+  };
+  PT.pt = PT.es;
+  function popup(P) {
+    var key = 'tvl-pop-' + P.version;
+    var pg = page.replace(/^web-/, '');
+    if (P.pages && P.pages.length && P.pages.indexOf(pg) < 0) return;
+    var d = new Date(), today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    if ((P.start && today < P.start) || (P.end && today > P.end)) return;
+    if (!P.preview) try {
+      if (localStorage.getItem(key + '-done')) return;
+      if (P.frequency === 'session' && sessionStorage.getItem(key)) return;
+      if (P.frequency === 'days') { var last = Number(localStorage.getItem(key) || 0); if (last && Date.now() - last < P.days * 864e5) return; }
+    } catch (e) {}
+    var shown = false;
+    function tx(o) { var l = lang(); return (o && (o[l] || o.es)) || ''; }
+    function seen() { try { sessionStorage.setItem(key, '1'); localStorage.setItem(key, String(Date.now())); } catch (e) {} }
+    function show() {
+      if (shown || document.querySelector('.tvlx-pop')) return; shown = true;
+      var t = PT[lang()] || PT.es;
+      var wrap = document.createElement('div');
+      wrap.className = 'tvlx-pop tvlx-pop-' + (P.style || 'light');
+      wrap.innerHTML = '<div class="tvlx-pop-box" role="dialog" aria-modal="true" tabindex="-1"><button type="button" class="tvlx-pop-x">×</button>' +
+        (P.image ? '<img class="tvlx-pop-img" alt="">' : '') + '<div class="tvlx-pop-body"><p class="tvlx-pop-badge"></p><h2 class="tvlx-pop-t"></h2><p class="tvlx-pop-p"></p><div class="tvlx-pop-act"></div></div></div>';
+      var box = wrap.querySelector('.tvlx-pop-box');
+      var h = wrap.querySelector('h2'); h.id = 'tvlx-pop-t'; h.textContent = tx(P.title); box.setAttribute('aria-labelledby', 'tvlx-pop-t');
+      var bd = wrap.querySelector('.tvlx-pop-badge'); if (tx(P.badge)) bd.textContent = tx(P.badge); else bd.remove();
+      var pp = wrap.querySelector('.tvlx-pop-p'); if (tx(P.text)) pp.textContent = tx(P.text); else pp.remove();
+      if (P.image) wrap.querySelector('img').src = P.image;
+      var x = wrap.querySelector('.tvlx-pop-x'); x.setAttribute('aria-label', t.close);
+      var act = wrap.querySelector('.tvlx-pop-act');
+      function close(ev) { wrap.remove(); document.removeEventListener('keydown', esc); if (ev !== 'done') track('popup_close'); }
+      function esc(e) { if (e.key === 'Escape') close(); }
+      x.onclick = function () { close(); };
+      wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
+      document.addEventListener('keydown', esc);
+      if (P.kind === 'lead') {
+        var f = document.createElement('form'); f.className = 'tvlx-pop-f'; f.noValidate = true;
+        f.innerHTML = '<input name="nombre" autocomplete="name" required><input name="telefono" type="tel" autocomplete="tel" required><input name="email" type="email" autocomplete="email">' +
+          '<label class="tvlx-pop-c"><input type="checkbox" name="consent"> <span></span></label><p class="tvlx-pop-e" role="alert"></p><button type="submit"></button>';
+        var ins = f.querySelectorAll('input');
+        ins[0].placeholder = t.name; ins[0].setAttribute('aria-label', t.name); ins[1].placeholder = t.phone; ins[1].setAttribute('aria-label', t.phone); ins[2].placeholder = t.email; ins[2].setAttribute('aria-label', t.email);
+        var ctext = t.consent(P.company || '');
+        f.querySelector('.tvlx-pop-c span').textContent = ctext;
+        var sb = f.querySelector('button'); sb.textContent = tx(P.button) || t.send;
+        f.onsubmit = function (e) {
+          e.preventDefault();
+          var err = f.querySelector('.tvlx-pop-e');
+          if (!ins[0].value.trim() || ins[1].value.replace(/\D/g, '').length < 10 || !f.consent.checked) { err.textContent = t.need; return; }
+          sb.disabled = true; err.textContent = '';
+          var body = Object.assign({ origen: page, objetivo: P.goal_text || 'Pop-up', nombre: ins[0].value.trim(), telefono: ins[1].value, email: ins[2].value.trim(), idioma: lang() === 'en' ? 'en' : 'es',
+            consentimiento_tcpa: 'si', consent_text: ctext, pagina: location.pathname }, utm);
+          fetch('/api/public/web-lead', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+            .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'error'); return j; }); })
+            .then(function (j) {
+              track('popup_lead'); conversion('form');
+              try { localStorage.setItem(key + '-done', '1'); if (j && j.ref) sessionStorage.setItem('tvl-ref', JSON.stringify({ ref: j.ref, name: body.nombre, email: body.email, phone: body.telefono })); } catch (e2) {}
+              f.innerHTML = '<p class="tvlx-pop-ok"></p>'; f.querySelector('p').textContent = t.ok;
+              var a = document.createElement('a'); a.className = 'tvlx-pop-btn'; a.href = '/agendar?from=' + page; a.setAttribute('data-ev', 'booking'); a.textContent = BOOK[lang()]; f.appendChild(a);
+            })
+            .catch(function (e2) { sb.disabled = false; err.textContent = (e2 && e2.message && e2.message !== 'error' && e2.message !== 'Failed to fetch' ? e2.message + ' ' : '') + MSG[lang()]; });
+        };
+        act.appendChild(f);
+      } else {
+        var a = document.createElement('a'); a.className = 'tvlx-pop-btn'; a.href = P.link || '#'; a.textContent = tx(P.button) || '→';
+        a.onclick = function () { track('popup_click'); try { localStorage.setItem(key + '-done', '1'); } catch (e) {} close('done'); };
+        if (/^https?:\/\//.test(P.link || '') && P.link.indexOf(location.host) < 0) { a.target = '_blank'; a.rel = 'noopener'; }
+        act.appendChild(a);
+      }
+      document.body.appendChild(wrap);
+      if (!P.preview) { seen(); track('popup_view'); }
+      setTimeout(function () { wrap.classList.add('tvlx-pop-in'); try { box.focus(); } catch (e) {} }, 20);
+    }
+    if (P.trigger === 'scroll') {
+      var onScroll = function () {
+        var h = document.documentElement.scrollHeight - innerHeight;
+        if (h <= 0 || (scrollY / h) * 100 >= P.scroll) { removeEventListener('scroll', onScroll); show(); }
+      };
+      addEventListener('scroll', onScroll, { passive: true });
+    } else if (P.trigger === 'exit') {
+      // desktop: when the mouse leaves toward the browser bar; phones have no mouse, so it shows after 20 s
+      if (window.matchMedia && matchMedia('(hover: hover)').matches) document.addEventListener('mouseout', function (e) { if (!e.relatedTarget && e.clientY <= 0) show(); });
+      else setTimeout(show, 20000);
+    } else setTimeout(show, Math.max(0, P.delay) * 1000);
   }
 
   // ---------- AI chat assistant ----------

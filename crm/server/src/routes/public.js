@@ -33,6 +33,8 @@ export default async function publicRoutes(app) {
   app.get('/api/portal/:token', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req, reply) => {
     const l = loanByToken(req.params.token);
     if (!l) return reply.code(404).send({ error: 'Enlace inválido o expirado' });
+    // a visit counts once per 30 minutes (lead heat: "abrió su portal")
+    db.prepare("UPDATE loans SET portal_views = portal_views + 1, portal_seen_at = datetime('now') WHERE id = ? AND (portal_seen_at IS NULL OR portal_seen_at < datetime('now','-30 minutes'))").run(l.id);
     const b = db.prepare('SELECT first_name, language FROM borrowers WHERE id = ?').get(l.borrower_id);
     const lo = l.lo_id ? db.prepare('SELECT name, email, phone, nmls, title FROM users WHERE id = ?').get(l.lo_id) : null;
     const realtor = l.realtor_id ? db.prepare('SELECT name, company, phone FROM partners WHERE id = ?').get(l.realtor_id) : null;
@@ -242,7 +244,7 @@ export default async function publicRoutes(app) {
     [/dúplex|duplex|dpa|ayuda/i, { program: 'fha' }],
     [/primera casa|comprar/i, { program: 'fha', first_time: 'Sí' }],
   ];
-  const WEB_KNOWN = new Set(['nombre', 'first_name', 'last_name', 'telefono', 'email', 'objetivo', 'plazo', 'idioma', 'consentimiento_tcpa', 'consentimiento_fecha', 'consent', 'origen', 'pagina', 'brokerage', 'estado', 'website', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content']);
+  const WEB_KNOWN = new Set(['nombre', 'first_name', 'last_name', 'telefono', 'email', 'objetivo', 'plazo', 'idioma', 'consentimiento_tcpa', 'consentimiento_fecha', 'consent', 'consent_text', 'origen', 'pagina', 'brokerage', 'estado', 'website', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content']);
   const PLAZO = { 'Próximos 30 días': 'Lo antes posible', '1-3 meses': '1–3 meses', '0-3 meses': '1–3 meses', '3-6 meses': '3–6 meses', '6-12 meses': 'Solo explorando', 'Más de 1 año': 'Solo explorando' };
   // Landing funnels: first-time buyers (test and webinar) and investors / business owners (diagnosis, landing, masterclass).
   const INVEST_PAGE = /^web-(inversion-|masterclass)/;
@@ -317,7 +319,7 @@ export default async function publicRoutes(app) {
   app.post('/api/public/webinar/join', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } }, bodyLimit: 1024 }, async (req) => joinWebinar(String(req.body?.webinar || ''), String(req.body?.t || '')));
 
   // ---------- website: clicks on call / WhatsApp / booking / tools ----------
-  const EVENT_TYPES = new Set(['call', 'whatsapp', 'email', 'booking', 'apply', 'calculator', 'program', 'guide', 'alert', 'review', 'chat']);
+  const EVENT_TYPES = new Set(['call', 'whatsapp', 'email', 'booking', 'apply', 'calculator', 'program', 'guide', 'alert', 'review', 'chat', 'popup_view', 'popup_click', 'popup_close', 'popup_lead']);
   app.post('/api/public/web-event', { config: { rateLimit: { max: 40, timeWindow: '1 minute' } }, bodyLimit: 1024 }, async (req) => {
     const page = String(req.body?.page || ''); const type = String(req.body?.type || '');
     if (/^web-[a-z-]{2,30}$/.test(page) && EVENT_TYPES.has(type)) {

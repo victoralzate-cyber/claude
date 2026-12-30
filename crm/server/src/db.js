@@ -481,6 +481,18 @@ const MIGRATIONS = [
   ALTER TABLE loans ADD COLUMN realtor_share INTEGER;
   UPDATE loans SET realtor_share = 1 WHERE realtor_id IS NOT NULL;
   `,
+  // 25: lead heat, portal visits, liquid assets from documents, quiet-Realtor reminders, system monitor
+  `
+  ALTER TABLE loans ADD COLUMN heat INTEGER;
+  ALTER TABLE loans ADD COLUMN heat_reasons TEXT;
+  ALTER TABLE loans ADD COLUMN heat_at TEXT;
+  ALTER TABLE loans ADD COLUMN portal_seen_at TEXT;
+  ALTER TABLE loans ADD COLUMN portal_views INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE loans ADD COLUMN liquid_assets REAL;
+  CREATE INDEX loans_heat ON loans (status, stage, heat);
+  ALTER TABLE partners ADD COLUMN nudged_at TEXT;
+  CREATE TABLE monitor_events (id INTEGER PRIMARY KEY, state TEXT NOT NULL, label TEXT NOT NULL, detail TEXT, sent_via TEXT, at TEXT NOT NULL DEFAULT (datetime('now')));
+  `,
 ];
 
 function migrate() {
@@ -531,7 +543,7 @@ function migrate() {
     market_rate_30y: '', refi_threshold: '0.75', refi_alerts_auto: '0', referral_reward: '', celebrations_enabled: '0', celebration_channels: 'email,sms', site_pixel_id: '', site_ga4_id: '', site_reviews: '1', ai_chat_enabled: '1', ai_inbox_mode: 'off', ai_inbox_channels: 'whatsapp,messenger,instagram,sms', ai_inbox_start: '9', ai_inbox_end: '18', ai_auto_analyze: '0', flyer_apr: '', notify_realtor_leads: '1', newsletter_reminder: '1',
     equity_reports: '0', equity_day: '5', equity_appreciation: '4', equity_max_cltv: '80', reactivation_enabled: '1', reactivation_days: '60', reactivation_weekly: '20', investor_rate: '', investor_flip_rate: '11',
     social_footer: '{empresa} · NMLS {nmls} · Equal Housing Opportunity', social_hashtags: '#TonyValdesLoans #PrestamosHipotecarios #CasaPropia', social_default_time: '10:00',
-    mfa_required: '1', ftsa_guard: '1', retention_lead_months: '25', retention_closed_years: '5',
+    mfa_required: '1', monitor_enabled: '1', monitor_email: '', monitor_phone: '', realtor_nudge: '1', realtor_nudge_days: '45', doc_autofill: '1', ftsa_guard: '1', retention_lead_months: '25', retention_closed_years: '5',
   };
   const ins = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(defaults)) ins.run(k, v);

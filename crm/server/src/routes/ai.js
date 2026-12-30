@@ -5,7 +5,7 @@ import { token } from '../crypto.js';
 import { logActivity } from '../loans.js';
 import { renderTemplate, loanContext } from '../notify.js';
 import { aiStatus, chatTurn, suggestReply, reviewLoan, AiError } from '../ai.js';
-import { analyzeFile, aiReply, setAiPause, aiThread, inboxAiActive } from '../aiagent.js';
+import { analyzeFile, aiReply, setAiPause, aiThread, inboxAiActive, docData, applyDocData } from '../aiagent.js';
 import { createPublicLead, bookingRef } from './public.js';
 import { brand } from '../brand.js';
 
@@ -121,6 +121,14 @@ export default async function aiRoutes(app) {
       out.missing.length ? `Falta: ${out.missing.join('; ')}` : null, out.issues.length ? `Revisar: ${out.issues.join('; ')}` : null].filter(Boolean).join('\n'), { userId: req.user.id });
     audit(req, 'ai_review', 'loan', id);
     return { review: out };
+  });
+  app.get('/api/loans/:id/doc-data', { preHandler: FILE_TEAM }, async (req) => docData(Number(req.params.id)));
+  app.post('/api/loans/:id/doc-data/apply', { preHandler: FILE_TEAM }, async (req, reply) => {
+    const fields = (Array.isArray(req.body?.fields) ? req.body.fields : []).filter((k) => ['monthly_income', 'liquid_assets'].includes(k));
+    if (!fields.length) return reply.code(400).send({ error: 'Elige qué datos aplicar' });
+    const n = applyDocData(Number(req.params.id), fields, req.user.id);
+    audit(req, 'apply_doc_data', 'loan', Number(req.params.id), { fields });
+    return { ok: true, applied: n };
   });
   app.post('/api/loans/:id/apply-income', { preHandler: FILE_TEAM }, async (req, reply) => {
     const id = Number(req.params.id);

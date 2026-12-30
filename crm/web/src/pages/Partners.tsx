@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Link2, Trophy, Handshake } from 'lucide-react';
 import { api } from '../lib/api';
-import { useMeta } from '../lib/session';
+import { useMeta, useSession } from '../lib/session';
+import { RealtorRanking } from '../components/Signals';
 import { money, formatPhone } from '../lib/format';
 import { Avatar, Badge, Button, Card, Empty, Field, Input, Modal, PageLoader, Select, Tabs, Textarea, copyText, useToast } from '../components/ui';
 import { PageHeader } from '../components/bits';
@@ -13,6 +14,7 @@ export default function Partners() {
   const meta = useMeta();
   const toast = useToast();
   const nav = useNavigate();
+  const { user } = useSession();
   const [type, setType] = useState('realtor');
   const [open, setOpen] = useState(false);
   const { data, isLoading } = useQuery<Partner[]>({ queryKey: ['partners'], queryFn: () => api.get('/api/partners') });
@@ -21,8 +23,8 @@ export default function Partners() {
   return (
     <div className="mx-auto max-w-[1400px]">
       <PageHeader title="Aliados" subtitle="Realtors, title, seguros, CPAs y builders que te refieren negocio" actions={<Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setOpen(true)}>Nuevo aliado</Button>} />
-      <Tabs className="mb-6" value={type} onChange={setType} tabs={[...types.map(([k, v]) => ({ key: k, label: v, count: (data || []).filter((p) => p.type === k).length })), { key: 'all', label: 'Todos' }]} />
-      {isLoading ? <PageLoader /> : !list.length ? <Card><Empty icon={<Handshake className="size-5" />} title="Sin aliados en esta categoría" /></Card> : (
+      <Tabs className="mb-6" value={type} onChange={setType} tabs={[...types.map(([k, v]) => ({ key: k, label: v, count: (data || []).filter((p) => p.type === k).length })), { key: 'all', label: 'Todos' }, { key: 'ranking', label: '🏆 Ranking de Realtors' }]} />
+      {type === 'ranking' ? <RealtorRanking canManage={['admin', 'lo'].includes(user!.role)} /> : isLoading ? <PageLoader /> : !list.length ? <Card><Empty icon={<Handshake className="size-5" />} title="Sin aliados en esta categoría" /></Card> : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {list.map((p, i) => (
             <Card key={p.id} className="cursor-pointer p-5 transition hover:border-gold-300 hover:shadow-md" onClick={() => nav(`/partners/${p.id}`)}>
@@ -44,7 +46,7 @@ export default function Partners() {
           ))}
         </div>
       )}
-      <PartnerModal open={open} onClose={() => setOpen(false)} defaultType={type === 'all' ? 'realtor' : type} />
+      <PartnerModal open={open} onClose={() => setOpen(false)} defaultType={type === 'all' || type === 'ranking' ? 'realtor' : type} />
     </div>
   );
 }

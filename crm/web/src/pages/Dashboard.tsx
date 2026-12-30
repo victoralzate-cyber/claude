@@ -10,6 +10,7 @@ import { Card, CardHeader, Stat, PageLoader, Empty, Tabs, useToast } from '../co
 import { SpeedTile } from '../components/Insights';
 import { PageHeader, StageBadge } from '../components/bits';
 import { PendingLettersBanner } from './OfferLetters';
+import { CallFirstCard } from '../components/Signals';
 import { TrendChart, RankBars, GoalBar, fmtMoney, fmtInt } from '../components/charts';
 
 const ALERT_ICON: Record<string, any> = { lock: Lock, closing: CalendarClock, stale: Hourglass, lead: Flame, appraisal: Home };
@@ -77,6 +78,8 @@ export default function Dashboard() {
           </div>
         </Card>
       </div>
+
+      <div className="mt-6"><CallFirstCard /></div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.35fr_1fr]">
         <Card>

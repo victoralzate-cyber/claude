@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { db, makeUser, makeLoan } from './_setup.js';
 const L = await import('../src/licenses.js');
-const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+// dates in the office time zone, like the code (a UTC date is a day ahead around midnight)
+const officeToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+const day = (n) => new Date(Date.parse(officeToday() + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
 test('company states apply when the Loan Officer has none on file', () => {
   db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('licensed_states', 'FL, GA')").run();

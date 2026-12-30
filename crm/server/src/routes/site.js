@@ -3,8 +3,9 @@ import { db, audit, getSettings } from '../db.js';
 import { requirePanel } from '../panelauth.js';
 import { bookingProvider } from './public.js';
 import { aiStatus } from '../ai.js';
+import { riskyText } from '../compliance.js';
 import { config } from '../config.js';
-import { sitePages, pageTexts, LANGS, CONTACT_FIELDS, sanitizeHtml, plainText, invalidateSite, siteImages, sniffImage, saveImage, removeImage, pageSections, pageLinks, siteLayout, siteAnnounce, validHref, allLandings, labelOf, imageOverride, baseImage } from '../site.js';
+import { sitePages, pageTexts, LANGS, CONTACT_FIELDS, sanitizeHtml, plainText, invalidateSite, siteImages, sniffImage, saveImage, removeImage, pageSections, pageLinks, siteLayout, siteAnnounce, sitePopup, publicPopup, POPUP_GOALS, validHref, allLandings, labelOf, imageOverride, baseImage } from '../site.js';
 import fs from 'node:fs';
 import { webinarsOverview, saveWebinar, webinarConfig, getWebinar, WEBINAR_TZ } from '../webinars.js';
 
@@ -94,10 +95,67 @@ export default async function siteRoutes(app) {
   app.get('/api/public/site-config', async (req, reply) => {
     const s = getSettings();
     reply.header('Cache-Control', 'no-cache');
-    return { chat: aiStatus().enabled && s.ai_chat_enabled !== '0', pixel: s.site_pixel_id || '', ga4: s.site_ga4_id || '' };
+    return { chat: aiStatus().enabled && s.ai_chat_enabled !== '0', pixel: s.site_pixel_id || '', ga4: s.site_ga4_id || '', popup: publicPopup() };
   });
 
   app.get('/api/site/images', { preHandler: EDITORS }, async () => siteImages());
+
+  // ---------- pop-up ----------
+  const popupStats = () => {
+    const row = (type) => db.prepare("SELECT COALESCE(SUM(n), 0) n FROM site_events WHERE type = ? AND day >= date('now', '-30 days')").get(type).n;
+    const views = row('popup_view'), clicks = row('popup_click'), leads = row('popup_lead');
+    return { views, clicks, leads, closes: row('popup_close'), rate: views ? Math.round(((clicks + leads) / views) * 1000) / 10 : 0 };
+  };
+  app.get('/api/site/popup', { preHandler: EDITORS }, async () => ({ popup: sitePopup(), goals: POPUP_GOALS, stats: popupStats(), pages: sitePages(), company: getSettings().company_name || '' }));
+  app.put('/api/site/popup', { preHandler: EDITORS, bodyLimit: 64 * 1024 }, async (req, reply) => {
+    const b = req.body || {}; const cur = sitePopup();
+    const clip = (v, n) => String(v ?? '').replace(/<[^>]*>/g, '').replace(/[<>]/g, '').trim().slice(0, n);
+    const tri = (o, n) => ({ es: clip(o?.es, n), en: clip(o?.en, n), pt: clip(o?.pt, n) });
+    const pages = Array.isArray(b.pages) ? b.pages.filter((x) => sitePages().includes(x)).slice(0, 60) : [];
+    const link = String(b.link || '').trim();
+    const date = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? String(d) : '');
+    const p = {
+      on: !!b.on, kind: b.kind === 'lead' ? 'lead' : 'link', style: ['light', 'dark', 'gold'].includes(b.style) ? b.style : 'light',
+      trigger: ['delay', 'scroll', 'exit'].includes(b.trigger) ? b.trigger : 'delay', delay: Math.min(120, Math.max(0, Number(b.delay) || 0)), scroll: Math.min(90, Math.max(10, Number(b.scroll) || 50)),
+      frequency: ['session', 'days', 'always'].includes(b.frequency) ? b.frequency : 'days', days: Math.min(90, Math.max(1, Number(b.days) || 7)),
+      pages, start: date(b.start), end: date(b.end),
+      badge: tri(b.badge, 40), title: tri(b.title, 90), text: tri(b.text, 400), button: tri(b.button, 40),
+      link, goal: POPUP_GOALS[b.goal] ? b.goal : 'general', image: cur.image,
+      // a new version shows again to visitors who closed the previous one
+      version: (Number(cur.version) || 1) + (b.reset_views ? 1 : 0),
+    };
+    if (p.on && !p.title.es) return reply.code(400).send({ error: 'Escribe el título del pop-up en español.' });
+    if (p.kind === 'link' && p.on && (!link || !validHref(link))) return reply.code(400).send({ error: 'Escribe a dónde lleva el botón: https://…, /pagina o #seccion.' });
+    if (p.start && p.end && p.end < p.start) return reply.code(400).send({ error: 'La fecha de fin es antes de la de inicio.' });
+    db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run('site_popup', JSON.stringify(p));
+    audit(req, 'update', 'site_popup', null, { on: p.on, kind: p.kind });
+    const words = [p.badge.es, p.title.es, p.text.es, p.button.es, p.title.en, p.text.en].join(' ');
+    const risk = riskyText(words);
+    return { ok: true, popup: p, warning: risk ? `El texto ${risk}. En publicidad de hipotecas, una tasa, un pago o un enganche obliga a mostrar el APR y los términos completos (Reg Z). Revísalo con compliance o quita la cifra.` : null };
+  });
+  app.post('/api/site/popup/image', { preHandler: EDITORS }, async (req, reply) => {
+    const file = await req.file();
+    if (!file) return reply.code(400).send({ error: 'Selecciona una imagen' });
+    const buf = await file.toBuffer();
+    if (buf.length > 3 * 1024 * 1024) return reply.code(400).send({ error: 'La imagen pesa más de 3 MB. Comprímela antes de subirla.' });
+    const mime = sniffImage(buf);
+    if (!mime) return reply.code(400).send({ error: 'Formato no válido: usa PNG, JPG o WebP.' });
+    const p = sitePopup();
+    if (p.image) removeImage(p.image.split('?')[0].split('/').pop());
+    const name = `popup-${Date.now().toString(36)}.${mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'}`;
+    saveImage(name, buf, mime, by(req));
+    p.image = `/web/assets/img/${name}`;
+    db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run('site_popup', JSON.stringify(p));
+    audit(req, 'upload', 'site_popup_image', null, { size: buf.length });
+    return { ok: true, image: p.image };
+  });
+  app.delete('/api/site/popup/image', { preHandler: EDITORS }, async () => {
+    const p = sitePopup();
+    if (p.image) removeImage(p.image.split('/').pop());
+    p.image = '';
+    db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run('site_popup', JSON.stringify(p));
+    return { ok: true };
+  });
 
   app.post('/api/site/images/:name', { preHandler: EDITORS }, async (req, reply) => {
     const { name } = req.params;

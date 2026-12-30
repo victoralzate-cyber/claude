@@ -39,6 +39,8 @@ export const config = {
   filesDir: path.join(dataDir, 'files'),
   port: Number(env.PORT || 3000),
   // How many reverse proxies sit in front (Easypanel / Caddy = 1; behind Cloudflare too = 2). 'true' trusts any X-Forwarded-For.
+  // Outside uptime check (Healthchecks.io, Better Stack, Cronitor…): the server pings it every 5 minutes.
+  monitorPingUrl: /^https:\/\/[^\s]+$/.test(env.MONITOR_PING_URL || '') ? env.MONITOR_PING_URL : null,
   trustProxy: env.TRUST_PROXY === 'true' ? true : Math.max(0, Number(env.TRUST_PROXY ?? 1) || 0),
   host: env.HOST || '0.0.0.0',
   production: env.NODE_ENV === 'production',
