@@ -56,8 +56,8 @@ function PropertyList({ data, refetch, onEdit }: { data: Data; refetch: () => vo
     try { const r = await api.post<{ home: HomeRow }>('/api/site/homes', { title: 'Nueva propiedad' }); await refetch(); onEdit(r.home.id); } catch (e: any) { toast(e.message, 'error'); }
   }
   async function examples() {
-    if (!(await confirm({ title: '¿Cargar 4 propiedades de ejemplo?', text: 'Se crean ocultas, con fotos y textos de ejemplo y sin precio ni dirección. Revísalas, completa los datos reales y actívalas, o elimínalas.', confirm: 'Cargar ejemplos' }))) return;
-    try { const r = await api.post<{ created: number }>('/api/site/homes/examples'); toast(`${r.created} propiedades de ejemplo creadas (ocultas)`); refetch(); } catch (e: any) { toast(e.message, 'error'); }
+    if (!(await confirm({ title: '¿Cargar 4 propiedades de ejemplo?', text: 'Se publican en la web con fotos y textos de ejemplo, sin precio ni dirección, y se enciende Homes en el menú. Después edítalas con tus datos reales o elimínalas.', confirm: 'Cargar ejemplos' }))) return;
+    try { const r = await api.post<{ created: number }>('/api/site/homes/examples'); toast(`${r.created} propiedades de ejemplo publicadas en la web`); refetch(); } catch (e: any) { toast(e.message, 'error'); }
   }
   async function toggle(h: HomeRow, active: boolean) {
     try { await api.put(`/api/site/homes/${h.id}`, { active }); toast(active ? 'Propiedad publicada ✓' : 'Propiedad oculta'); refetch(); } catch (e: any) { toast(e.message, 'error'); }
