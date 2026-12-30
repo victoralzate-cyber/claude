@@ -493,6 +493,15 @@ const MIGRATIONS = [
   ALTER TABLE partners ADD COLUMN nudged_at TEXT;
   CREATE TABLE monitor_events (id INTEGER PRIMARY KEY, state TEXT NOT NULL, label TEXT NOT NULL, detail TEXT, sent_via TEXT, at TEXT NOT NULL DEFAULT (datetime('now')));
   `,
+  // 26: Homes: property catalog on the website, each property with its own 4-step funnel
+  `
+  CREATE TABLE homes (
+    id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL, status TEXT NOT NULL DEFAULT 'available', active INTEGER NOT NULL DEFAULT 0,
+    sort INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL DEFAULT '{}', created_by_name TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE home_stats (home_id INTEGER NOT NULL, step TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (home_id, step, day));
+  `,
 ];
 
 function migrate() {

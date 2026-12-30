@@ -1,0 +1,213 @@
+// Homes: public catalog and property funnels (/web/homes) + their editor in the website panel (Panel de la web → Homes).
+import fs from 'node:fs';
+import { db, audit } from '../db.js';
+import { requirePanel } from '../panelauth.js';
+import { brand } from '../brand.js';
+import { sniffImage, saveImage, removeImage, imageOverride, invalidateSite } from '../site.js';
+import { riskyText } from '../compliance.js';
+import { createPublicLead, bookingRef } from './public.js';
+import {
+  STEPS, HOME_STATUS, HOME_TYPES, STRATEGIES, EMPTY_HOME, normHome, homeById, homeBySlug, allHomes, freeSlug, slugify,
+  homesPage, HOMES_PAGE_DEFAULT, countStep, homeStats, renderCatalog, renderHome, renderStep, ALERT_HOME,
+} from '../homes.js';
+
+const EDITORS = requirePanel();
+const by = (req) => req.panelUser?.name || req.user?.name || 'Panel';
+const setSetting = (k, v) => db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(k, v);
+const PLAZO = { ya: 'Lo antes posible', '1-3': '1 a 3 meses', '3-6': '3 a 6 meses', explorando: 'Solo explorando' };
+const GOAL = { vivir: 'Para vivir en ella', renta: 'Para rentarla', flip: 'Para remodelar y vender' };
+const extOf = (mime) => (mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg');
+const photoInUse = (name, exceptId) => db.prepare("SELECT 1 FROM homes WHERE id != ? AND data LIKE ?").get(exceptId, `%"${name}"%`);
+const regReturn = (text) => {
+  const risk = riskyText(text);
+  return risk ? `El texto ${risk}. En publicidad de hipotecas, una tasa, un pago mensual o un monto de inicial obliga a mostrar el APR y los términos completos (Reg Z). Quita la cifra o revísalo con compliance.` : null;
+};
+
+export function homesWebRoutes(app, send) {
+  const off = () => !brand().modules.web || !homesPage().on;
+  app.get('/web/homes', async (req, reply) => (off() ? reply.redirect('/web') : send(renderCatalog(), reply)));
+  app.get('/web/homes/:slug', async (req, reply) => {
+    const h = homeBySlug(req.params.slug);
+    if (off() || !h || !h.active) return reply.redirect('/web/homes');
+    return send(renderHome(h), reply);
+  });
+  app.get('/web/homes/:slug/:step', async (req, reply) => {
+    const { slug, step } = req.params;
+    if (!['precalifica', 'plan', 'cita'].includes(step)) return reply.redirect(`/web/homes/${encodeURIComponent(slug)}`);
+    const h = slug === 'avisame' ? (homesPage().alert_box ? ALERT_HOME : null) : homeBySlug(slug);
+    if (off() || !h || !h.active) return reply.redirect('/web/homes');
+    return send(renderStep(h, step), reply);
+  });
+}
+
+export default async function homesRoutes(app) {
+  // ---------- public: step visits and the pre-qualification form ----------
+  app.post('/api/public/homes/:slug/visit', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } }, bodyLimit: 512 }, async (req) => {
+    const h = homeBySlug(req.params.slug);
+    if (h?.active) countStep(h.id, String(req.body?.step || ''));
+    return { ok: true };
+  });
+  app.post('/api/public/homes/:slug/lead', { config: { rateLimit: { max: 6, timeWindow: '10 minutes' } }, bodyLimit: 8 * 1024 }, async (req, reply) => {
+    const d = req.body || {};
+    if (d.website) return { ok: true };
+    const alert = req.params.slug === 'avisame';
+    const h = alert ? ALERT_HOME : homeBySlug(req.params.slug);
+    if (!homesPage().on || !h || !h.active) return reply.code(404).send({ error: 'Esta propiedad ya no está disponible.' });
+    const goal = GOAL[d.objetivo] ? d.objetivo : 'vivir';
+    const invest = goal !== 'vivir';
+    const self = /independiente|1099/i.test(String(d.ingreso || ''));
+    const program = goal === 'renta' ? 'dscr' : goal === 'flip' ? 'fixflip' : self ? (/1099/.test(d.ingreso) ? 'p1099' : 'bankstatement') : d.primera ? 'fha' : 'conventional';
+    const full = String(d.nombre || '').trim().replace(/\s+/g, ' ').slice(0, 120);
+    const [first, ...rest] = full.split(' ');
+    const x = h.data;
+    const where = [x.street, x.city, x.state, x.zip].filter(Boolean).join(', ');
+    const money = (n) => (n == null ? '' : '$' + Math.round(n).toLocaleString('en-US'));
+    const utm = Object.fromEntries(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].filter((k) => d[k]).map((k) => [k, String(d[k]).slice(0, 80)]));
+    const r = createPublicLead({
+      first_name: first, last_name: rest.join(' '), email: d.email, phone: d.telefono, consent: d.consent === true || d.consent === 'si',
+      language: d.idioma === 'en' ? 'en' : 'es', funnel: `home-${h.slug}`, page: `/web/homes/${h.slug}`, consent_text: d.consent_text,
+      goal_text: alert ? `Homes · quiere aviso de propiedades (${GOAL[goal].toLowerCase()})` : `Homes · ${GOAL[goal]}: ${x.title.es}${x.price ? ` (${money(x.price)})` : ''}`,
+      program, occupancy: invest ? 'investment' : 'primary', purpose: 'purchase', price: alert ? undefined : x.price ?? undefined, state: x.state || undefined,
+      timeline: PLAZO[d.plazo] || undefined, employment: String(d.ingreso || '').slice(0, 40) || undefined, first_time: d.primera ? 'Sí' : undefined, ...utm,
+      message: [!alert && `Propiedad: ${x.title.es}${where ? ` · ${where}` : ''} · /web/homes/${h.slug}`, `¿Pre-aprobado?: ${d.preaprobado === 'si' ? 'Sí, con otro lender' : 'Todavía no'}`].filter(Boolean).join('\n'),
+    }, req.ip, { ua: req.headers['user-agent'] });
+    if (r.code) return reply.code(r.code).send({ error: r.error });
+    if (h.id) countStep(h.id, 'lead');
+    return { ok: true, ref: r.id ? bookingRef(r.id) : undefined, objetivo: goal };
+  });
+
+  // ---------- panel ----------
+  const list = () => allHomes().map((h) => ({ ...h, stats: homeStats(h.id) }));
+  app.get('/api/site/homes', { preHandler: EDITORS }, async () => ({
+    page: homesPage(), homes: list(), steps: STEPS, statuses: HOME_STATUS, types: HOME_TYPES, strategies: STRATEGIES, empty: EMPTY_HOME,
+  }));
+
+  app.put('/api/site/homes-page', { preHandler: EDITORS }, async (req) => {
+    const b = req.body || {}; const cur = homesPage();
+    const t = (v, max) => ({ es: String(v?.es || '').trim().slice(0, max), en: String(v?.en || '').trim().slice(0, max) });
+    const p = {
+      on: !!b.on, hero: cur.hero, show_sold: b.show_sold !== false, alert_box: b.alert_box !== false,
+      badge: t(b.badge, 40), title: t(b.title, 100), text: t(b.text, 300),
+    };
+    if (!p.title.es) p.title = HOMES_PAGE_DEFAULT.title;
+    setSetting('homes_page', JSON.stringify(p));
+    invalidateSite(); // the "Homes" menu item appears or goes away on every page
+    audit(req, 'update', 'homes_page', null, { on: p.on });
+    return { ok: true, page: p, warning: regReturn([p.badge.es, p.title.es, p.text.es, p.title.en, p.text.en].join(' ')) };
+  });
+  app.post('/api/site/homes-page/image', { preHandler: EDITORS }, async (req, reply) => {
+    const file = await req.file();
+    if (!file) return reply.code(400).send({ error: 'Selecciona una imagen' });
+    const buf = await file.toBuffer();
+    if (buf.length > 5 * 1024 * 1024) return reply.code(400).send({ error: 'La imagen pesa más de 5 MB. Comprímela antes de subirla.' });
+    const mime = sniffImage(buf);
+    if (!mime) return reply.code(400).send({ error: 'Formato no válido: usa PNG, JPG o WebP.' });
+    const p = homesPage();
+    if (p.hero) removeImage(p.hero.split('/').pop());
+    const name = `homes-hero-${Date.now().toString(36)}.${extOf(mime)}`;
+    saveImage(name, buf, mime, by(req));
+    p.hero = `/web/assets/img/${name}`;
+    setSetting('homes_page', JSON.stringify(p));
+    return { ok: true, hero: p.hero };
+  });
+  app.delete('/api/site/homes-page/image', { preHandler: EDITORS }, async () => {
+    const p = homesPage();
+    if (p.hero) removeImage(p.hero.split('/').pop());
+    p.hero = '';
+    setSetting('homes_page', JSON.stringify(p));
+    return { ok: true };
+  });
+
+  app.post('/api/site/homes', { preHandler: EDITORS }, async (req) => {
+    const title = String(req.body?.title || 'Nueva propiedad').trim().slice(0, 90) || 'Nueva propiedad';
+    const data = normHome({ ...EMPTY_HOME, title: { es: title, en: '' } });
+    const sort = (db.prepare('SELECT MIN(sort) s FROM homes').get()?.s ?? 1) - 1;
+    const id = db.prepare('INSERT INTO homes (slug, status, active, sort, data, created_by_name) VALUES (?,?,0,?,?,?)').run(freeSlug(title), 'available', sort, JSON.stringify(data), by(req)).lastInsertRowid;
+    audit(req, 'create', 'home', id);
+    return { ok: true, home: homeById(id) };
+  });
+
+  app.put('/api/site/homes/:id', { preHandler: EDITORS }, async (req, reply) => {
+    const h = homeById(req.params.id);
+    if (!h) return reply.code(404).send({ error: 'Propiedad no encontrada' });
+    const b = req.body || {};
+    const data = normHome({ ...h.data, ...(b.data || {}) });
+    data.photos = data.photos.filter((p) => h.data.photos.includes(p)); // order only: uploads go through their own route
+    const active = b.active == null ? h.active : !!b.active;
+    if (active && !data.title.es) return reply.code(400).send({ error: 'Escribe el título de la propiedad antes de activarla.' });
+    if (active && !data.photos.length) return reply.code(400).send({ error: 'Sube al menos una foto antes de activar la propiedad.' });
+    // A new or duplicated property takes its web address from its title until it is published for the first time.
+    const autoSlug = !h.active && !homeStats(h.id).landing && data.title.es && data.title.es !== h.data.title.es
+      && (/^nueva-propiedad(-\d+)?$/.test(h.slug) || /-copia(-\d+)?$/.test(h.slug) || h.slug === slugify(h.data.title.es));
+    const slug = b.slug != null && slugify(b.slug) !== h.slug ? freeSlug(b.slug, h.id) : autoSlug ? freeSlug(data.title.es, h.id) : h.slug;
+    if (slug === 'avisame') return reply.code(400).send({ error: 'Esa dirección está reservada. Usa otra.' });
+    const status = HOME_STATUS[b.status] ? b.status : h.status;
+    db.prepare("UPDATE homes SET slug = ?, status = ?, active = ?, data = ?, updated_at = datetime('now') WHERE id = ?").run(slug, status, active ? 1 : 0, JSON.stringify(data), h.id);
+    audit(req, 'update', 'home', h.id, { active, status });
+    const words = [data.title.es, data.subtitle.es, data.description.es, data.features.es, data.badge.es, data.form_text.es, data.plan_text.es, data.cita_text.es, data.title.en, data.description.en].join(' ');
+    return { ok: true, home: { ...homeById(h.id), stats: homeStats(h.id) }, warning: regReturn(words) };
+  });
+
+  app.put('/api/site/homes-order', { preHandler: EDITORS }, async (req) => {
+    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter(Boolean);
+    const up = db.prepare('UPDATE homes SET sort = ? WHERE id = ?');
+    db.transaction(() => ids.forEach((id, i) => up.run(i, id)))();
+    return { ok: true };
+  });
+
+  app.post('/api/site/homes/:id/duplicate', { preHandler: EDITORS }, async (req, reply) => {
+    const h = homeById(req.params.id);
+    if (!h) return reply.code(404).send({ error: 'Propiedad no encontrada' });
+    const data = { ...h.data, title: { ...h.data.title, es: `${h.data.title.es} (copia)`.slice(0, 90) }, photos: [] };
+    const id = db.prepare('INSERT INTO homes (slug, status, active, sort, data, created_by_name) VALUES (?,?,0,?,?,?)').run(freeSlug(`${h.slug}-copia`), 'available', h.sort, JSON.stringify(data), by(req)).lastInsertRowid;
+    // The copy gets its own photo files: changing or deleting them never touches the original.
+    const photos = [];
+    h.data.photos.forEach((p, i) => {
+      const o = imageOverride(p); if (!o) return;
+      const name = `home-${id}-${Date.now().toString(36)}${i}.${p.split('.').pop()}`;
+      saveImage(name, fs.readFileSync(o.file), o.mime, by(req)); photos.push(name);
+    });
+    db.prepare('UPDATE homes SET data = ? WHERE id = ?').run(JSON.stringify({ ...data, photos }), id);
+    audit(req, 'duplicate', 'home', id, { from: h.id });
+    return { ok: true, home: homeById(id) };
+  });
+
+  app.delete('/api/site/homes/:id', { preHandler: EDITORS }, async (req, reply) => {
+    const h = homeById(req.params.id);
+    if (!h) return reply.code(404).send({ error: 'Propiedad no encontrada' });
+    db.prepare('DELETE FROM homes WHERE id = ?').run(h.id);
+    db.prepare('DELETE FROM home_stats WHERE home_id = ?').run(h.id);
+    for (const p of h.data.photos) if (!photoInUse(p, h.id)) removeImage(p);
+    audit(req, 'delete', 'home', h.id, { title: h.data.title.es });
+    return { ok: true };
+  });
+
+  app.post('/api/site/homes/:id/photos', { preHandler: EDITORS }, async (req, reply) => {
+    const h = homeById(req.params.id);
+    if (!h) return reply.code(404).send({ error: 'Propiedad no encontrada' });
+    const added = []; const errors = [];
+    for await (const file of req.files()) {
+      if (h.data.photos.length + added.length >= 40) { errors.push('Máximo 40 fotos por propiedad.'); break; }
+      const buf = await file.toBuffer();
+      if (buf.length > 5 * 1024 * 1024) { errors.push(`${file.filename}: pesa más de 5 MB.`); continue; }
+      const mime = sniffImage(buf);
+      if (!mime) { errors.push(`${file.filename}: usa PNG, JPG o WebP.`); continue; }
+      const name = `home-${h.id}-${Date.now().toString(36)}${added.length}.${extOf(mime)}`;
+      saveImage(name, buf, mime, by(req)); added.push(name);
+    }
+    const data = { ...h.data, photos: [...h.data.photos, ...added] };
+    db.prepare("UPDATE homes SET data = ?, updated_at = datetime('now') WHERE id = ?").run(JSON.stringify(data), h.id);
+    if (added.length) audit(req, 'upload', 'home_photos', h.id, { n: added.length });
+    if (!added.length && errors.length) return reply.code(400).send({ error: errors.join(' ') });
+    return { ok: true, photos: data.photos, errors };
+  });
+  app.delete('/api/site/homes/:id/photos/:name', { preHandler: EDITORS }, async (req, reply) => {
+    const h = homeById(req.params.id);
+    if (!h || !h.data.photos.includes(req.params.name)) return reply.code(404).send({ error: 'Foto no encontrada' });
+    const photos = h.data.photos.filter((p) => p !== req.params.name);
+    if (h.active && !photos.length) return reply.code(400).send({ error: 'Una propiedad activa necesita al menos una foto. Sube otra antes de borrar esta.' });
+    db.prepare("UPDATE homes SET data = ?, updated_at = datetime('now') WHERE id = ?").run(JSON.stringify({ ...h.data, photos }), h.id);
+    if (!photoInUse(req.params.name, h.id)) removeImage(req.params.name);
+    return { ok: true, photos };
+  });
+}

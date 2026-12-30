@@ -294,9 +294,24 @@ export function renderPage(page) {
   html = withImgVersions(applyTheme(applyBrand(replaceAll(html, [[GHL_BOOKING, bookingHref(page)], ...contactMap()]))), imageVersions());
   if (getSettings().site_tools !== '0') html = injectTools(html, page);
   html = html.replace('</head>', '<link rel="stylesheet" href="/web/assets/css/tvl-crm.css">\n</head>');
+  if (homesOn()) html = withHomesMenu(html);
   cache.set('p:' + page, html);
   return html;
 }
+
+// ---------- Homes (property catalog) in the main menu ----------
+export const homesOn = () => { try { return JSON.parse(getSettings().homes_page || '{}').on === true; } catch { return false; } };
+/** Adds "Homes" to the main menu: after "Invertir" on the home page, after "Inicio" on the others. */
+export function withHomesMenu(html) {
+  return html.replace(/(<nav[^>]*id="mainNav"[^>]*>\s*<ul>)([\s\S]*?)(<\/ul>)/, (all, open, items, close) => {
+    if (items.includes('href="/web/homes"')) return all;
+    const li = items.match(/<li>[^\n]*?href="\/web\/inversionistas"[\s\S]*?<\/li>/) || items.match(/<li>[\s\S]*?<\/li>/);
+    const add = '<li><a href="/web/homes">Homes</a></li>';
+    return li ? open + items.replace(li[0], li[0] + '\n' + add) + close : open + items + add + close;
+  });
+}
+/** Brand, colors, contact data and image versions for pages built by the server (Homes). */
+export const finishHtml = (html) => withImgVersions(applyTheme(applyBrand(replaceAll(html, contactMap()))), imageVersions());
 
 /** Page script with English/Portuguese (and Spanish SEO/error) edits merged into its I18N table. */
 export function renderScript(file) {

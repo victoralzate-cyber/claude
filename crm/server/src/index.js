@@ -47,6 +47,7 @@ import { SITE_DIR, renderPage, renderScript, imageOverride, sitePages, landingOf
 import { getSettings } from './db.js';
 import { startSignalsScheduler } from './signals.js';
 import signalsRoutes from './routes/signals.js';
+import homesRoutes, { homesWebRoutes } from './routes/homes.js';
 
 export async function build() {
   // Own domain (WEB_HOST=tonyvaldesloans.com): the website is served at the root of that host;
@@ -134,6 +135,7 @@ export async function build() {
   await app.register(aiRoutes);
   await app.register(opsRoutes);
   await app.register(signalsRoutes);
+  await app.register(homesRoutes);
   // Meta webhooks need the raw body to verify the signature, so they live in their own scope.
   await app.register(async (scope) => {
     scope.addContentTypeParser('application/json', { parseAs: 'buffer', bodyLimit: 1024 * 1024 }, (req, body, done) => done(null, body));
@@ -217,6 +219,12 @@ export async function build() {
       if (csp) reply.header('Content-Security-Policy', csp);
       return reply.header('Cache-Control', 'no-cache').type('text/html; charset=utf-8').send(html);
     };
+    // Homes: property catalog and one funnel per property (built by the server, not from crm/site files).
+    homesWebRoutes(app, (html, reply) => {
+      const csp = webCsp();
+      if (csp) reply.header('Content-Security-Policy', csp);
+      return reply.header('Cache-Control', 'no-cache').type('text/html; charset=utf-8').send(html);
+    });
     app.get('/web', async (req, reply) => sendPage('inicio', reply));
     app.get('/web/', async (req, reply) => sendPage('inicio', reply));
     app.get('/web/admin', async (req, reply) => reply.redirect('/web/panel'));

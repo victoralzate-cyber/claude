@@ -1,0 +1,43 @@
+// Homes: property catalog and its funnels (landing → pre-qualification → plan → appointment).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { db } from './_setup.js';
+const { build } = await import('../src/index.js');
+const { normHome } = await import('../src/homes.js');
+
+const addHome = (slug, data, { active = 1, status = 'available' } = {}) =>
+  db.prepare('INSERT INTO homes (slug, status, active, data) VALUES (?,?,?,?)').run(slug, status, active, JSON.stringify(normHome(data))).lastInsertRowid;
+
+test('homes: hidden until switched on, menu item, funnel pages and lead into the CRM', async () => {
+  const app = await build();
+  try {
+    const id = addHome('casa-prueba', { title: { es: 'Casa de prueba', en: 'Test home' }, price: 350000, city: 'Orlando', state: 'FL', strategies: ['vivir', 'renta'], photos: ['home-1-a.jpg'] });
+    addHome('oculta', { title: { es: 'Oculta' }, price: 1 }, { active: 0 });
+    let r = await app.inject({ method: 'GET', url: '/web/homes' });
+    assert.equal(r.statusCode, 302, 'off by default');
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('homes_page', ?)").run(JSON.stringify({ on: true }));
+    (await import('../src/site.js')).invalidateSite();
+    r = await app.inject({ method: 'GET', url: '/web/homes' });
+    assert.equal(r.statusCode, 200);
+    assert.match(r.body, /Casa de prueba/);
+    assert.doesNotMatch(r.body, /Oculta/, 'inactive properties are not listed');
+    assert.match(r.body, /Igualdad de oportunidades de vivienda/);
+    r = await app.inject({ method: 'GET', url: '/web/inicio' });
+    if (r.statusCode === 200 && r.body.includes('id="mainNav"')) assert.match(r.body, /href="\/web\/homes">Homes</);
+    for (const p of ['', '/precalifica', '/plan', '/cita']) {
+      r = await app.inject({ method: 'GET', url: `/web/homes/casa-prueba${p}` });
+      assert.equal(r.statusCode, 200, p || 'landing');
+    }
+    r = await app.inject({ method: 'GET', url: '/web/homes/oculta' });
+    assert.equal(r.statusCode, 302);
+    r = await app.inject({ method: 'POST', url: '/api/public/homes/casa-prueba/lead', payload: { nombre: 'Ana Prueba', telefono: '4075550123' } });
+    assert.equal(r.statusCode, 400, 'TCPA consent is required');
+    r = await app.inject({ method: 'POST', url: '/api/public/homes/casa-prueba/lead', payload: { nombre: 'Ana Prueba', telefono: '4075550123', objetivo: 'renta', plazo: 'ya', ingreso: 'W-2', consent: true, consent_text: 'Acepto…' } });
+    assert.equal(r.statusCode, 200);
+    assert.ok(r.json().ref);
+    const loan = db.prepare("SELECT program, occupancy, purchase_price FROM loans WHERE funnel = 'home-casa-prueba'").get();
+    assert.deepEqual(loan, { program: 'dscr', occupancy: 'investment', purchase_price: 350000 });
+    r = await app.inject({ method: 'POST', url: '/api/public/homes/casa-prueba/visit', payload: { step: 'plan' } });
+    assert.equal(db.prepare("SELECT SUM(n) n FROM home_stats WHERE home_id = ? AND step IN ('plan','lead')").get(id).n, 2);
+  } finally { await app.close(); }
+});
