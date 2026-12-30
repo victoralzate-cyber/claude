@@ -8,7 +8,7 @@ import { equityOverview, equityOf, queueEquityMonth, sendPendingEquity, equityRe
 import { localNow } from '../growth.js';
 import { planOf, startPlan, updatePlan, checkIn, stopPlan, creditOverview, GOAL_BY_PROGRAM, DEFAULT_STEPS } from '../creditpath.js';
 import { prepareDrafts, pendingDrafts, recentResults, decide, candidates } from '../reactivate.js';
-import { cleanInput, analyze, KINDS, PROGRAM_OF } from '../investor.js';
+import { cleanInput, analyze, KINDS, PROGRAM_OF, OWNER_KINDS } from '../investor.js';
 import { partnerByToken, createOpenHouse, openHouse, partnerOpenHouses, publicOpenHouse, letterLoans, partnerLetters, requestLetter, letterRequests, decideLetter, publicLetter } from '../realtor.js';
 import { createPublicLead } from './public.js';
 import { brand } from '../brand.js';
@@ -148,7 +148,7 @@ export default async function innovRoutes(app) {
   });
 
   // ======================= 5. Investor analyzer =======================
-  const invDefaults = () => { const s = getSettings(); const m = Number(s.market_rate_30y); return { rate: Number(s.investor_rate) || (m > 0 ? Math.round((m + 1.25) * 8) / 8 : 7.5), flipRate: Number(s.investor_flip_rate) || 11 }; };
+  const invDefaults = () => { const s = getSettings(); const m = Number(s.market_rate_30y); return { rate: Number(s.investor_rate) || (m > 0 ? Math.round((m + 1.25) * 8) / 8 : 7.5), flipRate: Number(s.investor_flip_rate) || 11, homeRate: m > 0 ? m : 6.75 }; };
   app.get('/api/public/investor/defaults', async () => { const s = getSettings(); return { ...invDefaults(), kinds: KINDS, company: { name: s.company_name, nmls: s.company_nmls, phone: s.company_phone, disclaimer: s.disclaimer } }; });
   app.post('/api/public/investor', { config: { rateLimit: { max: 6, timeWindow: '10 minutes' } }, bodyLimit: 16 * 1024 }, async (req, reply) => {
     if (!brand().modules.investor) return reply.code(404).send({ error: 'No disponible' });
@@ -157,13 +157,17 @@ export default async function innovRoutes(app) {
     const kind = KINDS[d.kind] ? d.kind : 'dscr';
     const input = cleanInput(kind, d.input || {}, invDefaults());
     const result = analyze(kind, input);
-    if (result.verdict === 'incomplete') return reply.code(400).send({ error: 'Completa el precio y la renta (o el ARV) para generar tu reporte.' });
+    if (result.verdict === 'incomplete') return reply.code(400).send({ error: kind === 'home' ? 'Completa el precio y tu ingreso mensual para generar tu reporte.' : kind === 'hack' ? 'Completa el precio y la renta de las otras unidades para generar tu reporte.' : 'Completa el precio y la renta (o el ARV) para generar tu reporte.' });
+    const owner = OWNER_KINDS.includes(kind);
     const { first_name, last_name } = splitName(d.nombre);
-    const summary = kind === 'flip'
+    const summary = kind === 'home' ? `Casa para vivir: precio ${usd(input.price)} · inicial ${input.down_pct}% · pago total ${usd(result.piti)}/mes · DTI ${result.back}% · efectivo ${usd(result.cash)}`
+      : kind === 'hack' ? `Vive y renta (${input.units} unidades): precio ${usd(input.price)} · rentas ${usd(input.rent_units)}/mes · te cuesta vivir ${usd(result.net)}/mes · flujo al mudarte ${usd(result.cf_out)}/mes`
+      : kind === 'livein' ? `Remodela donde vives: compra ${usd(input.price)} + rehab ${usd(input.rehab)} · ARV ${usd(input.arv)} · ${input.years} años · ganancia estimada ${usd(result.profit)} · efectivo ${usd(result.cash)}`
+      : kind === 'flip'
       ? `Fix & Flip: compra ${usd(input.price)} + rehab ${usd(input.rehab)} · ARV ${usd(input.arv)} · ganancia estimada ${usd(result.profit)} · efectivo ${usd(result.cash)} · ROI ${result.roi}%`
       : `${KINDS[kind]}: precio ${usd(input.price)} · renta ${usd(result.gross)}/mes · DSCR ${result.dscr} · flujo ${usd(result.cashflow)}/mes · cash-on-cash ${result.coc}%`;
     const r = createPublicLead({ first_name, last_name, email: d.email, phone: d.telefono, consent: d.consentimiento_tcpa === 'si' || d.consent === true, language: d.idioma === 'en' ? 'en' : 'es',
-      funnel: 'analizador', goal_text: `Analizador de inversión · ${KINDS[kind]}`, program: PROGRAM_OF[kind], occupancy: 'investment', purpose: 'purchase', price: input.price, state: clip(d.estado, 2).toUpperCase() || undefined, message: summary }, req.ip);
+      funnel: 'analizador', goal_text: `${owner ? 'Analizador de compra' : 'Analizador de inversión'} · ${KINDS[kind]}`, program: owner ? (input.mip_up > 0 ? 'fha' : 'conventional') : PROGRAM_OF[kind], occupancy: owner ? 'primary' : 'investment', purpose: 'purchase', price: input.price, state: clip(d.estado, 2).toUpperCase() || undefined, message: summary }, req.ip);
     if (r.code) return reply.code(r.code).send({ error: r.error });
     const tok = 'i' + token(14);
     db.prepare('INSERT INTO investor_analyses (token, loan_id, kind, data) VALUES (?,?,?,?)').run(tok, r.id || null, kind, JSON.stringify({ input, address: clip(d.address, 160), name: first_name }));
