@@ -9,6 +9,7 @@ import { enroll, stopEnrollments, isOff, setOff } from '../funnels.js';
 import { invalidateSite } from '../site.js';
 import { recordUnsubscribe } from '../campaigns.js';
 import { createPublicLead, bookingRef } from './public.js';
+import { checklistKeys, docText, DOC_PACKAGES } from '../doclib.js';
 import {
   GUIDES, GUIDE_CATEGORIES, GUIDE_DISCLAIMER, guideBySlug, refiOpportunities, rateWatchers, addRateWatch, ensureRefCode, referralUrl, referrerByCode, topReferrers,
   publishedReviews, upcomingCelebrations, runGrowthDaily,
@@ -61,6 +62,48 @@ export default async function growthRoutes(app) {
     if (r.code) return reply.code(r.code).send({ error: r.error });
     if (r.id) addRateWatch(r.id, { name: clip(d.name), email: clip(d.email), phone: clip(d.phone, 20), current_rate: rate, balance, target_rate: target });
     return { ok: true, ref: r.id ? bookingRef(r.id) : undefined };
+  });
+
+  // ---------- client tools (/herramientas): one entry point for the 8 calculators and pages ----------
+  // What each tool sets on the new lead. The numbers come from the client's own inputs; the summary is shown to the LO.
+  const TOOLS = {
+    documentos: { label: 'Checklist de documentos', purpose: 'purchase' },
+    'rentar-o-comprar': { label: '¿Rentar o comprar?', purpose: 'purchase', first_time: 'Sí' },
+    'ayudas-inicial': { label: 'Ayudas para el pago inicial', purpose: 'purchase', first_time: 'Sí', program: 'fha' },
+    equity: { label: 'Equity de tu casa', purpose: 'refi', program: 'refi' },
+    credito: { label: 'Calculadora de crédito', purpose: 'purchase' },
+    'costos-cierre': { label: 'Costos de cierre', purpose: 'purchase' },
+    'self-employed': { label: 'Self-employed (bank statements)', purpose: 'purchase', program: 'bankstatement', employment: 'Self-employed' },
+    tarjeta: { label: 'Tarjeta digital', purpose: 'purchase' },
+  };
+  const TOOL_PROGRAMS = ['conventional', 'fha', 'va', 'usda', 'refi', 'heloc', 'bankstatement', 'p1099', 'itin', 'dscr'];
+  app.get('/api/public/tools', async () => ({ company: company(), rate: (() => { const m = Number(getSettings().market_rate_30y); return m > 0 ? m : 6.75; })() }));
+  app.post('/api/public/tool/:key', { config: { rateLimit: { max: 6, timeWindow: '10 minutes' } }, bodyLimit: 16 * 1024 }, async (req, reply) => {
+    const t = TOOLS[req.params.key];
+    if (!t) return reply.code(404).send({ error: 'Página no encontrada' });
+    const d = req.body || {};
+    const program = TOOL_PROGRAMS.includes(d.program) ? d.program : t.program;
+    const r = createPublicLead({
+      ...splitName(d.name), email: d.email, phone: d.phone, consent: d.consent, consent_text: d.consent_text, language: d.lang === 'en' ? 'en' : 'es', website: d.website,
+      funnel: `herramienta-${req.params.key}`, purpose: d.purpose === 'refi' ? 'refi' : t.purpose, program, employment: t.employment || clip(d.employment, 40) || undefined,
+      first_time: t.first_time || clip(d.first_time, 10) || undefined, state: clip(d.state, 2).toUpperCase() || undefined,
+      price: num(d.price), down_payment: num(d.down_payment), amount: num(d.amount), monthly_income: num(d.monthly_income), credit_score: num(d.credit_score),
+      goal_text: `${t.label}: ${clip(d.summary, 600) || 'pidió que lo contacten'}`, message: clip(d.message, 600) || undefined,
+      utm_source: d.utm_source, utm_medium: d.utm_medium, utm_campaign: d.utm_campaign, page: clip(d.from, 120) || `/${req.params.key}`,
+    }, req.ip, { ua: clip(req.headers['user-agent'], 200) });
+    if (r.code) return reply.code(r.code).send({ error: r.error });
+    return { ok: true, ref: r.id ? bookingRef(r.id) : undefined };
+  });
+  // Document checklist from the same library the loan file uses (no lead needed to see it).
+  const CHECK_TYPES = { w2: 'conventional', fha: 'fha', va: 'va', self: 'bankstatement', p1099: 'p1099', itin: 'itin', investor: 'dscr', refi: 'refi' };
+  const CHECK_EXTRAS = ['gift', 'renter', 'deposits', 'newjob', 'retired', 'rental', 'selling', 'divorce', 'llc'];
+  app.get('/api/public/checklist', async (req) => {
+    const type = CHECK_TYPES[req.query.type] ? req.query.type : 'w2';
+    const extras = String(req.query.extras || '').split(',').filter((x) => CHECK_EXTRAS.includes(x));
+    const keys = [...checklistKeys(CHECK_TYPES[type], type === 'refi' ? 'refi' : 'purchase')];
+    for (const x of extras) for (const k of DOC_PACKAGES.find((p) => p.key === x)?.docs || []) if (!keys.includes(k)) keys.push(k);
+    const list = (lang) => keys.map((k) => docText(k, lang)).filter(Boolean);
+    return { type, extras, es: list('es'), en: list('en'), packages: DOC_PACKAGES.filter((p) => CHECK_EXTRAS.includes(p.key)).map((p) => ({ key: p.key, name: p.name })) };
   });
 
   app.get('/api/public/ref/:code', async (req, reply) => {

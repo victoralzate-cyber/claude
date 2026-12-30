@@ -367,8 +367,8 @@ function checkBookingRef(ref) {
 export const bookingProvider = (url) => (/^https:\/\/([\w-]+\.)?calendly\.com\//i.test(url) ? 'calendly' : /^https:\/\/(calendar\.google\.com|calendar\.app\.google)\//i.test(url) ? 'google' : url ? 'link' : '');
 
 // Lead sources owned by the CRM itself (besides the /f/ funnels): the website, guides, rate alerts, referrals, chat.
-const OWN_FUNNEL = /^(apply|alerta-tasa|referido|chat-web|newsletter|analizador|open-house|(web|guia)-[a-z-]{2,30}|home-[a-z0-9-]{2,60})$/;
-const OWN_FUNNEL_LABEL = (f) => (/^home-/.test(f || '') ? `Homes (${f.slice(5)})` : /^guia-/.test(f || '') ? `la guía "${f.slice(5)}"` : { 'alerta-tasa': 'la alerta de tasa', analizador: 'el analizador de inversión', 'open-house': 'un Open House', referido: 'un link de referido', 'chat-web': 'el chat de la web', newsletter: 'el newsletter' }[f]);
+const OWN_FUNNEL = /^(apply|alerta-tasa|referido|chat-web|newsletter|analizador|open-house|(web|guia|herramienta)-[a-z-]{2,30}|home-[a-z0-9-]{2,60})$/;
+const OWN_FUNNEL_LABEL = (f) => (/^home-/.test(f || '') ? `Homes (${f.slice(5)})` : /^herramienta-/.test(f || '') ? `la página "${f.slice(12)}"` : /^guia-/.test(f || '') ? `la guía "${f.slice(5)}"` : { 'alerta-tasa': 'la alerta de tasa', analizador: 'el analizador de inversión', 'open-house': 'un Open House', referido: 'un link de referido', 'chat-web': 'el chat de la web', newsletter: 'el newsletter' }[f]);
 
 const consentFrom = (d) => (typeof d.consent_text === 'string' && d.consent_text.trim().length > 20 ? d.consent_text.trim() : `${consentText()} (texto estándar del formulario)`);
 

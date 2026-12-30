@@ -18,8 +18,16 @@ const GROUPS: G[] = [
     { path: '/agendar', title: 'Agendar una cita', when: 'Para que el cliente escoja día y hora para hablar contigo.', msg: 'Escoge el día y la hora que mejor te funcionen para hablar:' },
     { path: '/calculadora', title: 'Calculadora de pago mensual', when: 'Cuando pregunta “¿cuánto pagaría al mes?”. Él mismo juega con precio e inicial.', msg: 'Con esta calculadora puedes ver un estimado de tu pago mensual:' },
     { path: '/web', title: 'Sitio web', when: 'Para presentarte: servicios, programas, casas en venta y contacto.', msg: 'Te comparto nuestra página para que conozcas cómo te podemos ayudar:' },
+    { path: '/tarjeta', title: 'Tarjeta digital', when: 'Tu tarjeta de presentación: llamar, WhatsApp, agendar y guardar tu contacto. Ideal en eventos con el QR.', msg: 'Te dejo mi tarjeta digital, guárdala para cuando la necesites:', tag: 'Nuevo' },
+    { path: '/documentos', title: 'Checklist de documentos', when: 'Cuando va a aplicar: escoge su situación y ve la lista exacta de papeles para tener listos.', msg: 'Esta es la lista de documentos que vas a necesitar. Márcalos a medida que los tengas:', tag: 'Nuevo' },
+    { path: '/costos-cierre', title: 'Costos de cierre', when: 'Ya tiene una casa en la mira: estimado del efectivo para cerrar, desglosado.', msg: 'Aquí puedes ver cuánto dinero necesitarías aprox. para cerrar tu casa:', tag: 'Nuevo' },
+    { path: '/herramientas', title: 'Todas las calculadoras', when: 'Para la bio de Instagram o tu firma de correo: una página con todas las herramientas.', msg: 'Te comparto nuestras calculadoras gratis para comprar con confianza:', tag: 'Nuevo' },
   ] },
   { key: 'first', title: 'Compradores de primera casa', sub: 'Del “¿califico?” al reporte de compra.', items: [
+    { path: '/rentar-o-comprar', title: '¿Rentar o comprar?', when: 'Para inquilinos: compara su renta con el pago de una casa y el patrimonio que acumularía.', msg: '¿Te has preguntado si te conviene más comprar que seguir rentando? Mira tus números aquí:', tag: 'Nuevo' },
+    { path: '/ayudas-inicial', title: 'Ayudas para el pago inicial', when: 'Cuando dice “no tengo para el inicial”: ve qué programas y ayudas podrían aplicarle.', msg: 'Hay programas que te ayudan con el pago inicial. Mira cuáles podrían aplicarte:', tag: 'Nuevo' },
+    { path: '/credito', title: 'Calculadora de crédito', when: 'Crédito bajo o justo: cuánto ahorraría al mes subiendo su puntaje y qué hacer.', msg: 'Mira cuánto te ahorrarías al mes subiendo tu crédito, y cómo hacerlo:', tag: 'Nuevo' },
+    { path: '/self-employed', title: 'Negocio propio / 1099', when: 'Emprendedores cuyos impuestos no muestran todo: califica con estados de cuenta.', msg: 'Si tienes negocio propio, puedes calificar con tus estados de cuenta. Calcula para cuánto te alcanza:', tag: 'Nuevo' },
     { path: '/analizador?tipo=home', title: 'Analizador: Casa para vivir', when: 'Ya vio una casa: le dice cuánto pagaría, cuánto necesita para cerrar y el precio máximo según su ingreso.', msg: 'Pon aquí el precio de la casa que te gusta y tu ingreso, y te dice si te queda cómoda:', tag: 'Analizador' },
     { path: '/analizador?tipo=hack', title: 'Analizador: Vive y renta (2-4 unidades)', when: 'Quiere comprar un dúplex o fourplex, vivir en una unidad y rentar las otras.', msg: 'Mira cuánto te ayudaría la renta de las otras unidades a pagar tu casa:', tag: 'Analizador' },
     { path: '/analizador?tipo=livein', title: 'Analizador: Remodela donde vives', when: 'Quiere comprar una casa para arreglar, vivir ahí y venderla con ganancia.', msg: 'Calcula cuánto podrías ganar arreglando la casa donde vas a vivir:', tag: 'Analizador' },
@@ -31,6 +39,7 @@ const GROUPS: G[] = [
     { path: '/analizador?tipo=flip', title: 'Analizador: Fix & Flip', when: 'Compra, remodela y vende: ganancia, retorno y cuánto efectivo necesita.', msg: 'Mira la ganancia estimada de tu flip antes de ofertar:', tag: 'Analizador' },
   ] },
   { key: 'owners', title: 'Clientes que ya tienen casa', sub: 'Para refinanciar y mantener la relación.', items: [
+    { path: '/equity', title: 'Equity de tu casa', when: 'Dueños de casa: cuánto patrimonio tienen y cuánto podrían sacar con cash-out o HELOC.', msg: 'Calcula cuánto vale tu patrimonio y cuánto dinero podrías sacar de tu casa:', tag: 'Nuevo' },
     { path: '/alerta-tasa', title: 'Alerta de tasa', when: 'Le avisamos cuando la tasa baje lo suficiente para que le convenga refinanciar.', msg: 'Déjame tus datos y te aviso cuando la tasa baje lo suficiente para que te convenga refinanciar:' },
   ] },
 ];

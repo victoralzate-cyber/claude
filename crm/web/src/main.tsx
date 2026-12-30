@@ -41,6 +41,15 @@ const Growth = lazy(() => import('./pages/Growth'));
 const Flyer = lazy(() => import('./pages/Flyer'));
 const Guide = lazy(() => import('./public/Guide'));
 const RateAlert = lazy(() => import('./public/RateAlert'));
+const DocsChecklist = lazy(() => import('./public/Tools').then((m) => ({ default: m.DocsChecklist })));
+const RentOrBuy = lazy(() => import('./public/Tools').then((m) => ({ default: m.RentOrBuy })));
+const DownPaymentHelp = lazy(() => import('./public/Tools').then((m) => ({ default: m.DownPaymentHelp })));
+const EquityCalc = lazy(() => import('./public/Tools').then((m) => ({ default: m.EquityCalc })));
+const CreditCalc = lazy(() => import('./public/Tools').then((m) => ({ default: m.CreditCalc })));
+const ClosingCosts = lazy(() => import('./public/Tools').then((m) => ({ default: m.ClosingCosts })));
+const SelfEmployed = lazy(() => import('./public/Tools').then((m) => ({ default: m.SelfEmployed })));
+const BusinessCard = lazy(() => import('./public/Tools').then((m) => ({ default: m.BusinessCard })));
+const ToolsIndex = lazy(() => import('./public/Tools').then((m) => ({ default: m.ToolsIndex })));
 const Referral = lazy(() => import('./public/Referral'));
 const Control = lazy(() => import('./pages/Control'));
 const Agenda = lazy(() => import('./pages/Agenda'));
@@ -132,6 +141,15 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/guia" element={<Guide />} />
                 <Route path="/guia/:slug" element={<Guide />} />
                 <Route path="/alerta-tasa" element={<RateAlert />} />
+                <Route path="/documentos" element={<DocsChecklist />} />
+                <Route path="/rentar-o-comprar" element={<RentOrBuy />} />
+                <Route path="/ayudas-inicial" element={<DownPaymentHelp />} />
+                <Route path="/equity" element={<EquityCalc />} />
+                <Route path="/credito" element={<CreditCalc />} />
+                <Route path="/costos-cierre" element={<ClosingCosts />} />
+                <Route path="/self-employed" element={<SelfEmployed />} />
+                <Route path="/tarjeta" element={<BusinessCard />} />
+                <Route path="/herramientas" element={<ToolsIndex />} />
                 <Route path="/ref/:code" element={<Referral />} />
                 <Route path="/encuesta/:ref" element={<Nps />} />
                 <Route path="/analizador" element={<Analyzer />} />
