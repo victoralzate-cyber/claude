@@ -9,7 +9,7 @@ import { riskyText } from '../compliance.js';
 import { createPublicLead, bookingRef } from './public.js';
 import {
   STEPS, HOME_STATUS, HOME_TYPES, STRATEGIES, EMPTY_HOME, normHome, homeById, homeBySlug, allHomes, freeSlug, slugify,
-  homesPage, HOMES_PAGE_DEFAULT, HOME_EXAMPLES, countStep, homeStats, renderCatalog, renderHome, renderStep, ALERT_HOME,
+  homesPage, HOMES_PAGE_DEFAULT, HOME_EXAMPLES, homesSections, HOMES_SECTIONS_DEFAULT, FACT_GROUPS, CONDITIONS, withExampleFacts, countStep, homeStats, renderCatalog, renderHome, renderStep, ALERT_HOME,
 } from '../homes.js';
 
 const EDITORS = requirePanel();
@@ -57,7 +57,8 @@ export function loadHomeExamples(who, { publish = false } = {}) {
       const name = `home-${id}-${Date.now().toString(36)}${i}.jpg`;
       saveImage(name, fs.readFileSync(file), 'image/jpeg', who); photos.push(name);
     });
-    db.prepare('UPDATE homes SET data = ?, active = ? WHERE id = ?').run(JSON.stringify(normHome({ ...e.data, photos })), publish && photos.length ? 1 : 0, id);
+    const full = normHome({ ...e.data, photos });
+    db.prepare('UPDATE homes SET data = ?, active = ? WHERE id = ?').run(JSON.stringify(withExampleFacts(full) || full), publish && photos.length ? 1 : 0, id);
     made++;
   }
   const page = homesPage();
@@ -90,8 +91,20 @@ export function seedHomesOnce() {
   } catch (e) { console.error('homes examples:', e.message); }
 }
 
+/** Once: examples published before facts existed get the illustrative facts (only empty fields are filled). */
+export function fillExampleFactsOnce() {
+  if (getSettings().homes_examples_facts) return;
+  setSetting('homes_examples_facts', new Date().toISOString());
+  try {
+    const up = db.prepare("UPDATE homes SET data = ?, updated_at = datetime('now') WHERE id = ?");
+    for (const r of db.prepare('SELECT id, data FROM homes').all()) { const d = withExampleFacts(JSON.parse(r.data || '{}')); if (d) up.run(JSON.stringify(d), r.id); }
+    invalidateSite();
+  } catch (e) { console.error('homes example facts:', e.message); }
+}
+
 export default async function homesRoutes(app) {
   seedHomesOnce();
+  fillExampleFactsOnce();
   // ---------- public: step visits and the pre-qualification form ----------
   app.post('/api/public/homes/:slug/visit', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } }, bodyLimit: 512 }, async (req) => {
     const h = homeBySlug(req.params.slug);
@@ -131,6 +144,7 @@ export default async function homesRoutes(app) {
   const list = () => allHomes().map((h) => ({ ...h, stats: homeStats(h.id) }));
   app.get('/api/site/homes', { preHandler: EDITORS }, async () => ({
     page: homesPage(), homes: list(), steps: STEPS, statuses: HOME_STATUS, types: HOME_TYPES, strategies: STRATEGIES, empty: EMPTY_HOME,
+    facts: FACT_GROUPS, conditions: Object.fromEntries(Object.entries(CONDITIONS).map(([k, v]) => [k, v[0]])), section_defaults: HOMES_SECTIONS_DEFAULT,
   }));
 
   app.put('/api/site/homes-page', { preHandler: EDITORS }, async (req) => {
@@ -139,6 +153,7 @@ export default async function homesRoutes(app) {
     const p = {
       on: !!b.on, hero: cur.hero, show_sold: b.show_sold !== false, alert_box: b.alert_box !== false,
       badge: t(b.badge, 40), title: t(b.title, 100), text: t(b.text, 300),
+      sections: homesSections(b.sections || cur.sections),
     };
     if (!p.title.es) p.title = HOMES_PAGE_DEFAULT.title;
     setSetting('homes_page', JSON.stringify(p));

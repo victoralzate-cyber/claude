@@ -66,3 +66,17 @@ test('homes: on the first start the examples are published once (catalog on, 4 l
     assert.equal(db.prepare('SELECT COUNT(*) n FROM homes WHERE active = 1').get().n, 0);
   } finally { process.env.HOMES_DEMO = '0'; }
 });
+
+test('homes: property page shows facts and the flip/rental numbers; cover sections render and can be turned off', async () => {
+  const { renderHome, renderCatalog, homeById, homesSections } = await import('../src/homes.js');
+  db.prepare('DELETE FROM homes').run();
+  const id = addHome('flip-prueba', { title: { es: 'Flip prueba' }, price: 185000, arv: 325000, rehab: 45000, rent: 2400, beds: 4, baths: 2, half_baths: 1, sqft: 2100, strategies: ['flip'], facts: { kitchen: 'Original' } });
+  const html = renderHome(homeById(id));
+  assert.match(html, /Datos y características/); assert.match(html, /hxNumsData/); assert.match(html, /Original/); assert.match(html, /2 \+ 1 ½/);
+  assert.match(html, /No es una oferta de crédito/);
+  db.prepare("INSERT INTO settings (key, value) VALUES ('homes_page', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+    .run(JSON.stringify({ on: true, sections: { ...homesSections({}), faq: { on: false } } }));
+  const cat = renderCatalog();
+  assert.match(cat, /class="hx-sec hx-why"/); assert.match(cat, /class="hx-sec hx-how"/); assert.doesNotMatch(cat, /class="hx-sec hx-faq"/);
+  assert.doesNotMatch(cat, /class="hx-sec hx-quote"/, 'no testimonial until a real one is written');
+});

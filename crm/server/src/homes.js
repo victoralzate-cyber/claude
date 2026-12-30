@@ -21,11 +21,22 @@ const json = (v, d) => { try { return v ? JSON.parse(v) : d; } catch { return d;
 const pair = (v) => ({ es: String(v?.es || ''), en: String(v?.en || '') });
 
 // ---------- data ----------
+/** Detail facts shown in "Datos y características" (short free text each). */
+export const FACT_GROUPS = [
+  { key: 'interior', es: 'Interior', en: 'Interior', fields: [['kitchen', 'Cocina', 'Kitchen'], ['appliances', 'Electrodomésticos', 'Appliances'], ['flooring', 'Pisos', 'Flooring'], ['laundry', 'Lavandería', 'Laundry'], ['basement', 'Sótano', 'Basement'], ['fireplace', 'Chimenea', 'Fireplace']] },
+  { key: 'systems', es: 'Clima y servicios', en: 'Climate & utilities', fields: [['cooling', 'Aire acondicionado', 'Cooling'], ['heating', 'Calefacción', 'Heating'], ['water', 'Agua / alcantarillado', 'Water / sewer']] },
+  { key: 'exterior', es: 'Exterior y estacionamiento', en: 'Exterior & parking', fields: [['parking', 'Estacionamiento', 'Parking'], ['exterior', 'Fachada', 'Exterior'], ['roof', 'Techo', 'Roof'], ['outdoor', 'Patio / jardín', 'Yard / outdoor'], ['pool', 'Piscina', 'Pool']] },
+  { key: 'building', es: 'Construcción', en: 'Construction', fields: [['foundation', 'Cimientos', 'Foundation'], ['construction', 'Materiales', 'Materials']] },
+];
+const FACT_KEYS = FACT_GROUPS.flatMap((g) => g.fields.map((f) => f[0]));
+export const CONDITIONS = { nueva: ['Nueva construcción', 'New construction'], remodelada: ['Remodelada', 'Renovated'], buena: ['Buen estado', 'Good condition'], trabajo: ['Necesita remodelación', 'Needs work'] };
+
 export const EMPTY_HOME = {
   title: { es: '', en: '' }, subtitle: { es: '', en: '' }, description: { es: '', en: '' }, features: { es: '', en: '' }, badge: { es: '', en: '' },
   price: null, type: 'casa', beds: null, baths: null, sqft: null, lot: null, year: null, units: null,
   street: '', city: '', state: 'FL', zip: '', show_address: false, strategies: ['vivir'],
   arv: null, rehab: null, rent: null, photos: [], video: '', listed_by: '',
+  half_baths: null, stories: null, garage: null, condition: '', hoa: null, tax: null, insurance: null, rehab_max: null, flip_days: null, facts: {},
   form_title: { es: '', en: '' }, form_text: { es: '', en: '' }, plan_text: { es: '', en: '' }, cita_text: { es: '', en: '' },
 };
 export function normHome(d = {}) {
@@ -39,6 +50,9 @@ export function normHome(d = {}) {
     show_address: !!d.show_address, strategies: (Array.isArray(d.strategies) ? d.strategies : []).filter((x) => STRATEGIES[x]).slice(0, 3),
     arv: n(d.arv), rehab: n(d.rehab), rent: n(d.rent), photos: (Array.isArray(d.photos) ? d.photos : []).filter((x) => /^home-[\w.-]+$/.test(x)).slice(0, 40),
     video: /^https:\/\/[^\s"'<>]+$/.test(String(d.video || '').trim()) ? String(d.video).trim().slice(0, 300) : '', listed_by: t(d.listed_by, 120),
+    half_baths: n(d.half_baths, 20), stories: n(d.stories, 99), garage: n(d.garage, 20), condition: CONDITIONS[d.condition] ? d.condition : '',
+    hoa: n(d.hoa), tax: n(d.tax), insurance: n(d.insurance), rehab_max: n(d.rehab_max), flip_days: n(d.flip_days, 720),
+    facts: Object.fromEntries(FACT_KEYS.map((k) => [k, t(d.facts?.[k], 140)]).filter(([, v]) => v)),
     form_title: p(d.form_title, 90), form_text: p(d.form_text, 400), plan_text: p(d.plan_text, 600), cita_text: p(d.cita_text, 400),
   };
 }
@@ -54,6 +68,58 @@ export function freeSlug(base, exceptId = 0) {
   return s;
 }
 
+const P2 = (es, en) => ({ es, en });
+/** Editable sections of the Homes cover page (Panel → Homes → Portada). Texts avoid rates, payments and down-payment amounts (Reg Z). */
+export const HOMES_SECTIONS_DEFAULT = {
+  why: { on: true, kicker: P2('Más que una propiedad', 'More than a property'), title: P2('Es el lugar donde tu familia va a crecer', 'It is where your family will grow'),
+    text: P2('Cada propiedad de este catálogo viene con algo que no encuentras en otras páginas: alguien que te explica cómo comprarla y te acompaña hasta que tengas las llaves en la mano.', 'Every property here comes with something other sites do not give you: someone who shows you how to buy it and walks with you until the keys are in your hand.'),
+    items: [
+      { icon: '🏡', t: P2('Tu casa, tu historia', 'Your home, your story'), x: P2('Deja de pagarle la renta a otro y empieza a construir patrimonio para los tuyos.', 'Stop paying someone else’s mortgage and start building wealth for your family.') },
+      { icon: '💼', t: P2('Un programa para tu situación', 'A program for your situation'), x: P2('Empleado W-2, negocio propio, 1099 o inversionista: hay un camino para ti.', 'W-2 employee, self-employed, 1099 or investor: there is a path for you.') },
+      { icon: '🤝', t: P2('En tu idioma, sin presión', 'In your language, no pressure'), x: P2('Te explicamos cada paso en español, claro y sin letra pequeña.', 'We explain every step clearly, in Spanish or English, with no fine print.') },
+    ] },
+  who: { on: true, kicker: P2('Elige tu camino', 'Choose your path'), title: P2('¿Qué quieres lograr con tu próxima propiedad?', 'What do you want your next property to do for you?'), text: P2('', ''),
+    items: [
+      { icon: '🔑', key: 'vivir', t: P2('Comprar para vivir', 'Buy a home to live in'), x: P2('Tu primera casa o una más grande para tu familia. Te mostramos los programas que te ayudan con la inicial y el cierre.', 'Your first home or a bigger one for your family. We show you programs that help with the down payment and closing.') },
+      { icon: '📈', key: 'renta', t: P2('Invertir para rentar', 'Invest to rent it out'), x: P2('Propiedades que se pagan solas con la renta. Calificas con el ingreso de la propiedad (DSCR), no con tus taxes.', 'Properties that pay for themselves with rent. Qualify with the property income (DSCR), not your tax returns.') },
+      { icon: '🔨', key: 'flip', t: P2('Remodelar y vender', 'Fix and flip'), x: P2('Oportunidades para comprar, remodelar y ganar. Financiamos la compra y la remodelación.', 'Opportunities to buy, renovate and profit. We finance the purchase and the rehab.') },
+    ] },
+  how: { on: true, kicker: P2('Paso a paso', 'Step by step'), title: P2('Así de fácil es dar el primer paso', 'Taking the first step is this easy'), text: P2('', ''),
+    items: [
+      { icon: '1', t: P2('Elige la que te enamora', 'Pick the one you love'), x: P2('Mira fotos, datos y números de cada propiedad.', 'See photos, facts and numbers for each property.') },
+      { icon: '2', t: P2('Precalifícate en 2 minutos', 'Pre-qualify in 2 minutes'), x: P2('5 preguntas rápidas, sin revisar tu crédito.', '5 quick questions, no credit check.') },
+      { icon: '3', t: P2('Recibe tu plan', 'Get your plan'), x: P2('Te decimos qué programa te conviene y qué necesitas.', 'We tell you which program fits and what you need.') },
+      { icon: '4', t: P2('Agenda y avanza', 'Book and move forward'), x: P2('Hablamos contigo y te acompañamos hasta el cierre.', 'We talk with you and walk with you to closing.') },
+    ] },
+  quote: { on: false, text: P2('', ''), name: '', role: P2('', '') },
+  faq: { on: true, kicker: P2('Preguntas frecuentes', 'FAQ'), title: P2('Lo que todos preguntan antes de comprar', 'What everyone asks before buying'), text: P2('', ''),
+    items: [
+      { t: P2('¿Precalificarme aquí afecta mi crédito?', 'Does pre-qualifying here affect my credit?'), x: P2('No. En este paso no revisamos tu crédito ni pedimos tu Seguro Social. Solo te hacemos unas preguntas para orientarte.', 'No. At this step we do not pull your credit or ask for your SSN. We only ask a few questions to guide you.') },
+      { t: P2('Tengo negocio propio, ¿puedo comprar?', 'I am self-employed, can I buy?'), x: P2('Sí. Hay programas que usan tus estados de cuenta bancarios en vez de tus taxes para calificar.', 'Yes. Some programs use your bank statements instead of your tax returns to qualify.') },
+      { t: P2('¿Necesito mucho dinero para la inicial?', 'Do I need a lot of money for the down payment?'), x: P2('No siempre. Existen programas con inicial reducida y programas locales de ayuda. Te decimos cuáles aplican para ti.', 'Not always. There are low down payment programs and local assistance programs. We tell you which ones apply to you.') },
+      { t: P2('¿Financian propiedades de inversión?', 'Do you finance investment properties?'), x: P2('Sí: DSCR para rentas largas y cortas, Fix & Flip, Bridge y compras a nombre de tu LLC.', 'Yes: DSCR for long and short-term rentals, fix & flip, bridge and purchases in your LLC.') },
+      { t: P2('¿Y si la casa que quiero no está en el catálogo?', 'What if the home I want is not listed?'), x: P2('Te ayudamos igual. Cuéntanos qué buscas y te avisamos cuando aparezca una así.', 'We still help. Tell us what you want and we will let you know when one comes up.') },
+    ] },
+  cta: { on: true, title: P2('Tu próxima propiedad puede estar a una conversación', 'Your next property may be one conversation away'), text: P2('Agenda una asesoría gratis y sal con un plan claro: cuánto puedes comprar, con qué programa y cuál es tu siguiente paso.', 'Book a free consultation and leave with a clear plan: how much you can buy, with which program and your next step.'), button: P2('Agenda tu asesoría gratis', 'Book your free consultation') },
+};
+const SEC_KEYS = Object.keys(HOMES_SECTIONS_DEFAULT);
+/** Sections as saved, falling back to the defaults for anything never saved. */
+export function homesSections(saved = {}) {
+  const t = (v, n) => String(v || '').trim().slice(0, n);
+  const pr = (v, d, n) => (v && typeof v === 'object' ? { es: t(v.es, n), en: t(v.en, n) } : d);
+  const out = {};
+  for (const k of SEC_KEYS) {
+    const d = HOMES_SECTIONS_DEFAULT[k]; const v = saved?.[k];
+    if (!v || typeof v !== 'object') { out[k] = d; continue; }
+    const o = { on: v.on !== undefined ? !!v.on : d.on };
+    for (const f of ['kicker', 'title', 'text', 'button', 'role']) if (f in d) o[f] = pr(v[f], d[f], f === 'text' ? 600 : 140);
+    if ('name' in d) o.name = t(v.name, 80);
+    if (d.items) o.items = (Array.isArray(v.items) ? v.items : d.items).slice(0, 8).map((it) => ({ icon: t(it?.icon, 4), ...(it?.key ? { key: STRATEGIES[it.key] ? it.key : '' } : {}), t: pr(it?.t, P2('', ''), 120), x: pr(it?.x, P2('', ''), 600) })).filter((it) => it.t.es);
+    out[k] = o;
+  }
+  return out;
+}
+
 // ---------- catalog page settings ----------
 export const HOMES_PAGE_DEFAULT = {
   on: false, hero: '', show_sold: true, alert_box: true,
@@ -63,7 +129,7 @@ export const HOMES_PAGE_DEFAULT = {
 };
 export function homesPage() {
   const s = json(getSettings().homes_page, {});
-  return { ...HOMES_PAGE_DEFAULT, ...s, badge: pair(s.badge || HOMES_PAGE_DEFAULT.badge), title: pair(s.title || HOMES_PAGE_DEFAULT.title), text: pair(s.text || HOMES_PAGE_DEFAULT.text) };
+  return { ...HOMES_PAGE_DEFAULT, ...s, sections: homesSections(s.sections), badge: pair(s.badge || HOMES_PAGE_DEFAULT.badge), title: pair(s.title || HOMES_PAGE_DEFAULT.title), text: pair(s.text || HOMES_PAGE_DEFAULT.text) };
 }
 
 // ---------- stats ----------
@@ -132,16 +198,30 @@ function card(h) {
 <div class="hx-card-img">${cover ? `<img src="${img(cover)}" alt="${esc(d.title.es)}" loading="lazy">` : '<div class="hx-noimg">🏠</div>'}
 <span class="hx-tag hx-tag-${h.status}">${L(...statusLabel[h.status])}</span>${d.badge.es && !sold ? `<span class="hx-badge">${LP(d.badge)}</span>` : ''}${d.photos.length > 1 ? `<span class="hx-count">📷 ${d.photos.length}</span>` : ''}</div>
 <div class="hx-card-body"><p class="hx-price">${money(d.price) || L('Precio a consultar', 'Price on request')}</p>
-<h3>${LP(d.title)}</h3><p class="hx-place">📍 ${esc(place(d) || '—')}</p>
+<h3>${LP(d.title)}</h3>${place(d) ? `<p class="hx-place">📍 ${esc(place(d))}</p>` : ''}
 <p class="hx-facts">${facts(d).join('<i>·</i>')}</p>
 <div class="hx-chips">${d.strategies.map((x) => `<span>${L(...stratLabel[x])}</span>`).join('')}</div>
 ${d.listed_by ? `<p class="hx-courtesy">${L('Cortesía de', 'Courtesy of')} ${esc(d.listed_by)}</p>` : ''}</div></a>`;
+}
+
+const secHead = (S) => `${S.kicker?.es ? `<p class="hx-eyebrow">${LP(S.kicker)}</p>` : ''}<h2>${LP(S.title)}</h2>${S.text?.es ? `<p class="hx-sec-lead">${LP(S.text)}</p>` : ''}`;
+function coverSections(P, homes) {
+  const S = P.sections; const st = getSettings(); const out = { top: '', bottom: '' };
+  const wa = (st.site_whatsapp || st.site_phone || st.company_phone || '').replace(/\D/g, '');
+  if (S.why.on) out.top += `<section class="hx-sec hx-why"><div class="hx-wrap">${secHead(S.why)}<div class="hx-cards3">${S.why.items.map((it) => `<div class="hx-card3"><span class="hx-ico">${esc(it.icon)}</span><h3>${LP(it.t)}</h3><p>${LP(it.x)}</p></div>`).join('')}</div></div></section>`;
+  if (S.who.on) out.bottom += `<section class="hx-sec hx-who"><div class="hx-wrap">${secHead(S.who)}<div class="hx-cards3">${S.who.items.map((it) => { const n = it.key ? homes.filter((h) => h.data.strategies.includes(it.key)).length : 0; return `<a class="hx-path" href="/web/homes${it.key ? `?e=${it.key}` : ''}#hxGrid" data-strat="${it.key || ''}"><span class="hx-ico">${esc(it.icon)}</span><h3>${LP(it.t)}</h3><p>${LP(it.x)}</p><b>${n ? `${n} ${L(n > 1 ? 'propiedades' : 'propiedad', n > 1 ? 'properties' : 'property')} →` : L('Ver propiedades →', 'See properties →')}</b></a>`; }).join('')}</div></div></section>`;
+  if (S.how.on) out.bottom += `<section class="hx-sec hx-how"><div class="hx-wrap">${secHead(S.how)}<ol class="hx-steps4">${S.how.items.map((it, i) => `<li><i>${esc(it.icon || String(i + 1))}</i><h3>${LP(it.t)}</h3><p>${LP(it.x)}</p></li>`).join('')}</ol></div></section>`;
+  if (S.quote.on && S.quote.text.es) out.bottom += `<section class="hx-sec hx-quote"><div class="hx-wrap"><blockquote><p>“${LP(S.quote.text)}”</p>${S.quote.name ? `<cite>${esc(S.quote.name)}${S.quote.role.es ? ` · ${LP(S.quote.role)}` : ''}</cite>` : ''}</blockquote></div></section>`;
+  if (S.faq.on && S.faq.items.length) out.bottom += `<section class="hx-sec hx-faq"><div class="hx-wrap hx-narrow">${secHead(S.faq)}${S.faq.items.map((it) => `<details><summary>${LP(it.t)}</summary><p>${LP(it.x)}</p></details>`).join('')}</div></section>`;
+  if (S.cta.on) out.bottom += `<section class="hx-sec hx-cta"><div class="hx-wrap"><h2>${LP(S.cta.title)}</h2>${S.cta.text.es ? `<p>${LP(S.cta.text)}</p>` : ''}<div class="hx-cta-b"><a class="hx-btn hx-btn-gold" href="/agendar?from=web-homes" data-ev="booking">${LP(S.cta.button)}</a>${wa ? `<a class="hx-btn hx-btn-line" href="https://wa.me/1${wa.slice(-10)}" target="_blank" rel="noopener" data-ev="whatsapp">💬 WhatsApp</a>` : ''}</div></div></section>`;
+  return out;
 }
 
 export function renderCatalog() {
   const P = homesPage(); const b = brand();
   const homes = allHomes().filter((h) => h.active && (P.show_sold || h.status === 'available'));
   const cities = [...new Set(homes.map((h) => h.data.city).filter(Boolean))].sort();
+  const X = coverSections(P, homes);
   const body = `<section class="hx-hero"${P.hero ? ` style="--hx-hero:url('${esc(P.hero)}')"` : ''}><div class="hx-wrap">
 <p class="hx-kicker">${LP(P.badge)}</p><h1>${LP(P.title)}</h1><p class="hx-lead">${LP(P.text)}</p>
 <div class="hx-search"><input id="hxQ" type="search" placeholder="Ciudad, zona o código postal" data-ph-en="City, area or ZIP code" aria-label="Buscar">
@@ -149,6 +229,7 @@ export function renderCatalog() {
 <button id="hxGo" class="hx-btn">${L('Buscar', 'Search')}</button></div>
 <div class="hx-stats"><span><b>${homes.filter((h) => h.status === 'available').length}</b> ${L('disponibles', 'available')}</span><span><b>${cities.length}</b> ${L('ciudades', 'cities')}</span><span>✓ ${L('Te ayudamos con el préstamo', 'We help with the loan')}</span></div>
 </div></section>
+${X.top}
 <section class="hx-wrap hx-list">
 <div class="hx-filters">
 <select id="hxType" aria-label="Tipo"><option value="">${'Tipo de propiedad'}</option>${Object.entries(typeLabel).map(([k, v]) => `<option value="${k}" data-en="${v[1]}">${v[0]}</option>`).join('')}</select>
@@ -160,11 +241,63 @@ export function renderCatalog() {
 <div class="hx-empty" id="hxEmpty"${homes.length ? ' hidden' : ''}><p>🏡</p><h3>${L('Pronto tendremos nuevas propiedades', 'New properties coming soon')}</h3><p>${L('Déjanos tus datos y te avisamos primero.', 'Leave your info and we will let you know first.')}</p></div>
 </section>
 ${P.alert_box ? `<section class="hx-alert"><div class="hx-wrap hx-alert-in"><div><h2>${L('¿No ves la que buscas?', 'Not seeing the right one?')}</h2><p>${L(`Cuéntanos qué buscas y te avisamos cuando llegue una propiedad así. Además te decimos cuánto puedes comprar, sin afectar tu crédito.`, 'Tell us what you are looking for and we will let you know when one comes in. We also tell you how much you can buy, with no credit impact.')}</p></div>
-<a class="hx-btn hx-btn-gold" href="/web/homes/avisame/precalifica">${L('Avísame de propiedades', 'Alert me')}</a></div></section>` : ''}`;
+<a class="hx-btn hx-btn-gold" href="/web/homes/avisame/precalifica">${L('Avísame de propiedades', 'Alert me')}</a></div></section>` : ''}
+${X.bottom}`;
   return shell({ title: `Homes · ${b.company}`, desc: P.text.es, image: P.hero || (homes[0]?.data.photos[0] && img(homes[0].data.photos[0])), body });
 }
 
 const stepsBar = (slug, at) => `<ol class="hx-steps">${[['Propiedad', 'Property'], ['Precalifícate', 'Pre-qualify'], ['Tu plan', 'Your plan'], ['Cita', 'Appointment']].map((t, i) => `<li class="${i < at ? 'done' : i === at ? 'on' : ''}"><i>${i < at ? '✓' : i + 1}</i>${L(...t)}</li>`).join('')}</ol>`;
+
+const num = (v) => Number(v).toLocaleString('en-US');
+const bathsText = (d) => (d.baths == null ? null : `${num(d.baths)}${d.half_baths ? ` + ${d.half_baths} ½` : ''}`);
+/** Headline numbers under the title. */
+function factsBig(d) {
+  const items = [
+    d.price != null && [L('Precio', 'Price'), money(d.price)],
+    d.beds != null && [L('Habitaciones', 'Beds'), d.beds],
+    d.baths != null && [L('Baños', 'Baths'), bathsText(d)],
+    d.sqft && [L('Pies²', 'Sq ft'), num(d.sqft)],
+    d.price && d.sqft && [L('Precio por pie²', 'Price / sq ft'), money(d.price / d.sqft)],
+    d.year && [L('Año', 'Built'), d.year],
+    [L('Tipo', 'Type'), L(...typeLabel[d.type])],
+    d.condition && [L('Condición', 'Condition'), L(...CONDITIONS[d.condition])],
+  ].filter(Boolean);
+  return `<ul class="hx-facts-big">${items.map(([k, v]) => `<li><small>${k}</small><b>${v}</b></li>`).join('')}</ul>`;
+}
+/** "Datos y características": everything the team filled in, grouped. */
+function detailsBox(d) {
+  const row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+  const general = [
+    [L('Tipo', 'Type'), L(...typeLabel[d.type])], d.condition && [L('Condición', 'Condition'), L(...CONDITIONS[d.condition])],
+    d.beds != null && [L('Habitaciones', 'Bedrooms'), d.beds], d.baths != null && [L('Baños completos', 'Full baths'), num(d.baths)],
+    d.half_baths && [L('Medios baños', 'Half baths'), d.half_baths], d.sqft && [L('Área interior', 'Living area'), `${num(d.sqft)} ${L('pies²', 'sq ft')} (${num(Math.round(d.sqft * 0.0929))} m²)`],
+    d.lot && [L('Lote', 'Lot'), `${num(d.lot)} ${L('pies²', 'sq ft')}${d.lot >= 21780 ? ` (${(d.lot / 43560).toFixed(2)} ${L('acres', 'acres')})` : ''}`],
+    d.year && [L('Año de construcción', 'Year built'), d.year], d.stories && [L('Niveles', 'Stories'), d.stories],
+    d.garage && [L('Garaje', 'Garage'), `${d.garage} ${L(d.garage > 1 ? 'espacios' : 'espacio', d.garage > 1 ? 'spaces' : 'space')}`], d.units && [L('Unidades', 'Units'), d.units],
+  ].filter(Boolean);
+  const money3 = [d.hoa && [L('HOA', 'HOA'), `${money(d.hoa)}${L('/mes', '/mo')}`], d.tax && [L('Impuesto a la propiedad', 'Property tax'), `${money(d.tax)}${L('/año', '/yr')}`], d.insurance && [L('Seguro estimado', 'Est. insurance'), `${money(d.insurance)}${L('/año', '/yr')}`]].filter(Boolean);
+  const groups = [{ es: 'General', en: 'Overview', rows: general }];
+  for (const g of FACT_GROUPS) {
+    const rows = g.fields.filter(([k]) => d.facts?.[k]).map(([k, es, en]) => [L(es, en), esc(d.facts[k])]);
+    if (rows.length) groups.push({ es: g.es, en: g.en, rows });
+  }
+  if (money3.length) groups.push({ es: 'Costos de la propiedad', en: 'Property costs', rows: money3 });
+  return `<section class="hx-box"><h2>${L('Datos y características', 'Facts & features')}</h2><div class="hx-dgrid">${groups.map((g) => `<div class="hx-dgroup"><h3>${L(g.es, g.en)}</h3><dl>${g.rows.map(([k, v]) => row(k, v)).join('')}</dl></div>`).join('')}</div></section>`;
+}
+/** "Los números": live flip / rental estimate that the visitor can change (homes.js does the math). */
+function numbersBox(d) {
+  const flip = d.price && d.arv; const rent = d.price && d.rent;
+  if (!flip && !rent) return '';
+  const first = flip && (d.strategies.includes('flip') || !rent) ? 'flip' : 'rent';
+  const data = { price: d.price, arv: d.arv, rehab: d.rehab || 0, rehab_max: d.rehab_max || 0, rent: d.rent || 0, tax: d.tax || Math.round(d.price * 0.012), tax_est: !d.tax, insurance: d.insurance || 1800, ins_est: !d.insurance, hoa: d.hoa || 0, days: d.flip_days || 120, first, flip: !!flip, rental: !!rent };
+  const tabs = flip && rent ? `<div class="hx-tabs" role="tablist"><button type="button" role="tab" data-tab="flip">Flip</button><button type="button" role="tab" data-tab="rent">${L('Renta', 'Rental')}</button></div>` : '';
+  return `<section class="hx-box hx-nums" id="hxNums"><div class="hx-nums-h"><h2>${L('Los números', 'The numbers')}</h2>${tabs}</div>
+<div class="hx-nums-rows" aria-live="polite"></div>
+<button type="button" class="hx-btn hx-btn-line wide hx-nums-edit">${L('Cambiar los números', 'Change the numbers')}</button>
+<div class="hx-nums-form" hidden></div>
+<p class="hx-note">${L('Cálculo ilustrativo para inversión, con supuestos que puedes cambiar. No es una oferta de crédito ni un compromiso de préstamo: la tasa, los puntos y los términos reales dependen de la aprobación y de la propiedad.', 'Illustrative investment estimate with assumptions you can change. Not an offer of credit or a loan commitment: actual rate, points and terms depend on approval and the property.')} <a href="/web/homes/${'${slug}'}/precalifica" data-ev="apply">${L('Pide tus números reales', 'Get your real numbers')} →</a></p>
+<script type="application/json" id="hxNumsData">${JSON.stringify(data)}</script></section>`;
+}
 
 export function renderHome(h) {
   const d = h.data; const sold = h.status !== 'available';
@@ -179,13 +312,14 @@ export function renderHome(h) {
 <a class="hx-back" href="/web/homes">← ${L('Ver todas las propiedades', 'See all properties')}</a>
 <section class="hx-gallery n${Math.min(5, Math.max(1, photos.length))}">${photos.length ? photos.slice(0, 5).map((p, i) => `<button class="hx-ph${i === 0 ? ' big' : ''}" data-i="${i}" aria-label="Ver foto ${i + 1}"><img src="${img(p)}" alt="" ${i ? 'loading="lazy"' : ''}>${i === 4 && photos.length > 5 ? `<span>+${photos.length - 5}</span>` : ''}</button>`).join('') : '<div class="hx-noimg big">🏠</div>'}</section>
 <div class="hx-cols"><div>
-<div class="hx-head"><span class="hx-tag hx-tag-${h.status}">${L(...statusLabel[h.status])}</span>${d.badge.es && !sold ? `<span class="hx-badge">${LP(d.badge)}</span>` : ''}
+<div class="hx-head"><span class="hx-tag hx-tag-${h.status}">${L(...statusLabel[h.status])}</span>${d.sample ? ` <span class="hx-sample">${L('Datos de ejemplo', 'Sample data')}</span>` : ''}${d.badge.es && !sold ? `<span class="hx-badge">${LP(d.badge)}</span>` : ''}
 <h1>${LP(d.title)}</h1>${d.subtitle.es ? `<p class="hx-sub">${LP(d.subtitle)}</p>` : ''}
-<p class="hx-place">📍 ${esc(place(d))}${place(d) ? ` · <a href="${maps}" target="_blank" rel="noopener">${L('Ver en el mapa', 'View on map')}</a>` : ''}</p></div>
-<ul class="hx-facts-big">${[d.price != null && [L('Precio', 'Price'), money(d.price)], d.beds != null && [L('Habitaciones', 'Bedrooms'), d.beds], d.baths != null && [L('Baños', 'Bathrooms'), d.baths], d.sqft && [L('Pies²', 'Sq ft'), d.sqft.toLocaleString('en-US')], d.units && [L('Unidades', 'Units'), d.units], d.year && [L('Año', 'Year built'), d.year], d.lot && [L('Lote (pies²)', 'Lot (sq ft)'), d.lot.toLocaleString('en-US')], [L('Tipo', 'Type'), L(...typeLabel[d.type])]].filter(Boolean).map(([k, v]) => `<li><small>${k}</small><b>${v}</b></li>`).join('')}</ul>
+${place(d) ? `<p class="hx-place">📍 ${esc(place(d))} · <a href="${maps}" target="_blank" rel="noopener">${L('Ver en el mapa', 'View on map')}</a></p>` : ''}</div>
+${factsBig(d)}
 ${d.description.es ? `<section class="hx-box"><h2>${L('Sobre la propiedad', 'About this property')}</h2>${L(para(d.description.es), d.description.en && para(d.description.en))}</section>` : ''}
 ${feats.length ? `<section class="hx-box"><h2>${L('Lo que más gusta', 'Highlights')}</h2><ul class="hx-feats">${L(feats.map((f) => `<li>${esc(f)}</li>`).join(''), featsEn.length ? featsEn.map((f) => `<li>${esc(f)}</li>`).join('') : '')}</ul></section>` : ''}
-${inv.length ? `<section class="hx-box"><h2>${L('Números para inversionistas', 'Investor numbers')}</h2><ul class="hx-inv">${inv.map(([k, v]) => `<li><small>${k}</small><b>${v}</b></li>`).join('')}</ul><p class="hx-note">${L('Estimados, no garantizados. Haz tu propio análisis.', 'Estimates, not guaranteed. Do your own analysis.')} <a href="/analizador?from=web-homes">${L('Analizar esta inversión', 'Analyze this deal')} →</a></p></section>` : ''}
+${detailsBox(d)}
+${numbersBox(d).replace('${slug}', h.slug) || (inv.length ? `<section class="hx-box"><h2>${L('Números para inversionistas', 'Investor numbers')}</h2><ul class="hx-inv">${inv.map(([k, v]) => `<li><small>${k}</small><b>${v}</b></li>`).join('')}</ul><p class="hx-note">${L('Estimados, no garantizados. Haz tu propio análisis.', 'Estimates, not guaranteed. Do your own analysis.')}</p></section>` : '')}
 ${d.video ? `<p><a class="hx-btn hx-btn-line" href="${esc(d.video)}" target="_blank" rel="noopener">▶ ${L('Ver video de la propiedad', 'Watch the property video')}</a></p>` : ''}
 ${d.listed_by ? `<p class="hx-courtesy">${L('Cortesía de', 'Courtesy of')} ${esc(d.listed_by)}</p>` : ''}
 </div><aside class="hx-side"><div class="hx-side-box">
@@ -290,3 +424,25 @@ export const HOME_EXAMPLES = [
     description: ex('Casa de dos pisos con buena estructura y pisos de madera, ideal para inversionistas que buscan remodelar y vender o rentar. Financiamos la compra y la remodelación.', 'Two-story home with good bones and hardwood floors, ideal for investors looking to renovate and sell or rent. We can finance the purchase and the rehab.'),
     features: ex('Pisos de madera\nLote amplio con árboles\nIdeal para Fix & Flip o BRRRR', 'Hardwood floors\nLarge wooded lot\nGreat for fix & flip or BRRRR') } },
 ];
+
+/** Illustrative facts and numbers for the examples: shown with a "Datos de ejemplo" tag until the team saves the property. */
+export const HOME_EXAMPLE_FACTS = {
+  'Casa de 2 pisos totalmente remodelada': { price: 389000, beds: 4, baths: 2, half_baths: 1, sqft: 2350, lot: 21000, year: 1978, stories: 2, condition: 'remodelada', tax: 3900, insurance: 2100, rent: 2650,
+    facts: { kitchen: 'Gabinetes blancos, cuarzo y grifería dorada', appliances: 'Acero inoxidable', flooring: 'Vinil de lujo (LVP)', fireplace: 'Eléctrica empotrada en el salón', laundry: 'Cuarto de lavado', cooling: 'Central', heating: 'Central', exterior: 'Ladrillo pintado', roof: 'Shingle nuevo', parking: 'Entrada para 3 autos' } },
+  'Casa de una planta estilo moderno con carport': { price: 315000, beds: 3, baths: 2, sqft: 1450, lot: 17400, year: 1965, stories: 1, condition: 'remodelada', tax: 2900, insurance: 1800, rent: 2150,
+    facts: { kitchen: 'Remodelada', flooring: 'Madera', cooling: 'Central', heating: 'Central', parking: 'Carport para 2 autos', exterior: 'Ladrillo pintado de blanco', roof: 'Shingle', outdoor: 'Jardín amplio y taller de madera' } },
+  'Nueva construcción de diseño moderno': { price: 449000, beds: 4, baths: 3, sqft: 2600, lot: 6500, year: 2025, stories: 2, garage: 2, condition: 'nueva', tax: 4600, insurance: 2300,
+    facts: { kitchen: 'Isla de cuarzo, gabinetes blancos y luces bajo los gabinetes', appliances: 'Acero inoxidable', flooring: 'LVP y cerámica en los baños', cooling: 'Central, alta eficiencia', heating: 'Bomba de calor', exterior: 'Fibrocemento y madera', outdoor: 'Balcón al frente', parking: 'Garaje para 2 autos' } },
+  'Oportunidad para remodelar (Fix & Flip)': { price: 185000, arv: 325000, rehab: 45000, rehab_max: 65000, flip_days: 150, beds: 4, baths: 2, half_baths: 1, sqft: 2100, lot: 30000, year: 1986, stories: 2, condition: 'trabajo', tax: 2400, insurance: 1800, rent: 2400,
+    facts: { kitchen: 'Original, para remodelar', flooring: 'Madera (necesita pulido)', cooling: 'Central (revisar)', roof: 'Revisar en la inspección', exterior: 'Ladrillo y siding', outdoor: 'Lote amplio con árboles' } },
+};
+/** Fills only the empty fields of an example property; returns the new data, or null when nothing changed. */
+export function withExampleFacts(d) {
+  const x = HOME_EXAMPLE_FACTS[d?.title?.es]; if (!x) return null;
+  const out = { ...d }; let changed = false;
+  for (const [k, v] of Object.entries(x)) {
+    if (k === 'facts') { const f = { ...(d.facts || {}) }; for (const [fk, fv] of Object.entries(v)) if (!f[fk]) { f[fk] = fv; changed = true; } out.facts = f; }
+    else if (d[k] == null || d[k] === '') { out[k] = v; changed = true; }
+  }
+  return changed ? { ...normHome(out), sample: true } : null;
+}

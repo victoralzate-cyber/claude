@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { AlertTriangle, ArrowLeft, ArrowRight, Copy, CopyPlus, ExternalLink, Home, ImagePlus, Pencil, Plus, Save, Star, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, Copy, CopyPlus, ExternalLink, Home, ImagePlus, Pencil, Plus, RotateCcw, Save, Star, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { Badge, Button, Card, CardHeader, Field, Input, PageLoader, Select, Switch, Textarea, copyText, useConfirm, useToast } from '../components/ui';
 import { Hint } from './extras';
@@ -13,12 +13,18 @@ type HomeData = {
   title: Pair; subtitle: Pair; description: Pair; features: Pair; badge: Pair; price: number | null; type: string; beds: number | null; baths: number | null;
   sqft: number | null; lot: number | null; year: number | null; units: number | null; street: string; city: string; state: string; zip: string; show_address: boolean;
   strategies: string[]; arv: number | null; rehab: number | null; rent: number | null; photos: string[]; video: string; listed_by: string;
+  half_baths: number | null; stories: number | null; garage: number | null; condition: string; hoa: number | null; tax: number | null; insurance: number | null; rehab_max: number | null; flip_days: number | null; facts: Record<string, string>;
   form_title: Pair; form_text: Pair; plan_text: Pair; cita_text: Pair;
 };
 type HomeRow = { id: number; slug: string; status: 'available' | 'pending' | 'sold'; active: boolean; data: HomeData; stats: Record<string, number>; created_by?: string; updated_at: string };
-type PageCfg = { on: boolean; hero: string; show_sold: boolean; alert_box: boolean; badge: Pair; title: Pair; text: Pair };
-type Data = { page: PageCfg; homes: HomeRow[]; steps: { key: string; name: string; path: string }[]; statuses: Record<string, string>; types: Record<string, string>; strategies: Record<string, string> };
+type SecItem = { icon: string; key?: string; t: Pair; x: Pair };
+type Sec = { on: boolean; kicker?: Pair; title?: Pair; text?: Pair; button?: Pair; role?: Pair; name?: string; items?: SecItem[] };
+type Sections = Record<'why' | 'who' | 'how' | 'quote' | 'faq' | 'cta', Sec>;
+type FactGroup = { key: string; es: string; fields: [string, string, string][] };
+type PageCfg = { on: boolean; hero: string; show_sold: boolean; alert_box: boolean; badge: Pair; title: Pair; text: Pair; sections: Sections };
+type Data = { page: PageCfg; homes: HomeRow[]; steps: { key: string; name: string; path: string }[]; statuses: Record<string, string>; types: Record<string, string>; strategies: Record<string, string>; facts: FactGroup[]; conditions: Record<string, string>; section_defaults: Sections };
 
+const FACT_HINT: Record<string, string> = { kitchen: 'Isla de cuarzo, gabinetes blancos', appliances: 'Estufa, refrigerador, lavaplatos', flooring: 'Madera y cerámica', laundry: 'Cuarto de lavado', basement: 'Terminado', fireplace: 'Eléctrica en la sala', cooling: 'Central', heating: 'Gas, forzado', water: 'Público', parking: 'Carport para 2 autos', exterior: 'Ladrillo', roof: 'Shingle, nuevo 2024', outdoor: 'Patio trasero amplio', pool: 'No', foundation: 'Crawl space', construction: 'Ladrillo y madera' };
 const money = (n: number | null) => (n == null ? 'Sin precio' : '$' + Math.round(n).toLocaleString('en-US'));
 const img = (n: string) => `/web/assets/img/${n}`;
 
@@ -251,6 +257,13 @@ function Editor({ home, data, onClose, onSaved }: { home: HomeRow; data: Data; o
               <Field label="Lote (pies²)"><Input type="number" min={0} value={d.lot ?? ''} onChange={num('lot')} /></Field>
               <Field label="Año de construcción"><Input type="number" min={1800} max={2100} value={d.year ?? ''} onChange={num('year')} /></Field>
               {d.type === 'multifamily' && <Field label="Unidades"><Input type="number" min={2} value={d.units ?? ''} onChange={num('units')} /></Field>}
+              <Field label="Medios baños"><Input type="number" min={0} value={d.half_baths ?? ''} onChange={num('half_baths')} /></Field>
+              <Field label="Niveles / pisos"><Input type="number" min={1} value={d.stories ?? ''} onChange={num('stories')} /></Field>
+              <Field label="Garaje (espacios)"><Input type="number" min={0} value={d.garage ?? ''} onChange={num('garage')} /></Field>
+              <Field label="Condición"><Select value={d.condition || ''} onChange={(e) => set({ condition: e.target.value })}><option value="">Sin indicar</option>{Object.entries(data.conditions).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+              <Field label="HOA al mes (USD)"><Input type="number" min={0} value={d.hoa ?? ''} onChange={num('hoa')} /></Field>
+              <Field label="Impuesto anual (USD)"><Input type="number" min={0} value={d.tax ?? ''} onChange={num('tax')} /></Field>
+              <Field label="Seguro anual (USD)"><Input type="number" min={0} value={d.insurance ?? ''} onChange={num('insurance')} /></Field>
             </div>
             <div className="px-5 pb-5">
               <p className="mb-1.5 text-[13px] font-medium text-stone-700">Ideal para</p>
@@ -259,13 +272,29 @@ function Editor({ home, data, onClose, onSaved }: { home: HomeRow; data: Data; o
             </div>
           </Card>
 
+          <Card>
+            <CardHeader title="Características (cocina, pisos, clima, estacionamiento…)" subtitle="Escribe solo lo que aplica; lo vacío no se muestra. Aparece en “Datos y características” de la propiedad." />
+            <div className="space-y-5 px-5 pb-5">
+              {data.facts.map((g) => (
+                <div key={g.key}>
+                  <p className="mb-2 text-xs font-bold tracking-wider text-gold-700 uppercase">{g.es}</p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {g.fields.map(([k, label]) => <Field key={k} label={label}><Input maxLength={140} value={d.facts?.[k] || ''} onChange={(e) => set({ facts: { ...(d.facts || {}), [k]: e.target.value } })} placeholder={FACT_HINT[k] || ''} /></Field>)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+
           {invest && (
             <Card>
-              <CardHeader title="Números para inversionistas (opcional)" subtitle="Se muestran como estimados, con un enlace al Analizador de inversión." />
+              <CardHeader title="Números para inversionistas (opcional)" subtitle="Con precio + ARV aparece la calculadora “Los números” en modo Flip; con precio + renta, en modo Renta. El visitante puede cambiar los supuestos." />
               <div className="grid gap-4 px-5 pb-5 sm:grid-cols-3">
-                <Field label="ARV estimado"><Input type="number" min={0} value={d.arv ?? ''} onChange={num('arv')} /></Field>
-                <Field label="Remodelación estimada"><Input type="number" min={0} value={d.rehab ?? ''} onChange={num('rehab')} /></Field>
+                <Field label="ARV estimado (valor después de remodelar)"><Input type="number" min={0} value={d.arv ?? ''} onChange={num('arv')} /></Field>
+                <Field label="Remodelación desde"><Input type="number" min={0} value={d.rehab ?? ''} onChange={num('rehab')} /></Field>
+                <Field label="Remodelación hasta (opcional)"><Input type="number" min={0} value={d.rehab_max ?? ''} onChange={num('rehab_max')} /></Field>
                 <Field label="Renta mensual estimada"><Input type="number" min={0} value={d.rent ?? ''} onChange={num('rent')} /></Field>
+                <Field label="Días del flip (compra a venta)"><Input type="number" min={15} value={d.flip_days ?? ''} onChange={num('flip_days')} placeholder="120" /></Field>
               </div>
             </Card>
           )}
@@ -320,6 +349,87 @@ function Editor({ home, data, onClose, onSaved }: { home: HomeRow; data: Data; o
   );
 }
 
+const SEC_META: { key: keyof Sections; name: string; hint: string; head?: boolean; items?: 'cards' | 'paths' | 'steps' | 'faq'; quote?: boolean; cta?: boolean }[] = [
+  { key: 'why', name: 'Por qué con nosotros', hint: 'Debajo de la portada: el mensaje emocional y 3 tarjetas.', head: true, items: 'cards' },
+  { key: 'who', name: 'Elige tu camino', hint: 'Debajo del catálogo: cada tarjeta filtra las propiedades por estrategia.', head: true, items: 'paths' },
+  { key: 'how', name: 'Cómo funciona', hint: 'Los pasos para comprar, en fondo azul.', head: true, items: 'steps' },
+  { key: 'quote', name: 'Testimonio', hint: 'Usa solo testimonios reales, con permiso de la persona.', quote: true },
+  { key: 'faq', name: 'Preguntas frecuentes', hint: 'Se abren y cierran con un clic.', head: true, items: 'faq' },
+  { key: 'cta', name: 'Llamado final', hint: 'Cierre de la página con botón para agendar y WhatsApp.', cta: true },
+];
+function SectionsEditor({ value, defaults, strategies, lang, setLang, onChange }: { value: Sections; defaults: Sections; strategies: Record<string, string>; lang: 'es' | 'en'; setLang: (l: 'es' | 'en') => void; onChange: (v: Sections) => void }) {
+  const [open, setOpen] = useState<keyof Sections | null>('why');
+  const E: Pair = { es: '', en: '' };
+  const put = (k: keyof Sections, patch: Partial<Sec>) => onChange({ ...value, [k]: { ...value[k], ...patch } });
+  return (
+    <Card>
+      <CardHeader title="Secciones de la página" subtitle="Enciende, apaga y edita cada bloque. Los textos vienen listos; cámbialos a tu estilo." action={<LangTabs lang={lang} setLang={setLang} />} />
+      <div className="divide-y divide-stone-100 border-t border-stone-100">
+        {SEC_META.map((m) => {
+          const S = value[m.key]; const isOpen = open === m.key;
+          const items = S.items || [];
+          const setItem = (i: number, patch: Partial<SecItem>) => put(m.key, { items: items.map((it, j) => (j === i ? { ...it, ...patch } : it)) });
+          return (
+            <div key={m.key} className="px-5 py-4">
+              <div className="flex items-center gap-3">
+                <button className="min-w-0 flex-1 text-left" onClick={() => setOpen(isOpen ? null : m.key)} aria-expanded={isOpen}>
+                  <p className="font-bold text-ink-950">{m.name} <span className="ml-1 text-xs font-medium text-stone-400">{isOpen ? '▲' : '▼'}</span></p>
+                  <p className="text-xs text-stone-500">{m.hint}</p>
+                </button>
+                <Switch on={S.on} onChange={(v) => put(m.key, { on: v })} label={false} />
+              </div>
+              {isOpen && (
+                <div className="mt-4 space-y-4">
+                  {m.head && <>
+                    <PairInput label="Etiqueta pequeña" value={S.kicker || E} onChange={(v) => put(m.key, { kicker: v })} lang={lang} max={140} />
+                    <PairInput label="Título" value={S.title || E} onChange={(v) => put(m.key, { title: v })} lang={lang} max={140} />
+                    <PairInput label="Texto (opcional)" value={S.text || E} onChange={(v) => put(m.key, { text: v })} lang={lang} max={600} rows={3} />
+                  </>}
+                  {m.quote && <>
+                    <PairInput label="Testimonio" value={S.text || E} onChange={(v) => put(m.key, { text: v })} lang={lang} max={600} rows={3} placeholder="Lo que dijo tu cliente, con sus palabras" />
+                    <Field label="Nombre"><Input maxLength={80} value={S.name || ''} onChange={(e) => put(m.key, { name: e.target.value })} placeholder="María G." /></Field>
+                    <PairInput label="Detalle (opcional)" value={S.role || E} onChange={(v) => put(m.key, { role: v })} lang={lang} max={140} placeholder="Compró su primera casa en Orlando" />
+                  </>}
+                  {m.cta && <>
+                    <PairInput label="Título" value={S.title || E} onChange={(v) => put(m.key, { title: v })} lang={lang} max={140} />
+                    <PairInput label="Texto" value={S.text || E} onChange={(v) => put(m.key, { text: v })} lang={lang} max={600} rows={3} />
+                    <PairInput label="Texto del botón" value={S.button || E} onChange={(v) => put(m.key, { button: v })} lang={lang} max={140} />
+                  </>}
+                  {m.items && (
+                    <div className="space-y-3">
+                      {items.map((it, i) => (
+                        <div key={i} className="rounded-xl border border-stone-200 bg-stone-50/60 p-3">
+                          <div className="flex flex-wrap items-end gap-3">
+                            {m.items !== 'faq' && <Field label={m.items === 'steps' ? 'Número' : 'Ícono'}><Input className="w-20 text-center" maxLength={4} value={it.icon} onChange={(e) => setItem(i, { icon: e.target.value })} /></Field>}
+                            {m.items === 'paths' && <Field label="Filtra por"><Select value={it.key || ''} onChange={(e) => setItem(i, { key: e.target.value })}><option value="">Todas</option>{Object.entries(strategies).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>}
+                            <div className="ml-auto flex gap-1">
+                              <button className="rounded-md p-1.5 text-stone-500 hover:bg-white disabled:opacity-30" disabled={i === 0} onClick={() => { const n = [...items]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; put(m.key, { items: n }); }} aria-label="Subir"><ArrowLeft className="size-4 rotate-90" /></button>
+                              <button className="rounded-md p-1.5 text-stone-500 hover:bg-white" onClick={() => put(m.key, { items: items.filter((_, j) => j !== i) })} aria-label="Quitar"><Trash2 className="size-4" /></button>
+                            </div>
+                          </div>
+                          <div className="mt-3 space-y-3">
+                            <PairInput label={m.items === 'faq' ? 'Pregunta' : 'Título'} value={it.t} onChange={(v) => setItem(i, { t: v })} lang={lang} max={120} />
+                            <PairInput label={m.items === 'faq' ? 'Respuesta' : 'Texto'} value={it.x} onChange={(v) => setItem(i, { x: v })} lang={lang} max={600} rows={2} />
+                          </div>
+                        </div>
+                      ))}
+                      <div className="flex flex-wrap gap-2">
+                        {items.length < 8 && <Button size="sm" icon={<Plus className="size-4" />} onClick={() => put(m.key, { items: [...items, { icon: m.items === 'steps' ? String(items.length + 1) : '⭐', t: { es: 'Nuevo', en: '' }, x: { es: '', en: '' } }] })}>{m.items === 'faq' ? 'Agregar pregunta' : 'Agregar tarjeta'}</Button>}
+                        <Button size="sm" variant="ghost" icon={<RotateCcw className="size-4" />} onClick={() => put(m.key, defaults[m.key])}>Volver al texto original</Button>
+                      </div>
+                    </div>
+                  )}
+                  {!m.items && <Button size="sm" variant="ghost" icon={<RotateCcw className="size-4" />} onClick={() => put(m.key, defaults[m.key])}>Volver al texto original</Button>}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
 function Portada({ data, refetch }: { data: Data; refetch: () => void }) {
   const toast = useToast();
   const [p, setP] = useState<PageCfg>(data.page);
@@ -361,7 +471,8 @@ function Portada({ data, refetch }: { data: Data; refetch: () => void }) {
             <label className="flex items-center justify-between gap-3"><span><b className="text-ink-900">Caja “Avísame de propiedades”</b><br /><span className="text-xs text-stone-500">Al final del catálogo: quien no encuentra lo que busca deja sus datos y entra al CRM.</span></span><Switch on={p.alert_box} onChange={(v) => set({ alert_box: v })} label={false} /></label>
           </div>
         </Card>
-        <div className="flex justify-end"><Button variant="primary" icon={<Save className="size-4" />} loading={busy} onClick={() => save()}>Guardar portada</Button></div>
+        <SectionsEditor value={p.sections} defaults={data.section_defaults} strategies={data.strategies} lang={lang} setLang={setLang} onChange={(sections) => set({ sections })} />
+        <div className="sticky bottom-3 z-10 flex justify-end"><Button variant="primary" icon={<Save className="size-4" />} loading={busy} onClick={() => save()}>Guardar portada</Button></div>
       </div>
       <Card className="h-fit">
         <CardHeader title="Imagen de fondo" subtitle="Una foto horizontal grande (1920 px de ancho). Se oscurece para que el texto se lea." />
