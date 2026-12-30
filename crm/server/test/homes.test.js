@@ -80,3 +80,14 @@ test('homes: property page shows facts and the flip/rental numbers; cover sectio
   assert.match(cat, /class="hx-sec hx-why"/); assert.match(cat, /class="hx-sec hx-how"/); assert.doesNotMatch(cat, /class="hx-sec hx-faq"/);
   assert.doesNotMatch(cat, /class="hx-sec hx-quote"/, 'no testimonial until a real one is written');
 });
+
+test('homes: share preview uses absolute URLs and the property facts', async () => {
+  const { renderHome, homeById, setHomesOrigin } = await import('../src/homes.js');
+  db.prepare('DELETE FROM homes').run();
+  const id = addHome('share-prueba', { title: { es: 'Casa para compartir' }, price: 300000, beds: 3, baths: 2, photos: ['home-9-x.jpg'] });
+  setHomesOrigin('https://ejemplo.com');
+  const html = renderHome(homeById(id));
+  assert.match(html, /og:image" content="https:\/\/ejemplo\.com\/web\/assets\/img\/home-9-x\.jpg/);
+  assert.match(html, /og:url" content="https:\/\/ejemplo\.com\/web\/homes\/share-prueba"/);
+  assert.match(html, /og:description" content="3 hab · 2 baños/);
+});

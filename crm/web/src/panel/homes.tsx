@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { AlertTriangle, ArrowLeft, ArrowRight, Copy, CopyPlus, ExternalLink, Home, ImagePlus, Pencil, Plus, RotateCcw, Save, Star, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, Copy, CopyPlus, Download, ExternalLink, Home, ImagePlus, Mail, Megaphone, MessageCircle, MousePointerClick, Pencil, Plus, RotateCcw, Save, Share2, Star, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
-import { Badge, Button, Card, CardHeader, Field, Input, PageLoader, Select, Switch, Textarea, copyText, useConfirm, useToast } from '../components/ui';
+import { Badge, Button, Card, CardHeader, Field, Input, Modal, PageLoader, Select, Switch, Textarea, copyText, useConfirm, useToast } from '../components/ui';
 import { Hint } from './extras';
 
 type Pair = { es: string; en: string };
@@ -58,6 +58,7 @@ export function HomesPage() {
 function PropertyList({ data, refetch, onEdit }: { data: Data; refetch: () => void; onEdit: (id: number) => void }) {
   const toast = useToast(); const confirm = useConfirm();
   const origin = window.location.origin;
+  const [promo, setPromo] = useState<HomeRow | null>(null);
   async function create() {
     try { const r = await api.post<{ home: HomeRow }>('/api/site/homes', { title: 'Nueva propiedad' }); await refetch(); onEdit(r.home.id); } catch (e: any) { toast(e.message, 'error'); }
   }
@@ -135,12 +136,72 @@ function PropertyList({ data, refetch, onEdit }: { data: Data; refetch: () => vo
               <button className="rounded-md p-1.5 text-stone-400 hover:bg-stone-100 disabled:opacity-30" disabled={i === data.homes.length - 1} onClick={() => move(i, 1)} title="Bajar en el catálogo" aria-label="Bajar"><ArrowRight className="size-4 rotate-90" /></button>
               <Button size="sm" variant="ghost" icon={<Trash2 className="size-4" />} onClick={() => remove(h)} className="ml-auto">Eliminar</Button>
               <Button size="sm" icon={<CopyPlus className="size-4" />} onClick={() => duplicate(h)}>Duplicar embudo</Button>
+              <Button size="sm" icon={<Megaphone className="size-4" />} onClick={() => setPromo(h)}>Promocionar</Button>
               <Button size="sm" variant="primary" icon={<Pencil className="size-4" />} onClick={() => onEdit(h.id)}>Editar</Button>
             </div>
           </Card>
         ))}
       </div>
+      {promo && <PromoteModal home={promo} origin={origin} catalogOn={data.page.on} onClose={() => setPromo(null)} />}
     </div>
+  );
+}
+
+const SOURCES: [string, string][] = [['whatsapp', 'WhatsApp'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['email', 'Email'], ['sms', 'Mensaje de texto'], ['realtor', 'Para un Realtor']];
+/** Share kit for one property: tracked link per channel, ready message, WhatsApp / Facebook / email, QR, and the website pop-up. */
+function PromoteModal({ home, origin, catalogOn, onClose }: { home: HomeRow; origin: string; catalogOn: boolean; onClose: () => void }) {
+  const toast = useToast();
+  const d = home.data;
+  const [src, setSrc] = useState('whatsapp');
+  const link = `${origin}/web/homes/${home.slug}?utm_source=${src}&utm_campaign=home-${home.slug}`;
+  const facts = [d.beds != null && `${d.beds} habitaciones`, d.baths != null && `${d.baths}${d.half_baths ? ` + ${d.half_baths} ½` : ''} baños`, d.sqft && `${d.sqft.toLocaleString('en-US')} pies²`].filter(Boolean).join(' · ');
+  const place = [d.city, d.state].filter(Boolean).join(', ');
+  const base = `🏡 ¡Nueva propiedad disponible!\n${d.title.es}\n${[d.price ? money(d.price) : '', facts, place].filter(Boolean).join(' · ')}${d.subtitle.es ? `\n\n${d.subtitle.es}` : ''}\n\nMira las fotos y descubre en 2 minutos cómo podrías comprarla, sin afectar tu crédito 👇`;
+  const [msg, setMsg] = useState(base);
+  const full = `${msg}\n${link}`;
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const live = home.active && catalogOn;
+  async function toPopup() {
+    setBusy(true);
+    try { const r = await api.post<{ warning: string | null }>(`/api/site/homes/${home.id}/popup`, {}); setDone(true); toast(r.warning || 'El pop-up ya anuncia esta propiedad ✓', r.warning ? 'error' : undefined); }
+    catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
+  }
+  return (
+    <Modal open onClose={onClose} title={`Promocionar: ${d.title.es}`} size="lg">
+      <div className="space-y-5">
+        {!live && <div className="flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900"><AlertTriangle className="mt-0.5 size-4 shrink-0" />{!home.active ? 'Esta propiedad está apagada: actívala con el interruptor de su tarjeta antes de compartir el link.' : 'Homes está apagado en la web: enciéndelo en “Portada de Homes” antes de compartir.'}</div>}
+        <div>
+          <p className="mb-2 text-sm font-semibold text-ink-900">1. ¿Dónde lo vas a compartir?</p>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Canal">{SOURCES.map(([k, v]) => <button key={k} aria-pressed={src === k} onClick={() => setSrc(k)} className={clsx('rounded-full px-3 py-1.5 text-xs font-semibold', src === k ? 'bg-ink-950 text-white' : 'bg-stone-100 text-ink-900 hover:bg-stone-200')}>{v}</button>)}</div>
+          <p className="mt-1.5 text-xs text-stone-500">Cada canal tiene su propio link, así sabes de dónde llegan tus leads.</p>
+        </div>
+        <Field label="2. Link de la propiedad">
+          <div className="flex gap-2"><Input readOnly value={link} onFocus={(e) => e.target.select()} /><Button icon={<Copy className="size-4" />} onClick={() => copyText(link, toast)}>Copiar</Button></div>
+        </Field>
+        <Field label="3. Mensaje listo para enviar" hint="Edítalo a tu gusto: el link se agrega al final.">
+          <Textarea rows={7} value={msg} onChange={(e) => setMsg(e.target.value)} />
+        </Field>
+        <div className="flex flex-wrap gap-2">
+          <a className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#25D366] px-3 text-sm font-semibold text-white hover:opacity-90" href={`https://wa.me/?text=${encodeURIComponent(full)}`} target="_blank" rel="noopener"><MessageCircle className="size-4" />Enviar por WhatsApp</a>
+          <a className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1877F2] px-3 text-sm font-semibold text-white hover:opacity-90" href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}`} target="_blank" rel="noopener"><Share2 className="size-4" />Compartir en Facebook</a>
+          <a className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-sm font-semibold text-ink-900 hover:bg-stone-50" href={`mailto:?subject=${encodeURIComponent(`Nueva propiedad: ${d.title.es}`)}&body=${encodeURIComponent(full)}`}><Mail className="size-4" />Email</a>
+          <Button icon={<Copy className="size-4" />} onClick={() => copyText(full, toast)}>Copiar mensaje + link</Button>
+          <a className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-sm font-semibold text-ink-900 hover:bg-stone-50" href={`/api/site/homes/${home.id}/qr?src=${src === 'whatsapp' ? 'qr' : src}`} download><Download className="size-4" />Descargar QR</a>
+        </div>
+        <p className="text-xs text-stone-500">Para Instagram: copia el mensaje y pon el link en tu bio o en una historia con sticker de enlace. Al compartir, WhatsApp y Facebook muestran la foto de portada, el título y los datos de la propiedad.</p>
+
+        <div className="rounded-xl border border-gold-200 bg-gold-50/60 p-4">
+          <p className="flex items-center gap-2 font-bold text-ink-950"><Megaphone className="size-4" />Anunciarla en el pop-up de tu web</p>
+          <p className="mt-1 text-sm text-stone-600">El pop-up muestra la foto de portada, “🏡 Nueva propiedad”, el título, precio y datos, con el botón “Ver la propiedad” que lleva a su embudo. Aparece a los 6 segundos en todas las páginas, también a quienes ya habían visto el anterior.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button variant="primary" icon={<Megaphone className="size-4" />} loading={busy} disabled={!live} onClick={toPopup}>{done ? 'Actualizar el pop-up' : 'Usar en el pop-up'}</Button>
+            {done && <a href="/web/inicio?popup=preview" target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-900 underline"><MousePointerClick className="size-4" />Verlo en la página</a>}
+            {done && <a href="/web/panel/popup" className="text-sm font-semibold text-stone-600 underline">Editar textos del pop-up</a>}
+          </div>
+        </div>
+      </div>
+    </Modal>
   );
 }
 

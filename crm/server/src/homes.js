@@ -163,7 +163,11 @@ const facts = (d) => [
 let css = null;
 const pageCss = () => (css ??= fs.readFileSync(path.join(SITE_DIR, 'assets/css/homes.css'), 'utf8'));
 
-function shell({ title, desc, image, body, slug = '', step = 'catalog' }) {
+let ORIGIN = '';
+/** Public origin of the current request (set by the routes), for share previews. */
+export const setHomesOrigin = (o) => { ORIGIN = String(o || '').replace(/\/$/, ''); };
+const abs = (u) => (u && u.startsWith('/') ? ORIGIN + u : u);
+function shell({ title, desc, image, body, slug = '', step = 'catalog', path = '' }) {
   const b = brand(); const s = getSettings();
   const phone = (s.site_phone || s.company_phone || '').replace(/\D/g, '');
   const wa = (s.site_whatsapp || s.site_phone || s.company_phone || '').replace(/\D/g, '');
@@ -171,7 +175,7 @@ function shell({ title, desc, image, body, slug = '', step = 'catalog' }) {
   return finishHtml(`<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
-<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(image || '/brand/logo.png')}">
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(abs(image || '/brand/logo.png'))}"><meta property="og:type" content="website">${path ? `<meta property="og:url" content="${esc(abs(path))}">` : ''}<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/brand/mark.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap">
 <style>${pageCss()}</style><link rel="stylesheet" href="/web/assets/css/tvl-crm.css">
 </head><body data-page="web-homes" data-home="${esc(slug)}" data-step="${step}">
@@ -333,7 +337,8 @@ ${d.listed_by ? `<p class="hx-courtesy">${L('Cortesía de', 'Courtesy of')} ${es
 </div>
 <div class="hx-lb" id="hxLb" hidden><button class="hx-lb-x" aria-label="Cerrar">×</button><button class="hx-lb-p" aria-label="Anterior">‹</button><img alt=""><button class="hx-lb-n" aria-label="Siguiente">›</button></div>
 <script type="application/json" id="hxPhotos">${JSON.stringify(photos.map(img))}</script>`;
-  return shell({ title: `${d.title.es || 'Propiedad'} · ${money(d.price)}`, desc: d.subtitle.es || d.description.es.slice(0, 160), image: photos[0] && img(photos[0]), body, slug: h.slug, step: 'landing' });
+  const facts = [d.beds != null && `${d.beds} hab`, d.baths != null && `${bathsText(d)} baños`, d.sqft && `${num(d.sqft)} pies²`].filter(Boolean).join(' · ');
+  return shell({ title: `${d.title.es || 'Propiedad'}${d.price ? ` · ${money(d.price)}` : ''}`, desc: [facts, d.subtitle.es || d.description.es.slice(0, 140)].filter(Boolean).join(' — '), image: photos[0] && img(photos[0]), body, slug: h.slug, step: 'landing', path: `/web/homes/${h.slug}` });
 }
 
 /** Virtual "home" for the catalog's "alert me" form: same steps, no property. */

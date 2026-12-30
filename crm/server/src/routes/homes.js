@@ -1,15 +1,17 @@
 // Homes: public catalog and property funnels (/web/homes) + their editor in the website panel (Panel de la web → Homes).
 import fs from 'node:fs';
+import QRCode from 'qrcode';
+import { config } from '../config.js';
 import path from 'node:path';
 import { db, audit, getSettings } from '../db.js';
 import { requirePanel } from '../panelauth.js';
 import { brand } from '../brand.js';
-import { sniffImage, saveImage, removeImage, imageOverride, invalidateSite, SITE_DIR } from '../site.js';
+import { sniffImage, saveImage, removeImage, imageOverride, invalidateSite, SITE_DIR, sitePopup } from '../site.js';
 import { riskyText } from '../compliance.js';
 import { createPublicLead, bookingRef } from './public.js';
 import {
   STEPS, HOME_STATUS, HOME_TYPES, STRATEGIES, EMPTY_HOME, normHome, homeById, homeBySlug, allHomes, freeSlug, slugify,
-  homesPage, HOMES_PAGE_DEFAULT, HOME_EXAMPLES, homesSections, HOMES_SECTIONS_DEFAULT, FACT_GROUPS, CONDITIONS, withExampleFacts, countStep, homeStats, renderCatalog, renderHome, renderStep, ALERT_HOME,
+  homesPage, HOMES_PAGE_DEFAULT, HOME_EXAMPLES, homesSections, HOMES_SECTIONS_DEFAULT, FACT_GROUPS, CONDITIONS, withExampleFacts, setHomesOrigin, countStep, homeStats, renderCatalog, renderHome, renderStep, ALERT_HOME,
 } from '../homes.js';
 
 const EDITORS = requirePanel();
@@ -24,7 +26,12 @@ const regReturn = (text) => {
   return risk ? `El texto ${risk}. En publicidad de hipotecas, una tasa, un pago mensual o un monto de inicial obliga a mostrar el APR y los términos completos (Reg Z). Quita la cifra o revísalo con compliance.` : null;
 };
 
+/** The site's public address: PUBLIC_URL when set to a real domain, else the address the visitor used. */
+export const originOf = (req) => (config.publicUrl && !/localhost|127\.0\.0\.1/.test(config.publicUrl) ? config.publicUrl
+  : `${String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0]}://${req.headers['x-forwarded-host'] || req.headers.host}`);
+
 export function homesWebRoutes(app, send) {
+  app.addHook('onRequest', async (req) => { if (req.url.startsWith('/web/homes')) setHomesOrigin(originOf(req)); });
   const off = () => !brand().modules.web || !homesPage().on;
   app.get('/web/homes', async (req, reply) => (off() ? reply.redirect('/web') : send(renderCatalog(), reply)));
   app.get('/web/homes/:slug', async (req, reply) => {
@@ -219,6 +226,49 @@ export default async function homesRoutes(app) {
     const made = loadHomeExamples(by(req), { publish: true });
     audit(req, 'create', 'home_examples', null, { n: made });
     return { ok: true, created: made };
+  });
+
+  // QR that opens the property (for flyers, open house signs and printed ads)
+  app.get('/api/site/homes/:id/qr', { preHandler: EDITORS }, async (req, reply) => {
+    const h = homeById(req.params.id); if (!h) return reply.code(404).send({ error: 'No existe' });
+    const src = String(req.query.src || 'qr').replace(/[^\w-]/g, '').slice(0, 30) || 'qr';
+    const url = `${originOf(req)}/web/homes/${h.slug}?utm_source=${src}&utm_medium=qr&utm_campaign=home-${h.slug}`;
+    const png = await QRCode.toBuffer(url, { width: 900, margin: 2, color: { dark: '#03002E', light: '#ffffff' } });
+    reply.header('Content-Type', 'image/png').header('Content-Disposition', `attachment; filename="qr-${h.slug}.png"`);
+    return png;
+  });
+
+  // Turn the website pop-up into an ad for this property: its cover photo (a copy), title, facts and a button to its funnel.
+  app.post('/api/site/homes/:id/popup', { preHandler: EDITORS }, async (req, reply) => {
+    const h = homeById(req.params.id); if (!h) return reply.code(404).send({ error: 'No existe' });
+    if (!h.active) return reply.code(400).send({ error: 'Primero publica la propiedad (interruptor de su tarjeta): el pop-up llevaría a una página apagada.' });
+    if (!homesPage().on) return reply.code(400).send({ error: 'Enciende Homes en la web (Portada de Homes) para que el pop-up pueda llevar a la propiedad.' });
+    const d = h.data; const b = req.body || {};
+    const cur = sitePopup();
+    if (cur.image) removeImage(cur.image.split('?')[0].split('/').pop());
+    let image = '';
+    const cover = d.photos[0] && imageOverride(d.photos[0]);
+    if (cover) { const name = `popup-${Date.now().toString(36)}.${extOf(cover.mime)}`; saveImage(name, fs.readFileSync(cover.file), cover.mime, by(req)); image = `/web/assets/img/${name}`; }
+    const money = (n) => (n ? '$' + Math.round(n).toLocaleString('en-US') : '');
+    const facts = [d.beds != null && `${d.beds} hab`, d.baths != null && `${d.baths}${d.half_baths ? ` + ${d.half_baths} ½` : ''} baños`, d.sqft && `${Number(d.sqft).toLocaleString('en-US')} pies²`].filter(Boolean).join(' · ');
+    const factsEn = [d.beds != null && `${d.beds} bd`, d.baths != null && `${d.baths}${d.half_baths ? ` + ${d.half_baths} ½` : ''} ba`, d.sqft && `${Number(d.sqft).toLocaleString('en-US')} sq ft`].filter(Boolean).join(' · ');
+    const place = [d.city, d.state].filter(Boolean).join(', ');
+    const clip = (v, n) => String(v ?? '').replace(/[<>]/g, '').trim().slice(0, n);
+    const p = {
+      ...cur, on: true, kind: 'link', style: cur.style || 'light', trigger: 'delay', delay: Math.min(60, Math.max(0, Number(b.delay ?? 6) || 0)), frequency: 'days', days: 3,
+      pages: [], start: '', end: '', goal: d.strategies.includes('flip') || d.strategies.includes('renta') ? 'inversion' : 'compra',
+      badge: { es: clip(b.badge ?? '🏡 Nueva propiedad', 40), en: '🏡 New listing', pt: '🏡 Novo imóvel' },
+      title: { es: clip(b.title ?? d.title.es, 90), en: clip(d.title.en || d.title.es, 90), pt: '' },
+      text: { es: clip(b.text ?? [money(d.price), facts, place].filter(Boolean).join(' · ') + (d.subtitle.es ? `. ${d.subtitle.es}` : ''), 400), en: clip([money(d.price), factsEn, place].filter(Boolean).join(' · ') + (d.subtitle.en ? `. ${d.subtitle.en}` : ''), 400), pt: '' },
+      button: { es: clip(b.button ?? 'Ver la propiedad', 40), en: 'See the property', pt: 'Ver o imóvel' },
+      link: `/web/homes/${h.slug}?utm_source=popup&utm_campaign=home-${h.slug}`, image, version: (Number(cur.version) || 1) + 1, home_id: h.id,
+    };
+    if (!p.title.es) return reply.code(400).send({ error: 'La propiedad necesita un título.' });
+    setSetting('site_popup', JSON.stringify(p));
+    invalidateSite();
+    audit(req, 'update', 'site_popup', null, { home: h.id });
+    const risk = riskyText([p.title.es, p.text.es].join(' '));
+    return { ok: true, popup: p, warning: risk ? `El texto ${risk}. Revísalo (Reg Z) en Panel → Pop-up.` : null };
   });
 
   app.put('/api/site/homes-order', { preHandler: EDITORS }, async (req) => {
