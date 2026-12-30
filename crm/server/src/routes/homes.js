@@ -261,13 +261,14 @@ export default async function homesRoutes(app) {
       title: { es: clip(b.title ?? d.title.es, 90), en: clip(d.title.en || d.title.es, 90), pt: '' },
       text: { es: clip(b.text ?? [money(d.price), facts, place].filter(Boolean).join(' · ') + (d.subtitle.es ? `. ${d.subtitle.es}` : ''), 400), en: clip([money(d.price), factsEn, place].filter(Boolean).join(' · ') + (d.subtitle.en ? `. ${d.subtitle.en}` : ''), 400), pt: '' },
       button: { es: clip(b.button ?? 'Ver la propiedad', 40), en: 'See the property', pt: 'Ver o imóvel' },
-      link: `/web/homes/${h.slug}?utm_source=popup&utm_campaign=home-${h.slug}`, image, version: (Number(cur.version) || 1) + 1, home_id: h.id,
+      link: `/web/homes/${h.slug}?utm_source=popup&utm_campaign=home-${h.slug}`, image, version: (Number(cur.version) || 1) + 1, home_id: h.id, home_price: money(d.price),
     };
     if (!p.title.es) return reply.code(400).send({ error: 'La propiedad necesita un título.' });
     setSetting('site_popup', JSON.stringify(p));
     invalidateSite();
     audit(req, 'update', 'site_popup', null, { home: h.id });
-    const risk = riskyText([p.title.es, p.text.es].join(' '));
+    // the sale price we wrote is not a credit term; the team's own words are still checked
+    const risk = riskyText([p.title.es, p.text.es].join(' ').split(money(d.price) || '\u0000').join(' '));
     return { ok: true, popup: p, warning: risk ? `El texto ${risk}. Revísalo (Reg Z) en Panel → Pop-up.` : null };
   });
 

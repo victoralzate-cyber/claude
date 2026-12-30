@@ -91,3 +91,11 @@ test('homes: share preview uses absolute URLs and the property facts', async () 
   assert.match(html, /og:url" content="https:\/\/ejemplo\.com\/web\/homes\/share-prueba"/);
   assert.match(html, /og:description" content="3 hab · 2 baños/);
 });
+
+test('homes: a property price in its pop-up is not flagged as a credit term, a payment still is', async () => {
+  const { riskyText } = await import('../src/compliance.js');
+  const text = 'Casa remodelada · $389,000 · 4 hab';
+  assert.ok(riskyText(text), 'the generic check flags any dollar amount');
+  assert.equal(riskyText(text.split('$389,000').join(' ')), null);
+  assert.ok(riskyText('Paga solo $1,500 al mes'.split('$389,000').join(' ')));
+});

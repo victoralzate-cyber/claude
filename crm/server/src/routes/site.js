@@ -121,6 +121,8 @@ export default async function siteRoutes(app) {
       pages, start: date(b.start), end: date(b.end),
       badge: tri(b.badge, 40), title: tri(b.title, 90), text: tri(b.text, 400), button: tri(b.button, 40),
       link, goal: POPUP_GOALS[b.goal] ? b.goal : 'general', image: cur.image,
+      // still the ad of a property while it links to it (its price is then not a credit term)
+      ...(cur.home_id && link === cur.link ? { home_id: cur.home_id, home_price: cur.home_price } : {}),
       // a new version shows again to visitors who closed the previous one
       version: (Number(cur.version) || 1) + (b.reset_views ? 1 : 0),
     };
@@ -129,7 +131,8 @@ export default async function siteRoutes(app) {
     if (p.start && p.end && p.end < p.start) return reply.code(400).send({ error: 'La fecha de fin es antes de la de inicio.' });
     db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run('site_popup', JSON.stringify(p));
     audit(req, 'update', 'site_popup', null, { on: p.on, kind: p.kind });
-    const words = [p.badge.es, p.title.es, p.text.es, p.button.es, p.title.en, p.text.en].join(' ');
+    let words = [p.badge.es, p.title.es, p.text.es, p.button.es, p.title.en, p.text.en].join(' ');
+    if (p.home_price) words = words.split(p.home_price).join(' ');
     const risk = riskyText(words);
     return { ok: true, popup: p, warning: risk ? `El texto ${risk}. En publicidad de hipotecas, una tasa, un pago o un enganche obliga a mostrar el APR y los términos completos (Reg Z). Revísalo con compliance o quita la cifra.` : null };
   });

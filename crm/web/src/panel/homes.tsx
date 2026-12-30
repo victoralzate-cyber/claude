@@ -162,10 +162,24 @@ function PromoteModal({ home, origin, catalogOn, onClose }: { home: HomeRow; ori
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const live = home.active && catalogOn;
+  // current state of the website pop-up, so it can be switched on/off right here
+  const [pop, setPop] = useState<any>(null);
+  const loadPop = () => api.get<{ popup: any }>('/api/site/popup').then((r) => setPop(r.popup)).catch(() => {});
+  useEffect(() => { loadPop(); }, []);
+  const mine = pop && pop.home_id === home.id;
   async function toPopup() {
     setBusy(true);
-    try { const r = await api.post<{ warning: string | null }>(`/api/site/homes/${home.id}/popup`, {}); setDone(true); toast(r.warning || 'El pop-up ya anuncia esta propiedad ✓', r.warning ? 'error' : undefined); }
-    catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
+    try {
+      const r = await api.post<{ warning: string | null; popup: any }>(`/api/site/homes/${home.id}/popup`, {});
+      setDone(true); setPop(r.popup);
+      if (r.warning) toast(r.warning, 'error'); else toast('El pop-up ya anuncia esta propiedad ✓');
+    } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
+  }
+  async function switchPop(on: boolean) {
+    if (!pop) return;
+    setBusy(true);
+    try { const r = await api.put<{ popup: any }>('/api/site/popup', { ...pop, on }); setPop(r.popup); toast(on ? 'Pop-up encendido ✓' : 'Pop-up apagado'); }
+    catch (e: any) { toast(e.message, 'error'); loadPop(); } finally { setBusy(false); }
   }
   return (
     <Modal open onClose={onClose} title={`Promocionar: ${d.title.es}`} size="lg">
@@ -193,11 +207,20 @@ function PromoteModal({ home, origin, catalogOn, onClose }: { home: HomeRow; ori
 
         <div className="rounded-xl border border-gold-200 bg-gold-50/60 p-4">
           <p className="flex items-center gap-2 font-bold text-ink-950"><Megaphone className="size-4" />Anunciarla en el pop-up de tu web</p>
-          <p className="mt-1 text-sm text-stone-600">El pop-up muestra la foto de portada, “🏡 Nueva propiedad”, el título, precio y datos, con el botón “Ver la propiedad” que lleva a su embudo. Aparece a los 6 segundos en todas las páginas, también a quienes ya habían visto el anterior.</p>
+          <p className="mt-1 text-sm text-stone-600">El pop-up muestra la foto de portada, “🏡 Nueva propiedad”, el título, precio y datos, con el botón “Ver la propiedad” que lleva a su embudo. Aparece a los 6 segundos en todas las páginas, también a quienes ya habían visto el anterior. Apágalo con el interruptor cuando la propiedad se venda.</p>
+          {pop && (
+            <div className="mt-3 flex items-center gap-3 rounded-lg bg-white px-3 py-2.5">
+              <div className="min-w-0 flex-1 text-sm">
+                <p className="font-semibold text-ink-950">{pop.on ? 'El pop-up está encendido' : 'El pop-up está apagado'}</p>
+                <p className="truncate text-xs text-stone-500">{mine ? 'Está anunciando esta propiedad.' : pop.title?.es ? `Muestra ahora: “${pop.title.es}”` : 'Todavía no tiene contenido.'}</p>
+              </div>
+              <Switch on={!!pop.on} onChange={switchPop} disabled={busy || !pop.title?.es} />
+            </div>
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button variant="primary" icon={<Megaphone className="size-4" />} loading={busy} disabled={!live} onClick={toPopup}>{done ? 'Actualizar el pop-up' : 'Usar en el pop-up'}</Button>
-            {done && <a href="/web/inicio?popup=preview" target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-900 underline"><MousePointerClick className="size-4" />Verlo en la página</a>}
-            {done && <a href="/web/panel/popup" className="text-sm font-semibold text-stone-600 underline">Editar textos del pop-up</a>}
+            <Button variant="primary" icon={<Megaphone className="size-4" />} loading={busy} disabled={!live} onClick={toPopup}>{mine || done ? 'Actualizar el pop-up' : 'Usar en el pop-up'}</Button>
+            {(done || mine) && <a href="/web/inicio?popup=preview" target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-900 underline"><MousePointerClick className="size-4" />Verlo en la página</a>}
+            <a href="/web/panel/popup" className="text-sm font-semibold text-stone-600 underline">Editar textos del pop-up</a>
           </div>
         </div>
       </div>
