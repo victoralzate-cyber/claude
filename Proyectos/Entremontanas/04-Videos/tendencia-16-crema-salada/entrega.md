@@ -3,6 +3,7 @@ Archivo: `Entremontanas-Tendencia16-cafe-con-crema-salada.mp4` · 1080x1920 · 3
 Palabra clave: FRIO.
 
 Escenario: Mirador de montaña con baranda rústica, cordilleras y cafetales en la ladera. Fondo a medida real (1 m = 250 px) y cámara que se acerca y se aleja de toda la escena. Voz de Lina, subtítulos palabra por palabra, sin música, efectos a −14 dB.
+Carátula: `caratula.png` (1080x1920, título dentro de la zona 3:4 de la cuadrícula).
 
 ## Guion
 

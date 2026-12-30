@@ -3,6 +3,7 @@ Archivo: `Entremontanas-Tendencia21-cafe-con-limon.mp4` · 1080x1920 · 30 fps �
 Palabra clave: CATA.
 
 Escenario: Tienda del pueblo con estantería de frascos, letrero pintado, reloj y costal de café. Fondo a medida real (1 m = 250 px) y cámara que se acerca y se aleja de toda la escena. Voz de Lina, subtítulos palabra por palabra, sin música, efectos a −14 dB.
+Carátula: `caratula.png` (1080x1920, título dentro de la zona 3:4 de la cuadrícula).
 
 ## Guion
 

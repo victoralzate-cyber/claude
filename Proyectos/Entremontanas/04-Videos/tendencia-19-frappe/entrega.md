@@ -3,6 +3,7 @@ Archivo: `Entremontanas-Tendencia19-frappe-casero.mp4` · 1080x1920 · 30 fps ·
 Palabra clave: FRIO.
 
 Escenario: Terraza con piscina, seto, parasol y tumbona. Fondo a medida real (1 m = 250 px) y cámara que se acerca y se aleja de toda la escena. Voz de Lina, subtítulos palabra por palabra, sin música, efectos a −14 dB.
+Carátula: `caratula.png` (1080x1920, título dentro de la zona 3:4 de la cuadrícula).
 
 ## Guion
 

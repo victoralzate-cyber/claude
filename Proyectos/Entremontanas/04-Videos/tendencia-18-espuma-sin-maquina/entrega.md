@@ -3,6 +3,7 @@ Archivo: `Entremontanas-Tendencia18-espuma-de-leche-sin-maquina.mp4` · 1080x192
 Palabra clave: PREPARACION.
 
 Escenario: Comedor con puerta de vidrio al balcón, matas colgantes y luz de mañana. Fondo a medida real (1 m = 250 px) y cámara que se acerca y se aleja de toda la escena. Voz de Lina, subtítulos palabra por palabra, sin música, efectos a −14 dB.
+Carátula: `caratula.png` (1080x1920, título dentro de la zona 3:4 de la cuadrícula).
 
 ## Guion
 

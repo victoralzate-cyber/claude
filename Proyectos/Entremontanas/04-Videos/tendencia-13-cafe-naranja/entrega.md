@@ -3,6 +3,7 @@ Archivo: `Entremontanas-Tendencia13-cafe-con-naranja.mp4` · 1080x1920 · 30 fps
 Palabra clave: RECETAS.
 
 Escenario: Huerta de naranjos con colinas y canasta de naranjas; mesa a escala. Cámara que se acerca y se aleja de toda la escena (general, plano medio, primer plano), así la campesina y los objetos guardan la misma proporción. Voz de Lina, subtítulos palabra por palabra, sin música, efectos a −14 dB.
+Carátula: `caratula.png` (1080x1920, título dentro de la zona 3:4 de la cuadrícula).
 
 ## Guion
 

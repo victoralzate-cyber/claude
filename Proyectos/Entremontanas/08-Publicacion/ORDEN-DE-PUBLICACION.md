@@ -1,7 +1,7 @@
 # Orden de publicación · Entremontañas
 
 Según el calendario del Director CMO (02-Oferta-y-Copy/PLAN-CONTENIDO-30-DIAS.md). Semanas 1–4: mes 1. Semanas 5–8: material de reserva para el mes 2.
-Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpetas: sube las láminas en orden (slide-01, slide-02…).
+Cada pieza trae su copy en un .txt con el mismo nombre (y su carátula -caratula.png cuando la tiene). Los carruseles son carpetas: sube las láminas en orden (slide-01, slide-02…).
 
 ## Especial Navidad
 

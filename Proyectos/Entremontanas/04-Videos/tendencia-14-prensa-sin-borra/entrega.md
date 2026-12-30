@@ -3,6 +3,7 @@ Archivo: `Entremontanas-Tendencia14-prensa-francesa-sin-borra.mp4` · 1080x1920 
 Palabra clave: PREPARACION.
 
 Escenario: Sala en tarde de lluvia: ventana, biblioteca, lámpara de pie y tapete, todo a escala. Cámara que se acerca y se aleja de toda la escena (general, plano medio, primer plano), así la campesina y los objetos guardan la misma proporción. Voz de Lina, subtítulos palabra por palabra, sin música, efectos a −14 dB.
+Carátula: `caratula.png` (1080x1920, título dentro de la zona 3:4 de la cuadrícula).
 
 ## Guion
 

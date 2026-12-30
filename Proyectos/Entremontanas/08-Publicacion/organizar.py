@@ -47,7 +47,7 @@ if os.path.exists(OUT):
     for x in os.listdir(OUT):
         if x.startswith(('Semana-', 'Especial-')): shutil.rmtree(os.path.join(OUT, x))
 idx = ['# Orden de publicación · Entremontañas', '', 'Según el calendario del Director CMO (02-Oferta-y-Copy/PLAN-CONTENIDO-30-DIAS.md). Semanas 1–4: mes 1. Semanas 5–8: material de reserva para el mes 2.',
-       'Cada pieza trae su copy en un .txt con el mismo nombre. Los carruseles son carpetas: sube las láminas en orden (slide-01, slide-02…).', '']
+       'Cada pieza trae su copy en un .txt con el mismo nombre (y su carátula -caratula.png cuando la tiene). Los carruseles son carpetas: sube las láminas en orden (slide-01, slide-02…).', '']
 listo = pend = 0; orden = []
 for sem, dias in SEM.items():
     os.makedirs(os.path.join(OUT, sem)); idx += [f'## {sem.replace("-", " ")}', '', '| Día | Pieza | Palabra |', '|---|---|---|']
@@ -60,6 +60,7 @@ for sem, dias in SEM.items():
         base = f'{dia}-{tipo.upper()}-{nom}-{slug}'; dst = os.path.join(OUT, sem, base)
         if tipo == 'reel':
             src = [f for f in glob.glob(os.path.join(V, carp, 'Entremontanas-*.mp4'))][0]; shutil.copy(src, dst + '.mp4')
+            if os.path.exists(os.path.join(V, carp, 'caratula.png')): shutil.copy(os.path.join(V, carp, 'caratula.png'), dst + '-caratula.png')
         else:
             shutil.copytree(os.path.join(K, carp, 'slides'), dst)
         txt = '\n'.join(cp['texto']) + '\n\n' + cp['hashtags'] + '\n'
