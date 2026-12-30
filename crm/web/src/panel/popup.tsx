@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { AlertTriangle, ImagePlus, MousePointerClick, RotateCcw, Save, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ImagePlus, MousePointerClick, RotateCcw, Save, Sparkles, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { Button, Card, CardHeader, Field, Input, PageLoader, Select, Stat, Switch, Textarea, useToast } from '../components/ui';
 import { Hint } from './extras';
@@ -40,14 +40,28 @@ export function PopupPage() {
   const set = (patch: Partial<Popup>) => setP({ ...p, ...patch });
   const setTri = (k: 'badge' | 'title' | 'text' | 'button', v: string) => set({ [k]: { ...p[k], [lang]: v } } as Partial<Popup>);
 
-  async function save(on = p!.on) {
+  async function save(on = p!.on, base: Popup = p!, resetViews = reset) {
     setBusy(true);
     try {
-      const r = await api.put<{ popup: Popup; warning: string | null }>('/api/site/popup', { ...p, on, reset_views: reset });
+      const r = await api.put<{ popup: Popup; warning: string | null }>('/api/site/popup', { ...base, on, reset_views: resetViews });
       setWarning(r.warning); setReset(false); setP(r.popup);
       toast(on ? 'Pop-up activo en la página ✓' : 'Pop-up guardado (apagado)');
       refetch();
-    } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
+    } catch (e: any) {
+      // keep the switch honest: if it was not saved, show what is really live
+      toast(e.message, 'error'); setP({ ...base, on: data!.popup.on });
+    } finally { setBusy(false); }
+  }
+  // A ready-to-use sample (lead form, no rates or payments: Reg Z safe), published at once and shown again to everyone.
+  async function example() {
+    const sample: Popup = {
+      ...p!, kind: 'lead', style: 'light', trigger: 'delay', delay: 5, frequency: 'days', days: 7, pages: [], start: '', end: '', goal: 'compra', link: '',
+      badge: { es: 'Sin afectar tu crédito', en: 'No impact on your credit', pt: 'Sem afetar seu crédito' },
+      title: { es: '¿Cuánto puedes comprar?', en: 'How much home can you buy?', pt: 'Quanto você pode comprar?' },
+      text: { es: 'Déjanos tus datos y te decimos cuánto podrías comprar y con qué programa. Sin compromiso, en español o inglés.', en: "Leave your details and we'll tell you how much you could buy and with which program. No commitment.", pt: 'Deixe seus dados e diremos quanto você poderia comprar e com qual programa. Sem compromisso.' },
+      button: { es: 'Quiero saberlo', en: 'Tell me', pt: 'Quero saber' },
+    };
+    setP(sample); await save(true, sample, true);
   }
   async function upload(f: File) {
     const fd = new FormData(); fd.append('file', f);
@@ -65,7 +79,9 @@ export function PopupPage() {
           <p className="text-base font-bold text-ink-950">{p.on ? 'El pop-up está activo' : 'El pop-up está apagado'}</p>
           <p className="text-sm text-stone-500">{p.on ? 'Los visitantes lo ven según las reglas de abajo.' : 'Prepáralo y actívalo cuando quieras. Los cambios se publican al guardar.'}</p>
         </div>
-        <Switch on={p.on} onChange={(v) => { set({ on: v }); save(v); }} disabled={busy} />
+        <Button icon={<Sparkles className="size-4" />} onClick={example} disabled={busy}>Usar pop-up de muestra</Button>
+        <a href="/web/inicio?popup=preview" target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-900 underline"><MousePointerClick className="size-4" />Verlo en la página</a>
+        <Switch on={p.on} onChange={(v) => { set({ on: v }); save(v, { ...p, on: v }); }} disabled={busy} />
       </Card>
 
       <div className="grid gap-4 sm:grid-cols-4">
