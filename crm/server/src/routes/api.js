@@ -4,7 +4,7 @@ import { requireUser, publicUser, hashPassword, passwordProblem } from '../auth.
 import { STAGES, MILESTONES, PROGRAMS, LEAD_SOURCES, PARTNER_TYPES, ROLES, LOST_REASONS, SIGNATURE_TEMPLATES, ROUTES, CLIENT_TYPES, ESCALATION, LENDER_CATEGORIES } from '../domain.js';
 import { runReminders } from '../reminders.js';
 import { createLoan, moveStage, logActivity, loanMetrics, seedChecklist, fireStatus } from '../loans.js';
-import { funnelOverview, enroll, stopEnrollments, seqByKey, seedSequences, runSequences, SEQUENCES, funnelBySlug, setOff } from '../funnels.js';
+import { funnelOverview, enroll, stopEnrollments, seqByKey, seedSequences, runSequences, allSequences, funnelBySlug, setOff, allFunnels, normFunnel, saveFunnelPage, freeFunnelSlug, builtinFunnel, isBuiltinFunnel } from '../funnels.js';
 import { loanContext, renderTemplate, sendMessage, channelsAvailable, sendNotice } from '../notify.js';
 import { imapConfig, pollImap } from '../inbox.js';
 import { metaStatus, testMeta, newLead } from '../meta.js';
@@ -17,8 +17,8 @@ import { sendChat } from '../flows.js';
 import { localToday } from '../alerts.js';
 import { createPanelLink } from '../panelauth.js';
 import { brand } from '../brand.js';
-import { invalidateSite } from '../site.js';
-import { recordConsent } from '../compliance.js';
+import { invalidateSite, saveImage, removeImage, sniffImage } from '../site.js';
+import { recordConsent, riskyText } from '../compliance.js';
 
 const STAFF = requireUser();
 const ADMIN = requireUser(['admin']);
@@ -550,6 +550,113 @@ export default async function api(app) {
     audit(req, 'update', 'funnel', null, { slug: req.params.slug, active: !!req.body?.active });
     return { ok: true };
   });
+  // ---------- funnel builder: own funnels, edits of the built-in ones ----------
+  const pageWarn = (d) => riskyText([d.es.title, d.es.sub, ...d.es.bullets, ...d.es.faq.flat(), d.en.title, d.en.sub, ...d.en.bullets].join(' '));
+  app.post('/api/funnels', { preHandler: MANAGERS }, async (req, reply) => {
+    const b = req.body || {};
+    const from = b.from ? funnelBySlug(String(b.from)) : null;
+    if (b.from && !from) return reply.code(404).send({ error: 'Ese embudo no existe' });
+    if (from?.partner) return reply.code(400).send({ error: 'La página de Realtors no se puede duplicar: edítala directamente.' });
+    const name = String(b.name || '').trim().slice(0, 80) || (from ? `${from.name} (copia)` : 'Embudo nuevo');
+    const blank = { name, icon: 'home', goal: 'buy', program: 'conventional',
+      es: { title: 'Escribe aquí el título que engancha a tu cliente', sub: 'Explica en una frase qué consigue y por qué contigo.', cta: '', bullets: ['Primer beneficio', 'Segundo beneficio', 'Tercer beneficio'], faq: [['¿Esto afecta mi crédito?', 'No. La pre-calificación inicial no hace consulta de crédito.']] },
+      en: { title: 'Write the headline that hooks your client', sub: 'Explain in one sentence what they get and why with you.', cta: '', bullets: ['First benefit', 'Second benefit', 'Third benefit'], faq: [['Will this affect my credit?', 'No. The initial pre-qualification does not pull credit.']] } };
+    const data = normFunnel(from ? { ...from, name, image: '' } : blank);
+    const slug = freeFunnelSlug(b.slug || name);
+    saveFunnelPage(slug, data, req.user.name);
+    setOff('funnels_off', slug, false); // a new funnel starts switched off until the team publishes it
+    audit(req, 'create', 'funnel', null, { slug, from: from?.slug || null });
+    return { ok: true, slug };
+  });
+  app.put('/api/funnels/:slug', { preHandler: MANAGERS }, async (req, reply) => {
+    const cur = funnelBySlug(req.params.slug);
+    if (!cur) return reply.code(404).send({ error: 'No existe' });
+    const base = builtinFunnel(req.params.slug) || cur;
+    const data = normFunnel({ ...req.body, image: req.body?.image === '' ? '' : cur.image }, base);
+    if (!data.es.title) return reply.code(400).send({ error: 'Escribe el título en español.' });
+    saveFunnelPage(req.params.slug, data, req.user.name);
+    audit(req, 'update', 'funnel', null, { slug: req.params.slug });
+    return { ok: true, warning: pageWarn(data) ? 'El texto menciona tasas, pagos o montos: revisa que cumpla Reg Z (si das una tasa, muestra también el APR).' : null };
+  });
+  app.post('/api/funnels/:slug/restore', { preHandler: MANAGERS }, async (req, reply) => {
+    if (!isBuiltinFunnel(req.params.slug)) return reply.code(400).send({ error: 'Solo los embudos originales se pueden restaurar.' });
+    const cur = funnelBySlug(req.params.slug);
+    if (cur?.image) removeImage(cur.image.split('/').pop());
+    db.prepare('DELETE FROM funnel_pages WHERE slug = ?').run(req.params.slug);
+    audit(req, 'reset', 'funnel', null, { slug: req.params.slug });
+    return { ok: true };
+  });
+  app.delete('/api/funnels/:slug', { preHandler: MANAGERS }, async (req, reply) => {
+    if (isBuiltinFunnel(req.params.slug)) return reply.code(400).send({ error: 'Los embudos originales no se borran: apágalos con el interruptor.' });
+    const cur = funnelBySlug(req.params.slug);
+    if (!cur) return reply.code(404).send({ error: 'No existe' });
+    if (cur.image) removeImage(cur.image.split('/').pop());
+    db.prepare('DELETE FROM funnel_pages WHERE slug = ?').run(req.params.slug);
+    setOff('funnels_off', req.params.slug, true);
+    audit(req, 'delete', 'funnel', null, { slug: req.params.slug });
+    return { ok: true };
+  });
+  app.post('/api/funnels/:slug/image', { preHandler: MANAGERS }, async (req, reply) => {
+    const cur = funnelBySlug(req.params.slug);
+    if (!cur) return reply.code(404).send({ error: 'No existe' });
+    const file = await req.file();
+    if (!file) return reply.code(400).send({ error: 'Selecciona una imagen' });
+    const buf = await file.toBuffer();
+    if (buf.length > 4 * 1024 * 1024) return reply.code(400).send({ error: 'La imagen pesa más de 4 MB. Comprímela antes de subirla.' });
+    const mime = sniffImage(buf);
+    if (!mime) return reply.code(400).send({ error: 'Formato no válido: usa PNG, JPG o WebP.' });
+    if (cur.image) removeImage(cur.image.split('/').pop());
+    const name = `funnel-${req.params.slug}-${Date.now().toString(36)}.${mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'}`;
+    saveImage(name, buf, mime, req.user.name);
+    const base = builtinFunnel(req.params.slug) || cur;
+    saveFunnelPage(req.params.slug, normFunnel({ ...cur, image: `/web/assets/img/${name}` }, base), req.user.name);
+    audit(req, 'upload', 'funnel_image', null, { slug: req.params.slug, size: buf.length });
+    return { ok: true, image: `/web/assets/img/${name}` };
+  });
+  app.delete('/api/funnels/:slug/image', { preHandler: MANAGERS }, async (req, reply) => {
+    const cur = funnelBySlug(req.params.slug);
+    if (!cur) return reply.code(404).send({ error: 'No existe' });
+    if (cur.image) removeImage(cur.image.split('/').pop());
+    saveFunnelPage(req.params.slug, normFunnel({ ...cur, image: '' }, builtinFunnel(req.params.slug) || cur), req.user.name);
+    return { ok: true };
+  });
+  // ---------- the team's own follow-up sequences ----------
+  app.post('/api/sequences', { preHandler: MANAGERS }, async (req, reply) => {
+    const b = req.body || {};
+    const name = String(b.name || '').trim().slice(0, 80);
+    if (!name) return reply.code(400).send({ error: 'Ponle un nombre al seguimiento.' });
+    let key = 'c_' + (name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 30) || 'seguimiento'), i = 2;
+    const k0 = key; while (seqByKey(key)) key = `${k0}_${i++}`;
+    const next = b.next && seqByKey(b.next) ? b.next : null;
+    db.prepare('INSERT INTO sequence_defs (key, name, goal, stop_on_reply, next) VALUES (?,?,?,?,?)').run(key, name, String(b.goal || '').slice(0, 300) || null, b.stop_on_reply === false ? 0 : 1, next);
+    db.prepare('INSERT OR IGNORE INTO sequences (key, active) VALUES (?, 1)').run(key);
+    const ins = db.prepare('INSERT INTO sequence_steps (seq_key, ord, delay_minutes, channel, subject, body, subject_en, body_en) VALUES (?,?,?,?,?,?,?,?)');
+    ins.run(key, 0, 0, 'sms', null, 'Hola {nombre}, soy {lo_nombre} de {empresa} 👋 Recibí tu información y ya estoy revisando tus opciones. ¿Te llamo ahora o prefieres otra hora? Respóndeme aquí.', null, 'Hi {nombre}, this is {lo_nombre} with {empresa} 👋 I got your information and I am already reviewing your options. Should I call you now or later? Just reply here.');
+    ins.run(key, 1, 0, 'task', null, '📞 Llamar a {nombre} en menos de 5 minutos', null, null);
+    audit(req, 'create', 'sequence', null, { key });
+    return { ok: true, key };
+  });
+  app.put('/api/sequences/:key/info', { preHandler: MANAGERS }, async (req, reply) => {
+    const s = seqByKey(req.params.key);
+    if (!s?.custom) return reply.code(400).send({ error: 'Solo los seguimientos propios cambian de nombre.' });
+    const b = req.body || {};
+    const name = String(b.name || '').trim().slice(0, 80) || s.name;
+    const next = b.next && b.next !== req.params.key && seqByKey(b.next) ? b.next : null;
+    db.prepare('UPDATE sequence_defs SET name = ?, goal = ?, stop_on_reply = ?, next = ? WHERE key = ?').run(name, String(b.goal ?? s.goal).slice(0, 300) || null, b.stop_on_reply === false ? 0 : 1, next, req.params.key);
+    return { ok: true };
+  });
+  app.delete('/api/sequences/:key', { preHandler: MANAGERS }, async (req, reply) => {
+    const s = seqByKey(req.params.key);
+    if (!s?.custom) return reply.code(400).send({ error: 'Los seguimientos originales no se borran: ponlos en pausa.' });
+    const used = allFunnels().filter((f) => f.sequence === req.params.key).map((f) => f.name);
+    if (used.length) return reply.code(400).send({ error: `Lo usa el embudo “${used.join('”, “')}”. Cámbialo allí primero.` });
+    db.prepare("UPDATE enrollments SET status = 'stopped', ended_at = datetime('now'), next_at = NULL WHERE seq_key = ? AND status = 'active'").run(req.params.key);
+    db.prepare('DELETE FROM sequence_steps WHERE seq_key = ?').run(req.params.key);
+    db.prepare('DELETE FROM sequences WHERE key = ?').run(req.params.key);
+    db.prepare('DELETE FROM sequence_defs WHERE key = ?').run(req.params.key);
+    audit(req, 'delete', 'sequence', null, { key: req.params.key });
+    return { ok: true };
+  });
   app.put('/api/sequences/:key', { preHandler: MANAGERS }, async (req, reply) => {
     if (!seqByKey(req.params.key)) return reply.code(404).send({ error: 'No existe' });
     db.prepare('UPDATE sequences SET active = ? WHERE key = ?').run(req.body?.active ? 1 : 0, req.params.key);
@@ -558,6 +665,7 @@ export default async function api(app) {
   });
   app.post('/api/sequences/:key/reset', { preHandler: MANAGERS }, async (req, reply) => {
     if (!seqByKey(req.params.key)) return reply.code(404).send({ error: 'No existe' });
+    if (seqByKey(req.params.key).custom) return reply.code(400).send({ error: 'Los seguimientos propios no tienen mensajes originales que restaurar.' });
     seedSequences({ reset: req.params.key }); audit(req, 'reset', 'sequence', null, { key: req.params.key });
     return { ok: true };
   });
@@ -590,7 +698,7 @@ export default async function api(app) {
     const total = Object.fromEntries(db.prepare('SELECT seq_key, COUNT(*) n FROM sequence_steps GROUP BY seq_key').all().map((r) => [r.seq_key, r.n]));
     const b = db.prepare('SELECT b.opt_out FROM loans l JOIN borrowers b ON b.id = l.borrower_id WHERE l.id = ?').get(req.params.id);
     return { optOut: !!b?.opt_out, items: rows.map((r) => ({ ...r, name: seqByKey(r.seq_key)?.name || r.seq_key, steps: total[r.seq_key] || 0 })),
-      available: SEQUENCES.map((s) => ({ key: s.key, name: s.name })) };
+      available: allSequences().map((s) => ({ key: s.key, name: s.name })) };
   });
   app.post('/api/loans/:id/sequences', { preHandler: STAFF }, async (req, reply) => {
     try {

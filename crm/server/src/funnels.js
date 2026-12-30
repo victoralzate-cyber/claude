@@ -7,6 +7,7 @@ import { STAGES } from './domain.js';
 import { loanContext, renderTemplate, sendMessage, channelsAvailable } from './notify.js';
 import { logActivity, loanHooks } from './loans.js';
 import { sitePages, PAGE_LABELS } from './site.js';
+import { PROGRAMS } from './domain.js';
 
 const M = 1, H = 60, D = 1440;
 
@@ -58,7 +59,60 @@ export const FUNNELS = [
     en: { title: 'Realtor: close faster with a Loan Officer who actually answers', sub: 'Same-day pre-approvals, automatic stage updates and programs for every type of buyer.', bullets: ['Same-day pre-approval letters', 'Partner portal with every client’s status', 'ITIN, self-employed, investor and first-time buyer programs'],
       faq: [['How do I get updates?', 'Automatic updates at every stage plus a portal with all your clients.'], ['Do you work in Spanish?', 'Yes, with you and your clients, in Spanish or English.'], ['Do you co-market?', 'Yes: homebuyer workshops, open houses and social content.']] } },
 ];
-export const funnelBySlug = (s) => FUNNELS.find((f) => f.slug === s);
+const BUILTIN = new Set(FUNNELS.map((f) => f.slug));
+export const FUNNEL_ICONS = ['home', 'briefcase', 'idcard', 'shield', 'trending', 'hammer', 'refresh', 'gauge', 'handshake'];
+export const FUNNEL_GOALS = { buy: 'Comprar casa', invest: 'Invertir / renta', flip: 'Fix & Flip / construcción', refi: 'Refinanciar' };
+const clip = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const clipLong = (v, n) => String(v ?? '').trim().slice(0, n);
+function normCopy(c = {}, base = {}) {
+  const list = (v, fb) => (Array.isArray(v) ? v : fb || []);
+  return {
+    title: clip(c.title ?? base.title, 140), sub: clipLong(c.sub ?? base.sub, 320), cta: clip(c.cta ?? base.cta, 40),
+    bullets: list(c.bullets, base.bullets).map((b) => clip(b, 140)).filter(Boolean).slice(0, 6),
+    faq: list(c.faq, base.faq).map((x) => [clip(x?.[0], 160), clipLong(x?.[1], 700)]).filter((x) => x[0] && x[1]).slice(0, 10),
+  };
+}
+/** Clean what the CRM sends for a funnel page; `base` is the built-in page (or the current one) it starts from. */
+export function normFunnel(d = {}, base = {}) {
+  const partner = !!base.partner;
+  return {
+    name: clip(d.name ?? base.name, 80) || 'Embudo nuevo',
+    icon: FUNNEL_ICONS.includes(d.icon) ? d.icon : base.icon || 'home',
+    goal: partner ? undefined : FUNNEL_GOALS[d.goal] ? d.goal : base.goal || 'buy',
+    program: partner ? undefined : PROGRAMS[d.program] ? d.program : base.program || 'conventional',
+    employment: partner ? undefined : clip(d.employment ?? base.employment, 60) || undefined,
+    sequence: partner ? undefined : d.sequence === '' ? undefined : seqByKey(d.sequence) ? d.sequence : base.sequence,
+    image: typeof d.image === 'string' && /^\/web\/assets\/img\/funnel-[a-z0-9-]+\.(jpg|png|webp)$/.test(d.image) ? d.image : d.image === '' ? '' : base.image || '',
+    partner: partner || undefined,
+    es: normCopy(d.es, base.es), en: normCopy(d.en, base.en),
+  };
+}
+const pageRows = () => db.prepare('SELECT * FROM funnel_pages ORDER BY created_at, slug').all();
+/** Every landing funnel: the built-in ones (with the team's edits) and the team's own. */
+export function allFunnels() {
+  const rows = pageRows();
+  const edits = Object.fromEntries(rows.filter((r) => r.builtin).map((r) => [r.slug, r]));
+  const built = FUNNELS.map((f) => {
+    const r = edits[f.slug];
+    return r ? { ...f, ...normFunnel(JSON.parse(r.data || '{}'), f), slug: f.slug, builtin: true, edited: true, updated_at: r.updated_at } : { ...f, builtin: true, edited: false };
+  });
+  const own = rows.filter((r) => !r.builtin).map((r) => ({ ...normFunnel(JSON.parse(r.data || '{}')), slug: r.slug, builtin: false, edited: true, created_by: r.created_by_name, updated_at: r.updated_at }));
+  return [...built, ...own];
+}
+export const funnelBySlug = (s) => allFunnels().find((f) => f.slug === s);
+export const builtinFunnel = (s) => FUNNELS.find((f) => f.slug === s);
+export const isBuiltinFunnel = (s) => BUILTIN.has(s);
+export const slugOk = (s) => /^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/.test(s);
+export function freeFunnelSlug(name) {
+  const base = String(name || 'embudo').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'embudo';
+  let s = base.length >= 3 ? base : `embudo-${base}`, i = 2;
+  while (BUILTIN.has(s) || db.prepare('SELECT 1 FROM funnel_pages WHERE slug = ?').get(s)) s = `${base}-${i++}`;
+  return s;
+}
+export function saveFunnelPage(slug, data, byName) {
+  db.prepare(`INSERT INTO funnel_pages (slug, builtin, data, created_by_name) VALUES (?,?,?,?)
+    ON CONFLICT(slug) DO UPDATE SET data = excluded.data, updated_at = datetime('now')`).run(slug, BUILTIN.has(slug) ? 1 : 0, JSON.stringify(data), byName || null);
+}
 
 /** Switched-off landing pages and guides live in settings as comma lists (funnels_off, guides_off). */
 export const offList = (key) => String(db.prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value || '').split(',').filter(Boolean);
@@ -96,7 +150,11 @@ export const SEQUENCES = [
   { key: 'reactivacion', name: 'Reactivación de perdidos', icon: 'rotate', trigger: 'Préstamo marcado como perdido (se fue con otro lender, ingresos u otro)', keep: ['lead', 'contacted'], stopOnReply: true,
     goal: 'Recuperar clientes cuando su situación o el mercado cambian.' },
 ];
-export const seqByKey = (k) => SEQUENCES.find((s) => s.key === k);
+const customSeqs = () => db.prepare('SELECT * FROM sequence_defs ORDER BY created_at, key').all().map((r) => ({
+  key: r.key, name: r.name, icon: 'zap', trigger: 'Embudo propio (lo eliges en cada embudo)', keep: ['lead', 'contacted'], stopOnReply: !!r.stop_on_reply, next: r.next || undefined, goal: r.goal || '', custom: true }));
+/** Built-in follow-up sequences plus the team's own. */
+export const allSequences = () => [...SEQUENCES, ...customSeqs()];
+export const seqByKey = (k) => SEQUENCES.find((s) => s.key === k) || customSeqs().find((s) => s.key === k);
 
 const S = (delay, channel, body, body_en, subject, subject_en) => ({ delay, channel, body, body_en, subject, subject_en });
 export const DEFAULT_STEPS = {
@@ -414,15 +472,16 @@ export function funnelOverview() {
     FROM loans WHERE funnel IS NOT NULL GROUP BY funnel`).all(since);
   const partners = db.prepare("SELECT COUNT(*) n, SUM(created_at >= ?) n30 FROM partners WHERE notes LIKE 'Embudo Realtors%'").get(since);
   const L = Object.fromEntries(leads.map((r) => [r.funnel, r]));
-  const funnels = FUNNELS.map((f) => {
+  const funnels = allFunnels().map((f) => {
     const r = f.partner ? { n: partners.n, n30: partners.n30, apps: 0, closed: 0, volume: 0 } : L[f.slug] || { n: 0, n30: 0, apps: 0, closed: 0, volume: 0 };
     return { slug: f.slug, name: f.name, icon: f.icon, partner: !!f.partner, active: !isOff('funnels_off', f.slug), title: f.es.title, url: `${config.publicUrl}/f/${f.slug}`,
+      builtin: f.builtin, edited: f.edited, sequence: f.sequence || '', page: { name: f.name, icon: f.icon, goal: f.goal, program: f.program, employment: f.employment || '', sequence: f.sequence || '', image: f.image || '', partner: !!f.partner, es: f.es, en: f.en },
       visits30: visits[f.slug] || 0, leads30: r.n30 || 0, leads: r.n || 0, apps: r.apps || 0, closed: r.closed || 0, volume: r.volume || 0 };
   });
   const counts = Object.fromEntries(db.prepare("SELECT seq_key, COUNT(*) n FROM enrollments WHERE status = 'active' GROUP BY seq_key").all().map((r) => [r.seq_key, r.n]));
   const totals = Object.fromEntries(db.prepare('SELECT seq_key, COUNT(*) n FROM enrollments GROUP BY seq_key').all().map((r) => [r.seq_key, r.n]));
   const activeMap = Object.fromEntries(db.prepare('SELECT key, active FROM sequences').all().map((r) => [r.key, !!r.active]));
-  const sequences = SEQUENCES.map((s) => ({ ...s, active: activeMap[s.key] ?? true, enrolled: counts[s.key] || 0, total: totals[s.key] || 0, steps: stepsOf(s.key) }));
+  const sequences = allSequences().map((s) => ({ ...s, active: activeMap[s.key] ?? true, enrolled: counts[s.key] || 0, total: totals[s.key] || 0, steps: stepsOf(s.key) }));
   const clicks = {};
   for (const r of db.prepare('SELECT page, type, SUM(n) n FROM site_events WHERE day >= ? GROUP BY page, type').all(since)) (clicks[r.page] ||= {})[r.type] = r.n;
   const web = [...sitePages().filter((p) => !['terminos', 'privacidad'].includes(p)), 'agendar'].map((p) => {
@@ -434,7 +493,8 @@ export function funnelOverview() {
   const byStage = Object.fromEntries(db.prepare("SELECT stage, COUNT(*) n FROM loans WHERE status = 'active' GROUP BY stage").all().map((r) => [r.stage, r.n]));
   const lost = db.prepare("SELECT COUNT(*) n FROM loans WHERE status IN ('lost','on_hold')").get().n;
   const closed = db.prepare("SELECT COUNT(*) n FROM loans WHERE status = 'closed'").get().n;
-  return { enabled: st.sequences_enabled !== '0', reviewUrl: st.review_url || '', channels: channelsAvailable(), funnels, web, sequences, byStage, lost, closed,
+  return { goals: FUNNEL_GOALS, icons: FUNNEL_ICONS, programs: Object.fromEntries(Object.entries(PROGRAMS).map(([k, v]) => [k, v.name])),
+    enabled: st.sequences_enabled !== '0', reviewUrl: st.review_url || '', channels: channelsAvailable(), funnels, web, sequences, byStage, lost, closed,
     quiet: { start: QUIET_START, end: QUIET_END, tz: st.reminder_tz || 'America/New_York' } };
 }
 
@@ -447,6 +507,6 @@ export function trackVisit(slug) {
 export function publicFunnel(slug) {
   const f = funnelBySlug(slug);
   if (!f || isOff('funnels_off', slug)) return null;
-  const { slug: s, icon, goal, program, employment, partner, es, en } = f;
-  return { slug: s, icon, goal, program, employment, partner: !!partner, es, en };
+  const { slug: s, icon, goal, program, employment, partner, image, es, en } = f;
+  return { slug: s, icon, goal, program, employment, partner: !!partner, image: image || '', es, en };
 }

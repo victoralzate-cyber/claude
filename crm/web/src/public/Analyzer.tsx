@@ -153,7 +153,7 @@ function AnalyzerPage() {
   const [kind, setKind] = useState<Kind>(() => { const k = new URLSearchParams(location.search).get('tipo') as Kind; return k && KIND_UI[k] ? k : 'dscr'; });
   const [vals, setVals] = useState<Record<Kind, Record<string, string>>>(() => {
     const q = new URLSearchParams(location.search); const pre: Record<string, string> = {};
-    for (const k of ['price', 'rent', 'arv', 'rehab', 'nightly', 'taxes', 'insurance', 'hoa', 'units', 'rent_units']) { const v = q.get(k); if (v && /^\d+(\.\d+)?$/.test(v)) pre[k] = v; }
+    for (const k of new Set(Object.values(FIELDS).flat().map((f) => f.k))) { const v = q.get(k); if (v && /^\d+(\.\d+)?$/.test(v)) pre[k] = v; }
     return { dscr: { ...pre }, str: { ...pre }, flip: { ...pre }, home: { ...pre }, hack: { ...pre }, livein: { ...pre } };
   });
   const [adv, setAdv] = useState(false);
@@ -282,6 +282,74 @@ export function AnalyzerReport() {
             <p className="mt-1 font-semibold">{data.company?.name || brand.company}{data.company?.nmls ? ` · NMLS #${data.company.nmls}` : ''} · Equal Housing Opportunity</p>
           </footer>
         </article>
+      </div>
+    </div>
+  );
+}
+
+/** The same six scenarios inside the CRM (Calculadoras), for the advisor during a call: no lead form, with a
+ *  summary to paste and a link that opens the client version already filled in. */
+export function AdvisorAnalyzer() {
+  const lang: Lang = 'es';
+  const { data: defs } = useQuery({ queryKey: ['inv-defaults'], queryFn: () => api.get<{ rate: number; flipRate: number; homeRate?: number }>('/api/public/investor/defaults') });
+  const [kind, setKind] = useState<Kind>(() => (localStorage.getItem('tvl.calc.an.kind') as Kind) || 'home');
+  const [vals, setVals] = useState<Record<Kind, Record<string, string>>>(() => { try { return { dscr: {}, str: {}, flip: {}, home: {}, hack: {}, livein: {}, ...JSON.parse(localStorage.getItem('tvl.calc.an') || '{}') }; } catch { return { dscr: {}, str: {}, flip: {}, home: {}, hack: {}, livein: {} }; } });
+  const [adv, setAdv] = useState(false);
+  const [copied, setCopied] = useState('');
+  useEffect(() => { try { localStorage.setItem('tvl.calc.an', JSON.stringify(vals)); localStorage.setItem('tvl.calc.an.kind', kind); } catch { /* ignore */ } }, [vals, kind]);
+  const input = useMemo(() => {
+    const base = { ...DEFAULTS[kind] };
+    if (defs) base.rate = kind === 'flip' ? defs.flipRate : OWNER_KINDS.includes(kind) ? (defs.homeRate ?? base.rate) : defs.rate;
+    for (const [k, v] of Object.entries(vals[kind])) { const x = Number(String(v).replace(/[^\d.-]/g, '')); if (v !== '' && Number.isFinite(x)) base[k] = x; }
+    return base;
+  }, [kind, vals, defs]);
+  const r = useMemo(() => analyze(kind, input), [kind, input]);
+  const fields = FIELDS[kind].filter((f) => adv || !f.adv);
+  const shown = (f: F) => vals[kind][f.k] ?? (input[f.k] ? String(input[f.k]) : '');
+  const typed = Object.entries(vals[kind]).filter(([, v]) => v !== '' && /^-?\d+(\.\d+)?$/.test(String(v).replace(/[^\d.-]/g, '')));
+  const link = `${location.origin}/analizador?tipo=${kind}${typed.map(([k, v]) => `&${k}=${String(v).replace(/[^\d.]/g, '')}`).join('')}`;
+  function summary() {
+    const v = VERDICT[r.verdict].es;
+    const lines = FIELDS[kind].filter((f) => input[f.k] !== undefined && (input[f.k] || !f.adv)).slice(0, 8).map((f) => `${f.es}: ${f.money ? money(input[f.k]) : f.pct ? `${input[f.k]}%` : input[f.k]}`);
+    const out = (document.querySelector('#an-results dl') as HTMLElement | null)?.innerText.split('\n').filter(Boolean) || [];
+    const res: string[] = []; for (let i = 0; i + 1 < out.length; i += 2) res.push(`${out[i]}: ${out[i + 1]}`);
+    return `${KIND_UI[kind].es} — ${v}\n\nDatos:\n${lines.join('\n')}\n\nResultado estimado:\n${res.join('\n')}\n\n${DISCLAIMER.es}`;
+  }
+  const copy = (txt: string, what: string) => { navigator.clipboard?.writeText(txt).then(() => { setCopied(what); setTimeout(() => setCopied(''), 1800); }); };
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_400px]">
+      <div className="rounded-2xl bg-white p-5 ring-1 ring-stone-200">
+        <div className="mb-5 space-y-3" role="tablist">
+          {([['Para invertir', INVEST_KINDS], ['Para vivir ahí (primer comprador)', OWNER_KINDS]] as [string, Kind[]][]).map(([label, ks]) => (
+            <div key={label}>
+              <p className="mb-1.5 text-xs font-bold tracking-wide text-stone-500 uppercase">{label}</p>
+              <div className="grid grid-cols-3 gap-2">{ks.map((k) => { const I = KIND_UI[k].icon; return (
+                <button key={k} role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className={clsx('flex flex-col items-center gap-1.5 rounded-xl border px-2 py-2.5 text-center text-[13px] leading-tight font-semibold sm:flex-row sm:justify-center', kind === k ? 'border-gold-400 bg-gold-50 text-ink-950 ring-2 ring-gold-200' : 'border-stone-200 text-stone-600 hover:border-stone-300')}>
+                  <I className="size-5 shrink-0" />{KIND_UI[k].es}</button>); })}</div>
+            </div>
+          ))}
+        </div>
+        {KIND_NOTE[kind] && <div className="mb-5 flex gap-2.5 rounded-xl bg-sky-50 px-4 py-3 text-[13px] leading-relaxed text-sky-950"><Info className="mt-0.5 size-4 shrink-0" />{KIND_NOTE[kind]!.es}</div>}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {fields.map((f) => (
+            <label key={kind + f.k}><span className="mb-1.5 block text-sm font-semibold">{f.es}</span>
+              <div className="relative">{f.money && <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-stone-400">$</span>}
+                <input className={clsx(inputCls, f.money && 'pl-8')} inputMode="decimal" value={shown(f)} placeholder="0" onChange={(e) => setVals({ ...vals, [kind]: { ...vals[kind], [f.k]: e.target.value } })} /></div></label>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-4">
+          <button type="button" onClick={() => setAdv(!adv)} className="text-sm font-semibold text-gold-700 hover:underline">{adv ? 'Ocultar supuestos avanzados' : 'Ver supuestos avanzados'}</button>
+          <button type="button" onClick={() => setVals({ ...vals, [kind]: {} })} className="text-sm font-semibold text-stone-500 hover:underline">Limpiar</button>
+        </div>
+      </div>
+      <div className="space-y-3 lg:sticky lg:top-24 lg:self-start">
+        <div id="an-results" className="rounded-2xl bg-white p-6 shadow-lg ring-1 ring-stone-200"><Results kind={kind} r={r} lang={lang} /></div>
+        <div className="grid gap-2">
+          <button onClick={() => copy(summary(), 'sum')} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-ink-950 px-4 text-sm font-semibold text-white"><FileText className="size-4" />{copied === 'sum' ? 'Copiado ✓' : 'Copiar resumen para el cliente'}</button>
+          <button onClick={() => copy(link, 'link')} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold ring-1 ring-stone-200"><BarChart3 className="size-4" />{copied === 'link' ? 'Link copiado ✓' : 'Copiar link con estos números'}</button>
+          <a href={link} target="_blank" rel="noreferrer" className="text-center text-sm font-semibold text-gold-700 hover:underline">Abrir la versión del cliente</a>
+        </div>
+        <p className="px-1 text-[11px] leading-relaxed text-stone-500">{DISCLAIMER.es} El link abre la calculadora pública con estos datos: el cliente puede pedir su reporte y entra como lead.</p>
       </div>
     </div>
   );

@@ -9,8 +9,8 @@ import { LeadQuiz } from './Apply';
 
 export const FUNNEL_ICONS: Record<string, any> = { home: Home, briefcase: Briefcase, idcard: IdCard, shield: Shield, trending: TrendingUp, hammer: Hammer, refresh: RefreshCw, gauge: Gauge, handshake: Handshake };
 
-type Copy = { title: string; sub: string; bullets: string[]; faq: [string, string][] };
-type FunnelData = { slug: string; icon: string; goal?: string; program?: string; employment?: string; partner: boolean; es: Copy; en: Copy; company: any };
+type Copy = { title: string; sub: string; cta?: string; bullets: string[]; faq: [string, string][] };
+type FunnelData = { slug: string; icon: string; goal?: string; program?: string; employment?: string; partner: boolean; image?: string; es: Copy; en: Copy; company: any };
 
 export default function Funnel() {
   const { slug = '' } = useParams();
@@ -35,11 +35,12 @@ export default function Funnel() {
   return (
     <div className="min-h-full bg-canvas">
       <header className="relative border-b-[3px] border-gold-500 bg-brand-navy text-white">
+        {data.image && <><img src={data.image} alt="" className="absolute inset-0 size-full object-cover" /><div className="absolute inset-0" style={{ background: 'linear-gradient(90deg, rgba(3,0,46,.94) 0%, rgba(3,0,46,.86) 50%, rgba(3,0,46,.55) 100%)' }} /></>}
         <div className="relative mx-auto flex max-w-6xl items-center justify-between px-5 pt-6">
           <Logo size="sm" sub={null} />
           <div className="flex rounded-lg bg-ink-800 p-0.5 text-xs">{(['es', 'en'] as const).map((k) => <button key={k} onClick={() => setLang(k)} className={clsx('rounded-md px-2.5 py-1 font-semibold uppercase', lang === k ? 'bg-gold-400 text-ink-950' : 'text-stone-400')}>{k}</button>)}</div>
         </div>
-        <div className="mx-auto grid max-w-6xl gap-10 px-5 pt-10 pb-16 lg:grid-cols-[1fr_480px] lg:pb-24">
+        <div className="relative mx-auto grid max-w-6xl gap-10 px-5 pt-10 pb-16 lg:grid-cols-[1fr_480px] lg:pb-24">
           <div className="lg:pt-6">
             <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide text-gold-300 uppercase"><Icon className="size-4" />{company?.name}</span>
             <h1 className="mt-4 text-[34px] leading-[1.1] font-extrabold text-balance sm:text-[44px]">{c.title}</h1>
@@ -59,7 +60,7 @@ export default function Funnel() {
           <h2 className="text-2xl font-extrabold">{es ? 'Preguntas frecuentes' : 'Frequently asked questions'}</h2>
           <div className="mt-5 divide-y divide-stone-200 rounded-2xl bg-white ring-1 ring-stone-200">{c.faq.map(([q, a]) => <Faq key={q} q={q} a={a} />)}</div>
           <div className="mt-8 grid grid-cols-2 gap-3 sm:hidden">{trust.map((x) => <div key={x.t} className="flex items-center gap-2 text-sm text-stone-600"><x.icon className="size-5 text-gold-600" />{x.t}</div>)}</div>
-          <a href="#form" className="mt-8 inline-flex h-12 items-center rounded-xl bg-gold-400 px-6 font-bold text-ink-950 hover:bg-gold-300 lg:hidden">{data.partner ? (es ? 'Quiero ser aliado' : 'Become a partner') : (es ? 'Ver para cuánto califico' : 'See what I qualify for')}</a>
+          <a href="#form" className="mt-8 inline-flex h-12 items-center rounded-xl bg-gold-400 px-6 font-bold text-ink-950 hover:bg-gold-300 lg:hidden">{c.cta || (data.partner ? (es ? 'Quiero ser aliado' : 'Become a partner') : (es ? 'Ver para cuánto califico' : 'See what I qualify for'))}</a>
         </div>
         {company && <p className="mt-14 max-w-3xl text-xs text-stone-400">{company.name}{company.nmls ? ` · NMLS #${company.nmls}` : ''}{company.phone ? ` · ${company.phone}` : ''}. {company.disclaimer} {es ? 'Programas, tasas y requisitos sujetos a cambio y a aprobación del lender.' : 'Programs, rates and requirements subject to change and lender approval.'}</p>}
       </main>

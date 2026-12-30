@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import clsx from 'clsx';
 import { Copy, Printer } from 'lucide-react';
 import { useMeta } from '../lib/session';
@@ -6,6 +6,7 @@ import { PrintLetterhead } from '../components/charts';
 import { money } from '../lib/format';
 import { Button, Card, Field, Input, MoneyInput, Tabs, copyText, useToast } from '../components/ui';
 import { PageHeader } from '../components/bits';
+const AdvisorAnalyzer = lazy(() => import('../public/Analyzer').then((m) => ({ default: m.AdvisorAnalyzer })));
 
 const pmt = (P: number, ratePct: number, months: number) => { const r = ratePct / 100 / 12; return r ? (P * r) / (1 - Math.pow(1 + r, -months)) : P / months; };
 const usePersist = <T,>(key: string, init: T) => {
@@ -14,11 +15,12 @@ const usePersist = <T,>(key: string, init: T) => {
 };
 
 export default function Calculators() {
-  const [tab, setTab] = useState<'piti' | 'afford' | 'dscr' | 'flip' | 'refi' | 'compare'>('piti');
+  const [tab, setTab] = useState<'analyzer' | 'piti' | 'afford' | 'dscr' | 'flip' | 'refi' | 'compare'>(() => (new URLSearchParams(location.search).get('tab') === 'analizador' ? 'analyzer' : 'piti'));
   return (
     <div className="mx-auto max-w-[1200px]">
       <div className="no-print"><PageHeader title="Calculadoras" subtitle="Para llamadas con clientes y análisis de inversiones. Los resultados son estimados." /></div>
-      <Tabs className="no-print mb-6" value={tab} onChange={setTab} tabs={[{ key: 'piti', label: 'Pago mensual' }, { key: 'afford', label: '¿Cuánto califico?' }, { key: 'dscr', label: 'DSCR' }, { key: 'flip', label: 'Fix & Flip' }, { key: 'refi', label: 'Refinanciamiento' }, { key: 'compare', label: 'Comparar programas' }]} />
+      <Tabs className="no-print mb-6" value={tab} onChange={setTab} tabs={[{ key: 'analyzer', label: 'Analizador de propiedades (6)' }, { key: 'piti', label: 'Pago mensual' }, { key: 'afford', label: '¿Cuánto califico?' }, { key: 'dscr', label: 'DSCR' }, { key: 'flip', label: 'Fix & Flip' }, { key: 'refi', label: 'Refinanciamiento' }, { key: 'compare', label: 'Comparar programas' }]} />
+      {tab === 'analyzer' && <Suspense fallback={null}><AdvisorAnalyzer /></Suspense>}
       {tab === 'piti' && <Piti />}{tab === 'afford' && <Afford />}{tab === 'dscr' && <Dscr />}{tab === 'flip' && <Flip />}{tab === 'refi' && <Refi />}{tab === 'compare' && <Compare />}
     </div>
   );

@@ -502,6 +502,17 @@ const MIGRATIONS = [
   );
   CREATE TABLE home_stats (home_id INTEGER NOT NULL, step TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (home_id, step, day));
   `,
+  // 27: funnel builder: the team's own landing funnels, edits of the built-in ones, and their own follow-up sequences
+  `
+  CREATE TABLE funnel_pages (
+    slug TEXT PRIMARY KEY, builtin INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL DEFAULT '{}', created_by_name TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE sequence_defs (
+    key TEXT PRIMARY KEY, name TEXT NOT NULL, goal TEXT, stop_on_reply INTEGER NOT NULL DEFAULT 1, next TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  `,
 ];
 
 function migrate() {
